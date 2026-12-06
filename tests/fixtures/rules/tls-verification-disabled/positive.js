@@ -1,0 +1,1 @@
+https.request({ rejectUnauthorized: false });

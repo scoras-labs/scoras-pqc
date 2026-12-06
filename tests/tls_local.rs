@@ -315,3 +315,28 @@ async fn cli_tls_subcommand() {
     assert!(out.stdout.is_empty());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn non_resolving_host_is_reported_unreachable() {
+    // `.invalid` is reserved and never resolves (RFC 6761): name resolution
+    // fails and no connection is opened.
+    let cfg = probe::client_config(None).unwrap();
+    let t = Target {
+        category: "dns".into(),
+        host: "scoras-pqc-fixture.invalid".into(),
+        port: 443,
+    };
+    let opts = probe::ProbeOptions {
+        rounds: 1,
+        concurrency: 1,
+        timeout: Duration::from_secs(10),
+        pause: Duration::ZERO,
+    };
+    let ms = probe::probe_all(std::slice::from_ref(&t), &opts, cfg, &|_| {}).await;
+    assert_eq!(ms[0].status, tls::Status::Error);
+    let sums = tls::summarize(&ms);
+    let f = tls::findings(&sums);
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].rule, "tls-unreachable");
+    assert_eq!(f[0].location(), "scoras-pqc-fixture.invalid:443");
+}

@@ -1,0 +1,5 @@
+{
+  "token": "${GITHUB_TOKEN}",
+  "api_key": "your-token-here-please",
+  "secret": "short"
+}

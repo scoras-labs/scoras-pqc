@@ -1,0 +1,5 @@
+h = hashlib.md5(data, usedforsecurity=False)
+mac = hmac.new(k, m, hashlib.sha1)
+etag = md5(body)
+file_checksum = md5(blob)
+h = hashlib.sha256(data)
