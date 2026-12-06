@@ -15,6 +15,7 @@
 //! Detection is pattern-based and has false positives. Results are not a
 //! certification or an audit.
 
+pub mod catalog;
 pub mod i18n;
 pub mod ignore;
 pub mod model;
