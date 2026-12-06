@@ -51,3 +51,6 @@ id_ed25519*
 *~
 .DS_Store
 Thumbs.db
+
+# --- Internal working notes: never committed ---
+/.internal/
