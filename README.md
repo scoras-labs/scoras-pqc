@@ -1,15 +1,9 @@
 <div align="center">
 
-<a href="https://scoras.com.br">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/scoras-digital-logo-dark.png">
-    <img src="assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="110">
-  </picture>
-</a>
+<h1>
+  <a href="https://scoras.com.br"><img src="assets/brand/readme-banner.png" alt="Scoras PQC, by Scoras Digital: post-quantum readiness scanner for code and TLS endpoints" width="100%"></a>
+</h1>
 
-# Scoras PQC
-
-**Post-quantum readiness scanner for code and TLS endpoints.**<br>
 One static Rust binary. Read-only, offline, and aligned with NIST FIPS 203, 204, 205 and IR 8547.
 
 [![CI](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml/badge.svg)](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml)
@@ -311,7 +305,7 @@ derivative works; see [assets/brand/README.md](assets/brand/README.md).
   <a href="https://scoras.com.br">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/brand/scoras-digital-logo-dark.png">
-      <img src="assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="64">
+      <img src="assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="80">
     </picture>
   </a>
   <br>

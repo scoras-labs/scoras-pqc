@@ -1,15 +1,9 @@
 <div align="center">
 
-<a href="https://scoras.com.br">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/scoras-digital-logo-dark.png">
-    <img src="../../assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="110">
-  </picture>
-</a>
+<h1>
+  <a href="https://scoras.com.br"><img src="../../assets/brand/readme-banner-pt.png" alt="Scoras PQC, da Scoras Digital: scanner de prontidão pós-quântica para código e endpoints TLS" width="100%"></a>
+</h1>
 
-# Scoras PQC
-
-**Prontidão pós-quântica para o seu código e os seus endpoints TLS.**<br>
 Um único binário Rust estático. Só leitura, offline, alinhado ao NIST FIPS 203,
 204, 205 e IR 8547.
 
@@ -221,7 +215,7 @@ derivadas ([termos de uso da marca](../../assets/brand/README.md)).
   <a href="https://scoras.com.br">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/scoras-digital-logo-dark.png">
-      <img src="../../assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="64">
+      <img src="../../assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="80">
     </picture>
   </a>
   <br>

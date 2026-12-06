@@ -4,9 +4,13 @@
 |---|---|
 | `scoras-digital-logo-light.png` | Logo for light backgrounds |
 | `scoras-digital-logo-dark.png` | Logo for dark backgrounds |
+| `readme-banner.png` | README header (English) |
+| `readme-banner-pt.png` | README header (Portuguese) |
 | `../social-preview.png` | Repository social preview (1280×640) |
 
-Brand color: Scoras purple `#4400A5`.
+Brand color: Scoras purple `#4400A5`. The banners and the social preview combine
+the logo, the brand purple and the geometric elements of the Scoras Digital
+brand kit.
 
 ## Terms of use
 
