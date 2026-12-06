@@ -1,0 +1,6 @@
+# Keep LF line endings in the repository and in every checkout, on every
+# operating system, so generated documentation and test fixtures compare
+# byte for byte (Windows checkouts would otherwise get CRLF).
+* text=auto eol=lf
+
+*.png binary

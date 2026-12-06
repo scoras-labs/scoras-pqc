@@ -179,7 +179,10 @@ fn check(path: &str, expected: &str) {
         std::fs::write(&p, expected).unwrap();
         return;
     }
-    let actual = std::fs::read_to_string(&p).unwrap_or_default();
+    // Compare without carriage returns, so a CRLF checkout does not fail.
+    let actual = std::fs::read_to_string(&p)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
     assert!(
         actual == expected,
         "{path} is out of date with src/catalog.rs; run: SCORAS_PQC_BLESS=1 cargo test --test docs_sync"
