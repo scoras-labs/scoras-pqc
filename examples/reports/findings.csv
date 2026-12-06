@@ -1,0 +1,16 @@
+severity,category,rule,cwe,file,line,host,port,evidence
+high,quantum-vulnerable,ecdh-dh,CWE-327,config/nginx.conf,5,,,ssl_ecdh_curve X25519:prime256v1;
+high,quantum-vulnerable,ecdh-dh,CWE-327,src/pqc_ready.py,2,,,from cryptography.hazmat.primitives.asymmetric import x25519
+high,quantum-vulnerable,ecdh-dh,CWE-327,src/pqc_ready.py,5,,,return x25519.X25519PrivateKey.generate()
+high,quantum-vulnerable,rsa,CWE-327,src/session.py,9,,,"server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+high,quantum-vulnerable,ecdh-dh,CWE-327,src/session.py,13,,,"return private_key.exchange(ec.ECDH(), peer_public_key)"
+high,secret,hardcoded-secret,CWE-798,src/session.py,30,,,PAYMENTS_API_KEY = [REDACTED]
+high,weak-algorithm,ecb-mode,CWE-327,src/session.py,20,,,"return AES.new(key, AES.MODE_ECB).encrypt(data)"
+high,tls-config,tls-verification-disabled,CWE-295,src/session.py,27,,,"return requests.get(url, verify=False, timeout=10)"
+medium,tls-config,pqc-blocked-by-config,CWE-327,config/nginx.conf,5,,,ssl_ecdh_curve X25519:prime256v1;
+medium,weak-algorithm,weak-hash,CWE-328,src/session.py,17,,,return hashlib.md5(password.encode()).hexdigest()
+medium,fake-pqc,fake-pqc,,src/pqc_ready.py,,,,"names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call"
+medium,tls-config,tls-legacy-version,CWE-326,config/nginx.conf,3,,,ssl_protocols TLSv1 TLSv1.1 TLSv1.2;
+medium,weak-randomness,weak-randomness,CWE-338,src/session.py,23,,,"session_token = """".join(random.choice(""abcdef0123456789"") for _ in range(32))"
+low,secret-in-test,hardcoded-secret,CWE-798,tests/test_session.py,2,,,TEST_TOKEN = [REDACTED]
+info,pqc-signal,pqc-adoption,,config/nginx-pq.conf,5,,,ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;

@@ -1,0 +1,57 @@
+# Scoras PQC on GitHub Actions.
+# Copy to .github/workflows/scoras-pqc.yml in your repository.
+#
+# Pin the version you have reviewed (here v0.1.0). For stronger supply-chain
+# guarantees, pin third-party actions by commit SHA as well.
+name: post-quantum readiness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # every Monday, to catch new findings in unchanged code
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      SCORAS_PQC_VERSION: "0.1.0"
+      SCORAS_PQC_TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Scoras PQC (prebuilt, checksum verified)
+        run: |
+          set -euo pipefail
+          base="https://github.com/scoras-labs/scoras-pqc/releases/download/v${SCORAS_PQC_VERSION}"
+          name="scoras-pqc-${SCORAS_PQC_VERSION}-${SCORAS_PQC_TARGET}"
+          curl -fsSLO "${base}/${name}.tar.gz"
+          curl -fsSLO "${base}/SHA256SUMS"
+          sha256sum --check --ignore-missing SHA256SUMS
+          tar -xzf "${name}.tar.gz"
+          install -m 0755 "${name}/scoras-pqc" /usr/local/bin/scoras-pqc
+          scoras-pqc version
+
+      - name: Scan
+        run: scoras-pqc scan --root . --out pqc-report --format md,json,csv --fail-on high
+
+      - name: Add the report to the job summary
+        if: always()
+        run: |
+          if [ -f pqc-report/report.md ]; then
+            head -c 900000 pqc-report/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqc-report
+          path: pqc-report/
+          retention-days: 30

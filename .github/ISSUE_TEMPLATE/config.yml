@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability in Scoras PQC
+    url: https://github.com/scoras-labs/scoras-pqc/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue. See SECURITY.md.
+  - name: Documentation
+    url: https://github.com/scoras-labs/scoras-pqc/tree/main/docs
+    about: Installation, usage, rules, NIST alignment and AI agent setup.

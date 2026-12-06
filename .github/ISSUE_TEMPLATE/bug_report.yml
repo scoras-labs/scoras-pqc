@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work as documented (crash, wrong output, wrong exit code).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not paste secrets, private keys, internal host names or proprietary code.** Scoras PQC redacts secret values in its reports; please keep it that way in this issue.
+        For a finding that should not have been reported, use the "False positive" template instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `scoras-pqc version` (first line).
+      placeholder: Scoras PQC 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Linux, macOS, Windows, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was it installed?
+      options: [Prebuilt release binary, cargo install, Built from a clone, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command you ran.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Terminal output and exit code (`echo $?`). Remove anything sensitive.
+      render: text
+    validations:
+      required: true

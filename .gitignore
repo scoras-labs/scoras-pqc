@@ -6,7 +6,8 @@ target/
 
 # --- Scan / probe output (points at where findings are; treat as sensitive) ---
 /report/
-/resultado/
+/pqc-report/
+/.scoras-pqc/
 
 # --- Environment files and secrets: never commit ---
 .env

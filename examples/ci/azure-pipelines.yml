@@ -1,0 +1,34 @@
+# Scoras PQC on Azure Pipelines.
+# Add these steps to your azure-pipelines.yml.
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  SCORAS_PQC_VERSION: "0.1.0"
+  SCORAS_PQC_TARGET: x86_64-unknown-linux-musl
+
+steps:
+  - checkout: self
+
+  - bash: |
+      set -euo pipefail
+      base="https://github.com/scoras-labs/scoras-pqc/releases/download/v${SCORAS_PQC_VERSION}"
+      name="scoras-pqc-${SCORAS_PQC_VERSION}-${SCORAS_PQC_TARGET}"
+      curl -fsSLO "${base}/${name}.tar.gz"
+      curl -fsSLO "${base}/SHA256SUMS"
+      sha256sum --check --ignore-missing SHA256SUMS
+      tar -xzf "${name}.tar.gz"
+      sudo install -m 0755 "${name}/scoras-pqc" /usr/local/bin/scoras-pqc
+    displayName: Install Scoras PQC
+
+  - bash: scoras-pqc scan --root . --out "$(Build.ArtifactStagingDirectory)/pqc-report" --format md,json,csv --fail-on high
+    displayName: Scan
+
+  - task: PublishBuildArtifacts@1
+    condition: always()
+    inputs:
+      PathtoPublish: "$(Build.ArtifactStagingDirectory)/pqc-report"
+      ArtifactName: pqc-report

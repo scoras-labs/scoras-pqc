@@ -1,46 +1,229 @@
-# Scoras PQC (português)
+<div align="center">
 
-> A documentação principal do projeto é em inglês (padrão internacional). Esta é
-> a versão em português. Veja o [README em inglês](../../README.md).
+<a href="https://scoras.com.br">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/scoras-digital-logo-dark.png">
+    <img src="../../assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="110">
+  </picture>
+</a>
 
-**Prontidão pós-quântica para o seu código e seus endpoints TLS. Um binário Rust, sem dependências.**
+# Scoras PQC
 
-O `scoras-pqc` encontra onde um código ainda depende de criptografia que um futuro
-computador quântico, ou um ataque assistido por IA, poderia quebrar (RSA, curvas
-elípticas, cifras fracas), e verifica se os endpoints TLS negociam a troca de
-chaves híbrida pós-quântica `X25519MLKEM768`. Gera um relatório priorizado, saída
-para CI, um arquivo SARIF (para o code scanning do GitHub) e um CBOM (inventário
-criptográfico no padrão CycloneDX).
+**Prontidão pós-quântica para o seu código e os seus endpoints TLS.**<br>
+Um único binário Rust estático. Só leitura, offline, alinhado ao NIST FIPS 203,
+204, 205 e IR 8547.
 
-Ele não escreve nem altera criptografia. Faz inventário, testa e aconselha. É um
-único binário Rust estático: sem Python, sem OpenSSL para instalar, igual em
-qualquer distribuição Linux, macOS e Windows.
+[English](../../README.md) ·
+[Instalação](../INSTALL.md) ·
+[Uso](../USAGE.md) ·
+[Regras](REGRAS.md) ·
+[NIST](../NIST.md) ·
+[Agentes de IA](../AI-AGENTS.md) ·
+[LGPD e CMN](BRASIL-LGPD.md)
 
-> Não é certificação, auditoria nem garantia. Para dados de alto valor, tenha a
-> revisão de um criptógrafo.
+</div>
 
-Mantido pela Scoras Digital. Licença Apache-2.0, © Scoras Tecnologia Digital LTDA.
+---
+
+> A documentação principal é em inglês. Esta página resume o projeto em
+> português; as regras estão traduzidas em [REGRAS.md](REGRAS.md), e os
+> relatórios saem em português com `--lang pt` (ou com o sistema em `pt_BR`).
+
+Um computador quântico criptograficamente relevante vai quebrar RSA,
+criptografia de curvas elípticas e Diffie-Hellman. O tráfego gravado hoje pode
+ser decifrado depois ("coletar agora, decifrar depois"). Por isso o NIST IR 8547
+deprecia esses algoritmos depois de 2030 e os proíbe depois de 2035, e por isso
+o ML-KEM (FIPS 203) e a troca híbrida `X25519MLKEM768` já estão em navegadores,
+CDNs e bibliotecas TLS.
+
+**O Scoras PQC mostra onde você está.** Ele faz o inventário de um repositório
+em busca de criptografia vulnerável ao quântico e de criptografia fraca, e testa
+endpoints TLS como um navegador atual faz, para ver se negociam a troca de
+chaves híbrida pós-quântica. Cada achado vem com prioridade de migração,
+recomendação e a referência do NIST.
+
+É um scanner, não uma biblioteca criptográfica: não implementa, não altera e não
+"conserta" criptografia.
+
+## Garantias
+
+| | |
+|---|---|
+| **Só leitura** | O `scan` nunca altera, move ou apaga arquivos do alvo. |
+| **Offline** | O `scan` nunca abre conexão de rede. |
+| **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. |
+| **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, nunca o valor. |
+| **Nenhuma criptografia escrita** | Usa bibliotecas auditadas: rustls com o provedor aws-lc-rs. |
+| **Um binário** | Sem Python, sem OpenSSL, sem runtime para instalar. O build estático `musl` roda em qualquer distribuição Linux. |
+| **Saída honesta** | Todo relatório diz que a detecção é por padrões, tem falsos positivos e não é certificação nem auditoria. |
 
 ## Início rápido
 
 ```sh
-cargo install --git https://github.com/scoras-labs/scoras-pqc
-scoras-pqc scan --root . --format md,json,sarif,cbom --out report
-scoras-pqc tls  --hosts hosts.csv --out report --rounds 2
+# Instalar a partir do código-fonte (Rust 1.88+ e um compilador C; binários prontos em docs/INSTALL.md)
+cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
+
+# Inventário de um repositório (só leitura, offline), relatório em português
+scoras-pqc scan --root . --out relatorio --lang pt
+
+# Testar endpoints TLS como um navegador (só handshake)
+scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
+
+# Barrar um pipeline de CI: código de saída 1 se houver achado de prioridade alta
 scoras-pqc scan --root . --fail-on high
 ```
 
-Formas de instalação (binários prontos, Homebrew, Scoop, Docker, Action do
-GitHub) e uso dentro de agentes (Claude Code, Codex, Cursor, Gemini CLI) estão em
-[docs/INSTALL.md](../INSTALL.md).
+## Como funciona
 
-## Relação com o Scoras Quantum Safe
+```mermaid
+flowchart LR
+    subgraph SCAN["scoras-pqc scan (só leitura, offline)"]
+        direction TB
+        A[Repositório] --> B[Percorre e classifica<br/>pula vendor, binários, arquivos grandes]
+        B --> C[Regras por linha<br/>18 detectores]
+        B --> D[Regras por arquivo<br/>PQC falso, CBC/CTR sem MAC]
+        C --> E[Oculta segredos<br/>rebaixa caminhos de teste]
+        D --> E
+        E --> F[.pqcignore]
+    end
+    subgraph TLS["scoras-pqc tls (só handshake)"]
+        direction TB
+        G[Hosts ou CSV] --> H[ClientHello de navegador<br/>X25519MLKEM768 primeiro]
+        H --> I[Grupo negociado, versão TLS,<br/>chave e validade do certificado]
+        I --> J[Híbrido só se todas<br/>as rodadas negociaram]
+    end
+    F --> K[Achados<br/>severidade = prioridade de migração]
+    J --> K
+    K --> L[report.md · findings.json · findings.csv<br/>tls-report.md · tls.json · readiness.svg]
+    K --> M{"--fail-on"}
+    M -->|achado no nível ou acima| N[saída 1]
+    M -->|caso contrário| O[saída 0]
+```
 
-O Scoras PQC é o scanner open source, gratuito, para todos. O **Scoras Quantum
-Safe** é a oferta comercial da Scoras Digital: inventário em escala,
-implementação, revisão por criptógrafo e suporte.
+Os fluxogramas completos estão em [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## Brasil: LGPD e CMN 5.274
+## O que ele detecta
 
-Veja [BRASIL-LGPD.md](BRASIL-LGPD.md) para o mapa dos achados nas normas
-brasileiras. É orientação, não parecer jurídico.
+| Categoria | Regras | Severidade máxima |
+|---|---|---|
+| Criptografia vulnerável ao quântico | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `tls-no-hybrid-kex` | Alta |
+| Segredos (sempre ocultados) | `private-key-block`, `aws-access-key-id`, `secret-in-config`, `hardcoded-secret` | Alta |
+| Chaves e nonces fixos | `hardcoded-key-or-nonce`, `hardcoded-key-bytes` | Alta |
+| Algoritmos fracos ou legados | `weak-cipher`, `ecb-mode`, `weak-hash` | Alta |
+| Configuração de TLS e SSH | `tls-verification-disabled`, `curl-insecure`, `tls-legacy-version`, `pqc-blocked-by-config` | Alta |
+| Cifra sem autenticação | `cbc-ctr-without-mac` | Média |
+| Alegação pós-quântica não verificada | `fake-pqc` | Média |
+| Aleatoriedade fraca | `weak-randomness` | Média |
+| Operação dos endpoints TLS | `tls-certificate-expiring`, `tls-unreachable` | Média |
+| Sinais pós-quânticos | `pqc-adoption`, `tls-hybrid-kex` | Info |
+
+Severidade é **prioridade de migração**, não explorabilidade: em cada nível, a
+troca de chaves exposta a "coletar agora, decifrar depois" vem primeiro.
+Segredos em caminhos de teste saem com severidade baixa. Todas as regras, com
+CWE, recomendação, referências do NIST e fixtures, estão em
+[REGRAS.md](REGRAS.md).
+
+## Alinhamento com o NIST
+
+| Norma | Situação | Uso no Scoras PQC |
+|---|---|---|
+| FIPS 203 (ML-KEM) | Final (2024) | Alvo para troca de chaves; ML-KEM-768 como padrão. |
+| FIPS 204 (ML-DSA) | Final (2024) | Alvo para assinaturas; reconhecido em certificados pelo `tls`. |
+| FIPS 205 (SLH-DSA) | Final (2024) | Alternativa de assinatura baseada em hash; reconhecida pelo `tls`. |
+| IR 8547 (transição) | Final (2026) | Depreciado depois de 2030, proibido depois de 2035: as datas de todo achado vulnerável ao quântico. |
+| SP 800-227 (KEMs) | Final (2025) | Orientação para troca de chaves híbrida, citada nas recomendações. |
+
+Detalhes, datas e o mapa regra a regra: [NIST.md](../NIST.md) (em inglês).
+
+## Saídas
+
+| Comando | Arquivo | Uso |
+|---|---|---|
+| `scan` | `report.md` | Relatório para pessoas (inglês ou português) |
+| `scan` | `findings.json` | Automação (`schema_version` 1) |
+| `scan` | `findings.csv` | Planilhas |
+| `tls` | `tls-report.md`, `tls.json`, `tls-measurements.csv` | Relatório, automação, planilhas |
+| `tls` | `readiness.svg` | Gráfico de prontidão por categoria |
+
+## Uso com agentes de IA
+
+O Scoras PQC funciona com qualquer agente de código, porque é uma CLI com saída
+JSON estável. O repositório traz uma [skill para o Claude Code](../../integrations/claude-code/skills/scoras-pqc/SKILL.md),
+uma [regra para o Cursor](../../integrations/cursor/scoras-pqc.mdc) e um
+[trecho para `AGENTS.md`](../../integrations/AGENTS-snippet.md) que serve para
+Codex, Gemini CLI, Antigravity, Qwen Code, GitHub Copilot, Kimi Code, Devin,
+OpenCode e outros. Modelos como DeepSeek, Qwen e Kimi rodam dentro desses
+harnesses com as mesmas instruções. Guia completo:
+[AI-AGENTS.md](../AI-AGENTS.md).
+
+## Ignorar achados
+
+Crie um `.pqcignore` na raiz do scan:
+
+```gitignore
+# Diretórios e globs não são lidos
+vendor/
+*.min.js
+
+# Remover uma regra em todo lugar, ou só em um caminho
+rule:weak-hash
+rule:weak-randomness tests/**
+
+# Remover os achados de uma linha
+src/cache.py:42
+```
+
+Arquivos e achados suprimidos sempre aparecem contados no relatório.
+
+## Códigos de saída
+
+| Código | Significado |
+|---|---|
+| `0` | Sucesso |
+| `1` | Há achado no nível de `--fail-on` ou acima |
+| `2` | Erro de uso, entrada ilegível ou saída que não pôde ser gravada |
+
+## Limitações
+
+- A detecção é por padrões: encontra o que está escrito, não o que executa, e
+  tem falsos positivos.
+- O `scan` lê código-fonte e configuração; não analisa binários, imagens de
+  container nem pacotes móveis.
+- O `tls` mostra o que o endpoint negocia com um cliente igual a um navegador;
+  o resultado pode variar entre os servidores atrás de um mesmo nome.
+- Não é certificação, auditoria nem atestado de conformidade. Para dados de
+  alto valor, tenha a revisão de um criptógrafo.
+
+## Brasil: LGPD e CMN
+
+O mapa dos achados para a LGPD e para a Resolução CMN 4.893 (com a redação da
+5.274) está em [BRASIL-LGPD.md](BRASIL-LGPD.md). É orientação, não parecer
+jurídico.
+
+## Contribuir
+
+Contribuições são bem-vindas: regras novas (com fixtures positiva e negativa),
+correções de falso positivo, traduções e documentação. Veja
+[CONTRIBUTING.md](../../CONTRIBUTING.md) e o
+[Código de Conduta](../../CODE_OF_CONDUCT.md). Vulnerabilidades no próprio
+Scoras PQC: [SECURITY.md](../../SECURITY.md).
+
+## Licença e marca
+
+Licença [Apache 2.0](../../LICENSE). Copyright © 2026 Scoras Tecnologia Digital
+LTDA. "Scoras" é marca da Scoras Tecnologia Digital LTDA; a licença não permite
+usar o nome nem os logotipos da Scoras no nome ou na identidade visual de obras
+derivadas ([termos de uso da marca](../../assets/brand/README.md)).
+
+---
+
+<div align="center">
+  <a href="https://scoras.com.br">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/scoras-digital-logo-dark.png">
+      <img src="../../assets/brand/scoras-digital-logo-light.png" alt="Scoras Digital" width="64">
+    </picture>
+  </a>
+  <br>
+  <sub>Desenvolvido e mantido pela <b>Scoras Digital</b>.</sub>
+</div>

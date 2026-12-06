@@ -1,153 +1,208 @@
-# Installing and running Scoras PQC
+# Installing Scoras PQC
 
-Scoras PQC is a single statically-linked Rust binary. There is nothing to install
-at runtime — no Python, no OpenSSL. Pick whichever method fits your environment.
+Scoras PQC is one self-contained executable. There is nothing to install at
+runtime: no Python, no OpenSSL, no shared libraries beyond the operating
+system's C library (and none at all for the static Linux build).
 
 - [Prebuilt binaries](#prebuilt-binaries)
-- [From source with Cargo](#from-source-with-cargo)
-- [cargo-binstall](#cargo-binstall)
-- [Homebrew (macOS and Linux)](#homebrew-macos-and-linux)
-- [Windows: Scoop and winget](#windows-scoop-and-winget)
-- [Docker](#docker)
-- [Run directly from GitHub](#run-directly-from-github)
-- [GitHub Action (CI)](#github-action-ci)
-- [Inside coding agents (Claude Code, Codex, Cursor, Gemini CLI)](#inside-coding-agents)
-- [Operating-system notes](#operating-system-notes)
+  - [Linux](#linux)
+  - [macOS](#macos)
+  - [Windows](#windows)
+  - [Verifying downloads](#verifying-downloads)
+- [Building from source](#building-from-source)
+  - [Build prerequisites per operating system](#build-prerequisites-per-operating-system)
+  - [Static Linux binary (musl)](#static-linux-binary-musl)
+- [Checking the installation](#checking-the-installation)
+- [Networks, proxies and air-gapped machines](#networks-proxies-and-air-gapped-machines)
+- [Updating and uninstalling](#updating-and-uninstalling)
+- [Planned distribution channels](#planned-distribution-channels)
 
 ## Prebuilt binaries
 
-Each release attaches binaries for:
+Every [GitHub release](https://github.com/scoras-labs/scoras-pqc/releases) is
+built by the [release workflow](../.github/workflows/release.yml) and carries
+these archives, plus a `SHA256SUMS` file:
 
-- Linux x86_64 and aarch64 (static `musl` — runs on any distribution: Ubuntu,
-  Debian, Fedora, Arch, Alpine, Amazon Linux, RHEL, etc.)
-- macOS (universal: Apple Silicon and Intel)
-- Windows x86_64
+| Platform | Archive | Notes |
+|---|---|---|
+| Linux x86_64 | `scoras-pqc-<version>-x86_64-unknown-linux-musl.tar.gz` | Fully static; any distribution (Ubuntu, Debian, RHEL, Fedora, Amazon Linux, Alpine, Arch...) |
+| Linux ARM64 | `scoras-pqc-<version>-aarch64-unknown-linux-musl.tar.gz` | Fully static; Graviton, Ampere, Raspberry Pi 4/5 (64-bit OS) |
+| macOS Apple Silicon | `scoras-pqc-<version>-aarch64-apple-darwin.tar.gz` | M1 and later |
+| macOS Intel | `scoras-pqc-<version>-x86_64-apple-darwin.tar.gz` | |
+| Windows x86_64 | `scoras-pqc-<version>-x86_64-pc-windows-msvc.zip` | Windows 10, 11, Server 2016+ |
 
-```sh
-# Linux/macOS example
-curl -L https://github.com/scoras-labs/scoras-pqc/releases/latest/download/scoras-pqc-x86_64-unknown-linux-musl -o scoras-pqc
-chmod +x scoras-pqc
-./scoras-pqc version
-```
+In the commands below, replace `0.1.0` with the release you want.
 
-On Windows, download `scoras-pqc-x86_64-pc-windows-msvc.exe` from the Releases
-page and run it from PowerShell.
-
-## From source with Cargo
-
-Requires the Rust toolchain (https://rustup.rs). CMake and a C toolchain are
-needed to build the TLS backend (aws-lc-rs).
+### Linux
 
 ```sh
-cargo install --git https://github.com/scoras-labs/scoras-pqc
+VERSION=0.1.0
+TARGET=x86_64-unknown-linux-musl        # or aarch64-unknown-linux-musl
+curl -fsSLO "https://github.com/scoras-labs/scoras-pqc/releases/download/v${VERSION}/scoras-pqc-${VERSION}-${TARGET}.tar.gz"
+tar -xzf "scoras-pqc-${VERSION}-${TARGET}.tar.gz"
+install -m 0755 "scoras-pqc-${VERSION}-${TARGET}/scoras-pqc" ~/.local/bin/   # or: sudo install -m 0755 ... /usr/local/bin/
 scoras-pqc version
 ```
 
-To build a fully static Linux binary yourself:
+### macOS
 
 ```sh
-rustup target add x86_64-unknown-linux-musl
-cargo build --release --target x86_64-unknown-linux-musl
+VERSION=0.1.0
+TARGET=aarch64-apple-darwin             # or x86_64-apple-darwin on Intel Macs
+curl -fsSLO "https://github.com/scoras-labs/scoras-pqc/releases/download/v${VERSION}/scoras-pqc-${VERSION}-${TARGET}.tar.gz"
+tar -xzf "scoras-pqc-${VERSION}-${TARGET}.tar.gz"
+sudo install -m 0755 "scoras-pqc-${VERSION}-${TARGET}/scoras-pqc" /usr/local/bin/
+scoras-pqc version
 ```
 
-## cargo-binstall
+The binaries are not notarized yet. If macOS blocks a binary you downloaded with
+a browser, remove the quarantine attribute after verifying the checksum:
+`xattr -d com.apple.quarantine /usr/local/bin/scoras-pqc`. Downloads made with
+`curl` are not quarantined.
 
-Fetches the prebuilt binary without compiling:
+### Windows
 
-```sh
-cargo binstall scoras-pqc
-```
-
-## Homebrew (macOS and Linux)
-
-```sh
-brew install scoras-labs/tap/scoras-pqc
-```
-
-## Windows: Scoop and winget
+In PowerShell:
 
 ```powershell
-scoop bucket add scoras https://github.com/scoras-labs/scoop-bucket
-scoop install scoras-pqc
-# or
-winget install ScorasDigital.ScorasPQC
+$Version = "0.1.0"
+$Target  = "x86_64-pc-windows-msvc"
+$Name    = "scoras-pqc-$Version-$Target"
+Invoke-WebRequest "https://github.com/scoras-labs/scoras-pqc/releases/download/v$Version/$Name.zip" -OutFile "$Name.zip"
+Expand-Archive "$Name.zip" -DestinationPath "$env:LOCALAPPDATA\Programs\scoras-pqc" -Force
+# Add the folder to your user PATH (open a new terminal afterwards)
+$Dir = "$env:LOCALAPPDATA\Programs\scoras-pqc\$Name"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$Dir", "User")
+& "$Dir\scoras-pqc.exe" version
 ```
 
-## Docker
+Windows SmartScreen may warn about an unsigned executable the first time it
+runs; verify the checksum first.
 
-No local install at all; mount the repository read-only:
+### Verifying downloads
+
+Download `SHA256SUMS` from the same release and check the archive:
 
 ```sh
-docker run --rm -v "$PWD":/src:ro ghcr.io/scoras-labs/scoras-pqc \
-  scan --root /src --format md,sarif
+sha256sum --check --ignore-missing SHA256SUMS          # Linux
+shasum -a 256 --check --ignore-missing SHA256SUMS      # macOS
 ```
 
-## Run directly from GitHub
+```powershell
+(Get-FileHash .\scoras-pqc-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
+# compare with the matching line in SHA256SUMS
+```
 
-One-off run without keeping it installed:
+## Building from source
+
+Requirements: [Rust](https://rustup.rs) **1.88 or newer** and a C compiler (the
+TLS backend, aws-lc-rs, compiles AWS-LC from source). Then:
 
 ```sh
-# Rust users
-cargo install --git https://github.com/scoras-labs/scoras-pqc --root /tmp/scoras-pqc
-/tmp/scoras-pqc/bin/scoras-pqc scan --root .
+# Latest code from the default branch
+cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 
-# Or the install script (downloads the right prebuilt binary for your OS/arch)
-curl -LsSf https://raw.githubusercontent.com/scoras-labs/scoras-pqc/main/install.sh | sh
+# A specific release
+cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.1.0
+
+# Or from a clone
+git clone https://github.com/scoras-labs/scoras-pqc
+cd scoras-pqc
+cargo build --release          # binary: target/release/scoras-pqc (scoras-pqc.exe on Windows)
 ```
 
-Always read a remote install script before piping it to a shell. The script is in
-the repository for review.
+`cargo install` places the binary in `~/.cargo/bin` (`%USERPROFILE%\.cargo\bin`
+on Windows), which `rustup` adds to your `PATH`.
 
-## GitHub Action (CI)
+AWS-LC is always built from the source vendored in the `aws-lc-sys` crate and
+linked statically. The repository's `.cargo/config.toml` sets
+`AWS_LC_SYS_USE_SYSTEM=0` so that a copy of AWS-LC installed on the build
+machine is never picked up; set the same variable when you build with
+`cargo install --git`, which does not read that file:
 
-Add post-quantum readiness as a CI gate. The Action runs the binary and uploads
-the SARIF so findings appear in the repository's Security tab.
-
-```yaml
-# .github/workflows/scoras-pqc.yml
-name: Scoras PQC
-on: [push, pull_request]
-jobs:
-  pqc:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: scoras-labs/scoras-pqc-action@v1
-        with:
-          root: .
-          fail-on: high        # fail the build on a high-severity finding
-          formats: md,sarif,cbom
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: report/scoras-pqc.sarif
+```sh
+AWS_LC_SYS_USE_SYSTEM=0 cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 ```
 
-## Inside coding agents
+### Build prerequisites per operating system
 
-Scoras PQC is a normal command-line binary, so any agent that can run a shell
-command can use it. Install it once (any method above), then ask the agent to run
-it and read the report.
+| System | Command |
+|---|---|
+| Debian, Ubuntu | `sudo apt-get install -y build-essential` |
+| Fedora, RHEL, Rocky, Alma | `sudo dnf install -y gcc gcc-c++ make` |
+| Amazon Linux 2023 | `sudo dnf install -y gcc gcc-c++ make` |
+| Arch, Manjaro | `sudo pacman -S --needed base-devel` |
+| Alpine | `apk add build-base` |
+| openSUSE | `sudo zypper install -y gcc gcc-c++ make` |
+| macOS | `xcode-select --install` |
+| Windows | [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload, then `rustup default stable-msvc` |
 
-- **Claude Code / Codex / Cursor / Gemini CLI:** install the binary, then prompt
-  the agent, e.g. "run `scoras-pqc scan --root . --format md,sarif` and triage
-  `report/report.md` with me." The agent reads this repository's `AGENTS.md`
-  automatically, so it follows the project rules when contributing.
-- **As part of a migration workflow:** keep the agent in an advisory loop — it
-  runs the scan, proposes fixes on a branch, and a human reviews. The tool never
-  migrates on its own (see `docs/ROADMAP.md`, v0.4).
+CMake is not required: aws-lc-sys uses its built-in `cc` builder and falls back
+to CMake only in special configurations. On Windows, NASM is not required
+either: Scoras PQC enables the assembly objects that ship with aws-lc-sys
+(`prebuilt-nasm`) for Windows builds.
 
-Scoras PQC is a scanner, not an agent skill by itself. The `AGENTS.md` file
-governs agents that build or extend Scoras PQC; end users simply invoke the
-binary from whatever agent or terminal they use.
+### Static Linux binary (musl)
 
-## Operating-system notes
+A `musl` build has no dynamic dependencies at all and runs on any Linux
+distribution, including minimal containers:
 
-- **Linux:** the `musl` static build has no libc dependency and runs on any
-  distribution, including minimal containers (Alpine) and locked-down servers.
-- **macOS:** on first run, Gatekeeper may warn about an unsigned binary.
-  Right-click → Open, or `xattr -d com.apple.quarantine ./scoras-pqc`. Signed and
-  notarized builds are planned.
-- **Windows:** SmartScreen may warn on first run of an unsigned binary; choose
-  "More info" → "Run anyway". Signed builds are planned.
-- **BSD / other Unix:** build from source with Cargo; the Rust toolchain covers
-  FreeBSD and others.
+```sh
+sudo apt-get install -y musl-tools                     # provides musl-gcc
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --locked --target x86_64-unknown-linux-musl
+ldd target/x86_64-unknown-linux-musl/release/scoras-pqc   # "statically linked" / "not a dynamic executable"
+```
+
+On an ARM64 Linux machine use `aarch64-unknown-linux-musl`. The CI builds and
+checks both on every change.
+
+## Checking the installation
+
+```sh
+scoras-pqc version
+scoras-pqc scan --help
+```
+
+`scoras-pqc version` prints the version, the TLS backend and the key-exchange
+groups the probe offers. To see real findings, scan the demo project from a
+clone of this repository:
+
+```sh
+scoras-pqc scan --root examples/demo-app --out /tmp/pqc-demo
+```
+
+To try the TLS probe without the internet, start the local test servers
+(one hybrid post-quantum, one classic) from a clone:
+
+```sh
+cargo run --example tls_test_server -- --dir /tmp/pqc-ca
+# in another terminal:
+scoras-pqc tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 1 --pause 0
+```
+
+## Networks, proxies and air-gapped machines
+
+- `scan` never uses the network, so it works on air-gapped machines. Copy the
+  binary and run it.
+- `tls` opens direct TCP connections to the hosts you name (default port 443).
+  It does not use HTTP proxies (`HTTPS_PROXY` is ignored), because a proxy would
+  terminate TLS itself and hide the endpoint's real behaviour. Run it from a
+  network position that can reach the endpoints directly.
+- Server certificates are verified against the Mozilla root store bundled in the
+  binary (`webpki-roots`), not the operating system's store. For endpoints signed
+  by an internal CA, pass the CA certificate with `--ca ca.pem`.
+
+## Updating and uninstalling
+
+- Installed with Cargo: run the same `cargo install` command with `--force` to
+  update; `cargo uninstall scoras-pqc` to remove.
+- Installed from an archive: replace or delete the `scoras-pqc` binary. Scoras
+  PQC writes no configuration, cache or state outside the report directory you
+  choose.
+
+## Planned distribution channels
+
+Not available yet; tracked in the [roadmap](ROADMAP.md): a Homebrew tap, Scoop
+and winget manifests, a minimal container image, `cargo-binstall` metadata, a
+ready-made GitHub Action and publication on crates.io.

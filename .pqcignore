@@ -1,0 +1,9 @@
+# Dogfood ignore file for scanning this repository with Scoras PQC.
+# Test fixtures and the demo app contain deliberate findings.
+tests/fixtures/
+examples/demo-app/
+# The rule catalog and the rule engine name every algorithm they detect.
+src/catalog.rs
+src/scan/rules.rs
+src/scan/file_rules.rs
+examples/reports/

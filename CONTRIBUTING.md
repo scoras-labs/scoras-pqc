@@ -1,33 +1,121 @@
 # Contributing to Scoras PQC
 
-Thanks for your interest. Scoras PQC is maintained by Scoras Digital and released
-under Apache-2.0. The project is Rust-first and English-first.
+Thank you for your interest. Scoras PQC is developed and maintained by Scoras
+Digital and released under the Apache License 2.0. Contributions of every size
+are welcome: a false-positive report, a new rule, a translation fix, a doc
+improvement.
+
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Security issues go through [SECURITY.md](SECURITY.md), never a public issue.
 
 ## Ground rules
 
-- **We never write cryptography.** Contributions implementing a cipher, KEM, hash
-  or signature will be declined. Use audited libraries.
-- **The scanner is read-only and offline.** The TLS probe only performs a
-  handshake against hosts you pass, like a browser.
-- **No automatic migration** of other people's code is accepted into the tool.
-- Detection rules ship with positive and negative test fixtures.
-- Keep `cargo build`, `cargo test`, `cargo clippy` and `cargo fmt --check` green.
-- User-facing strings in English; Portuguese translations live under `docs/pt-BR/`
-  and the `i18n` module.
+These are non-negotiable (see [AGENTS.md](AGENTS.md) and
+[docs/DESIGN.md](docs/DESIGN.md)):
 
-## How to contribute
+- **Never write cryptography.** No new cipher, KEM, hash or signature. Use only
+  audited libraries (rustls, aws-lc-rs, RustCrypto).
+- **`scan` is read-only and offline.** **`tls` is handshake-only**, to the hosts
+  given.
+- **No runtime dependency**: one static binary, no Python, no system OpenSSL.
+- **Secrets are redacted** in every output.
+- **No automatic migration** of other people's code.
+- **Never promise certainty**: the tool states that detection is
+  pattern-based.
 
-1. Open an issue describing the change before a large PR.
-2. Fork, branch, commit with clear messages, open a PR.
-3. For a new detection rule, include fixtures and update the docs.
+## Development setup
 
-## Developer Certificate of Origin
+You need Rust 1.88 or newer and a C compiler (see
+[docs/INSTALL.md](docs/INSTALL.md#build-prerequisites-per-operating-system)).
 
-By contributing you certify the DCO (https://developercertificate.org): you have
-the right to submit the work under Apache-2.0. Sign commits with `git commit -s`.
+```sh
+git clone https://github.com/scoras-labs/scoras-pqc
+cd scoras-pqc
+cargo build
+cargo test
+```
 
-## In scope / out of scope
+Before every commit, run the gates:
 
-Welcome: new-language rules, output formats (SARIF/CBOM), false-positive fixes,
-performance, docs and translations. Out of scope: writing crypto, automatic code
-migration, heavy runtime dependencies.
+```sh
+scripts/check.sh        # Linux, macOS (fmt, clippy, build, test, cargo-deny if installed)
+./scripts/check.ps1     # Windows PowerShell
+```
+
+The tests run offline. The TLS tests start local hybrid and classic servers in
+process; no external host is contacted. To try the probe by hand:
+
+```sh
+cargo run --example tls_test_server -- --dir /tmp/pqc-ca
+cargo run -- tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 1 --pause 0
+```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/catalog.rs` | Rule metadata: severity, CWE, English and Portuguese text, NIST references |
+| `src/scan/` | File walk, line rules, whole-file rules, redaction |
+| `src/tls/` | Target parsing, the probe, certificate description, TLS findings |
+| `src/output/` | Markdown, JSON, CSV and SVG writers |
+| `src/i18n.rs` | English and Portuguese message tables |
+| `tests/fixtures/rules/<id>/` | Positive and negative fixtures for every rule |
+| `docs/` | User documentation; `docs/RULES.md` and `docs/pt-BR/REGRAS.md` are generated |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the pipelines and the
+data model.
+
+## Adding or changing a detection rule
+
+1. Metadata in `src/catalog.rs` (both languages, CWE, NIST references).
+2. Pattern in `src/scan/rules.rs` or `src/scan/file_rules.rs`, with an `unless`
+   pattern for known-benign contexts and unit tests.
+3. Fixtures: `tests/fixtures/rules/<id>/positive.<ext>` (must fire) and
+   `negative.<ext>` (must not fire), in file types the scanner reads, with
+   synthetic values only. `tests/rule_fixtures.rs` enforces both.
+4. Regenerate the rule reference:
+   `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
+5. Scan a few real open-source repositories and check for new false positives.
+   Mention what you tested in the pull request.
+
+## Changing output formats
+
+- JSON: additive changes only within `schema_version` 1. Removing a field or
+  changing its meaning requires a new schema version and a changelog entry.
+- SARIF and CBOM (planned) must validate against their official schemas, with a
+  test.
+- Escape untrusted content in every writer (Markdown cells, CSV formulas, XML).
+
+## Translations
+
+User-facing strings are in English. Brazilian Portuguese lives in
+`src/i18n.rs` (reports and console), `src/catalog.rs` (rule text) and
+`docs/pt-BR/`. A missing translation is a compile error by design. New
+languages are welcome: open an issue first to agree on the approach.
+
+## Commits and pull requests
+
+- One logical change per pull request; open an issue first for large changes.
+- Write clear commit messages; justify any new dependency in the message.
+- Sign off every commit (`git commit -s`) to certify the
+  [Developer Certificate of Origin](https://developercertificate.org): you have
+  the right to submit the work under Apache-2.0.
+- If an AI coding agent helped, keep an accurate `Co-Authored-By:` line.
+- Update `CHANGELOG.md` under "Unreleased" for user-visible changes.
+- CI must be green: fmt, clippy, tests on Linux, macOS and Windows, the minimum
+  Rust version, the static Linux build and `cargo-deny`.
+
+## In scope and out of scope
+
+Welcome: rules for more languages and configuration formats, false-positive
+fixes, SARIF and CBOM output, packaging, performance, documentation and
+translations.
+
+Out of scope: implementing cryptography, automatic code migration, runtime
+dependencies, network access in `scan`, and any form of certification.
+
+## Trademark
+
+The code is Apache-2.0. The "Scoras" name and logos are trademarks of Scoras
+Tecnologia Digital LTDA and are not licensed for use in the name or branding of
+forks or derivative products; see [assets/brand/README.md](assets/brand/README.md).

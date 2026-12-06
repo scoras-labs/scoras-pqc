@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "kind": "scan",
+  "tool": {
+    "name": "Scoras PQC",
+    "version": "0.1.0",
+    "vendor": "Scoras Digital",
+    "url": "https://github.com/scoras-labs/scoras-pqc"
+  },
+  "generated_at": "2026-12-06T02:31:50Z",
+  "root": "examples/demo-app",
+  "summary": {
+    "files_scanned": 5,
+    "files_skipped": 0,
+    "files_ignored": 0,
+    "findings": 15,
+    "findings_suppressed": 0,
+    "by_severity": {
+      "high": 8,
+      "medium": 5,
+      "low": 1,
+      "info": 1
+    },
+    "duration_seconds": 0.026
+  },
+  "findings": [
+    {
+      "rule": "ecdh-dh",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "config/nginx.conf",
+      "line": 5,
+      "evidence": "ssl_ecdh_curve X25519:prime256v1;",
+      "title": "Classic key agreement (ECDH, X25519, X448, DH)",
+      "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        },
+        {
+          "name": "NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/56/c/r2/final"
+        }
+      ]
+    },
+    {
+      "rule": "ecdh-dh",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "src/pqc_ready.py",
+      "line": 2,
+      "evidence": "from cryptography.hazmat.primitives.asymmetric import x25519",
+      "title": "Classic key agreement (ECDH, X25519, X448, DH)",
+      "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        },
+        {
+          "name": "NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/56/c/r2/final"
+        }
+      ]
+    },
+    {
+      "rule": "ecdh-dh",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "src/pqc_ready.py",
+      "line": 5,
+      "evidence": "return x25519.X25519PrivateKey.generate()",
+      "title": "Classic key agreement (ECDH, X25519, X448, DH)",
+      "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        },
+        {
+          "name": "NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/56/c/r2/final"
+        }
+      ]
+    },
+    {
+      "rule": "rsa",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "src/session.py",
+      "line": 9,
+      "evidence": "server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)",
+      "title": "RSA key generation, encryption or key transport",
+      "remediation": "RSA is broken by Shor's algorithm. NIST IR 8547 deprecates RSA after 2030 and disallows it after 2035. For key establishment, move to ML-KEM-768 (FIPS 203), first as a hybrid with X25519 where the protocol supports it; for signatures, plan ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). Start with data that must stay confidential beyond 2030 (harvest now, decrypt later).",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST FIPS 204 (ML-DSA)",
+          "url": "https://csrc.nist.gov/pubs/fips/204/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        }
+      ]
+    },
+    {
+      "rule": "ecdh-dh",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "src/session.py",
+      "line": 13,
+      "evidence": "return private_key.exchange(ec.ECDH(), peer_public_key)",
+      "title": "Classic key agreement (ECDH, X25519, X448, DH)",
+      "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        },
+        {
+          "name": "NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/56/c/r2/final"
+        }
+      ]
+    },
+    {
+      "rule": "hardcoded-secret",
+      "category": "secret",
+      "severity": "high",
+      "file": "src/session.py",
+      "line": 30,
+      "evidence": "PAYMENTS_API_KEY = [REDACTED]",
+      "title": "Hard-coded password, token or API key",
+      "remediation": "Move the value out of the source (environment variable, secrets manager), rotate it, and purge it from the history if the repository was ever shared.",
+      "cwe": "CWE-798",
+      "references": [
+        {
+          "name": "NIST SP 800-57 Part 1 Rev. 5 (key management)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"
+        }
+      ]
+    },
+    {
+      "rule": "ecb-mode",
+      "category": "weak-algorithm",
+      "severity": "high",
+      "file": "src/session.py",
+      "line": 20,
+      "evidence": "return AES.new(key, AES.MODE_ECB).encrypt(data)",
+      "title": "ECB mode of operation",
+      "remediation": "ECB leaks plaintext patterns. Use an AEAD mode such as AES-GCM (SP 800-38D) or ChaCha20-Poly1305. SP 800-131A Rev. 3 (draft) proposes disallowing ECB for data encryption.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST SP 800-38A (block cipher modes)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+        },
+        {
+          "name": "NIST SP 800-38D (GCM)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+        },
+        {
+          "name": "NIST SP 800-131A Rev. 3, initial public draft",
+          "url": "https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd"
+        }
+      ]
+    },
+    {
+      "rule": "tls-verification-disabled",
+      "category": "tls-config",
+      "severity": "high",
+      "file": "src/session.py",
+      "line": 27,
+      "evidence": "return requests.get(url, verify=False, timeout=10)",
+      "title": "TLS certificate verification disabled",
+      "remediation": "Re-enable certificate and hostname verification. For internal endpoints, trust a private CA explicitly instead of turning checks off. Without verification a man-in-the-middle is trivial, and any key exchange, classic or post-quantum, becomes meaningless.",
+      "cwe": "CWE-295",
+      "references": [
+        {
+          "name": "NIST SP 800-52 Rev. 2 (TLS)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/52/r2/final"
+        }
+      ]
+    },
+    {
+      "rule": "pqc-blocked-by-config",
+      "category": "tls-config",
+      "severity": "medium",
+      "file": "config/nginx.conf",
+      "line": 5,
+      "evidence": "ssl_ecdh_curve X25519:prime256v1;",
+      "title": "Key-exchange list pinned to classic groups only",
+      "remediation": "This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.",
+      "cwe": "CWE-327",
+      "references": [
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        },
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST SP 800-227 (KEM recommendations)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/227/final"
+        }
+      ]
+    },
+    {
+      "rule": "weak-hash",
+      "category": "weak-algorithm",
+      "severity": "medium",
+      "file": "src/session.py",
+      "line": 17,
+      "evidence": "return hashlib.md5(password.encode()).hexdigest()",
+      "title": "Weak hash function (MD5, MD4, SHA-1)",
+      "remediation": "Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. Non-security uses (checksums, cache keys) can be suppressed in .pqcignore.",
+      "cwe": "CWE-328",
+      "references": [
+        {
+          "name": "NIST SP 800-131A Rev. 2 (algorithm transitions)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+        },
+        {
+          "name": "NIST SP 800-131A Rev. 3, initial public draft",
+          "url": "https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd"
+        }
+      ]
+    },
+    {
+      "rule": "fake-pqc",
+      "category": "fake-pqc",
+      "severity": "medium",
+      "file": "src/pqc_ready.py",
+      "evidence": "names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call",
+      "title": "Post-quantum algorithm named but never used",
+      "remediation": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
+      "references": [
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST FIPS 204 (ML-DSA)",
+          "url": "https://csrc.nist.gov/pubs/fips/204/final"
+        },
+        {
+          "name": "NIST FIPS 205 (SLH-DSA)",
+          "url": "https://csrc.nist.gov/pubs/fips/205/final"
+        }
+      ]
+    },
+    {
+      "rule": "tls-legacy-version",
+      "category": "tls-config",
+      "severity": "medium",
+      "file": "config/nginx.conf",
+      "line": 3,
+      "evidence": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+      "title": "Legacy protocol version (SSL 2/3, TLS 1.0/1.1)",
+      "remediation": "Disable SSL 3.0, TLS 1.0 and TLS 1.1. Require TLS 1.2 at minimum and prefer TLS 1.3: the hybrid post-quantum key exchange X25519MLKEM768 exists only in TLS 1.3. US federal agencies must support TLS 1.3 by January 2, 2030 (OMB M-26-15, cited in NIST IR 8547).",
+      "cwe": "CWE-326",
+      "references": [
+        {
+          "name": "NIST SP 800-52 Rev. 2 (TLS)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/52/r2/final"
+        },
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    },
+    {
+      "rule": "weak-randomness",
+      "category": "weak-randomness",
+      "severity": "medium",
+      "file": "src/session.py",
+      "line": 23,
+      "evidence": "session_token = \"\".join(random.choice(\"abcdef0123456789\") for _ in range(32))",
+      "title": "Non-cryptographic random generator near key material",
+      "remediation": "Use a cryptographically secure generator: secrets or os.urandom (Python), crypto.getRandomValues or crypto.randomBytes (JavaScript), crypto/rand (Go), SecureRandom (Java), OsRng or getrandom (Rust). NIST SP 800-90A specifies approved DRBGs.",
+      "cwe": "CWE-338",
+      "references": [
+        {
+          "name": "NIST SP 800-90A Rev. 1 (DRBGs)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/90/a/r1/final"
+        }
+      ]
+    },
+    {
+      "rule": "hardcoded-secret",
+      "category": "secret-in-test",
+      "severity": "low",
+      "file": "tests/test_session.py",
+      "line": 2,
+      "evidence": "TEST_TOKEN = [REDACTED]",
+      "title": "Hard-coded password, token or API key",
+      "remediation": "Move the value out of the source (environment variable, secrets manager), rotate it, and purge it from the history if the repository was ever shared.",
+      "cwe": "CWE-798",
+      "references": [
+        {
+          "name": "NIST SP 800-57 Part 1 Rev. 5 (key management)",
+          "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"
+        }
+      ]
+    },
+    {
+      "rule": "pqc-adoption",
+      "category": "pqc-signal",
+      "severity": "info",
+      "file": "config/nginx-pq.conf",
+      "line": 5,
+      "evidence": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
+      "title": "Post-quantum or hybrid algorithm in use",
+      "remediation": "Informational. Check the parameter choice: NIST recommends ML-KEM-768 as the default ML-KEM parameter set (NIST IR 8547).",
+      "references": [
+        {
+          "name": "NIST FIPS 203 (ML-KEM)",
+          "url": "https://csrc.nist.gov/pubs/fips/203/final"
+        },
+        {
+          "name": "NIST FIPS 204 (ML-DSA)",
+          "url": "https://csrc.nist.gov/pubs/fips/204/final"
+        },
+        {
+          "name": "NIST IR 8547 (transition to PQC standards)",
+          "url": "https://csrc.nist.gov/pubs/ir/8547/final"
+        }
+      ]
+    }
+  ],
+  "disclaimer": "Pattern-based detection with false positives; not a certification or audit."
+}

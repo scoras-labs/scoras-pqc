@@ -9,7 +9,7 @@ use super::TlsReport;
 use crate::i18n::{Lang, fill, messages};
 use crate::{TOOL_NAME, VENDOR};
 
-const BRAND: &str = "#4500A5";
+const BRAND: &str = "#4400A5";
 const TRACK: &str = "#EEE8F7";
 const INK: &str = "#1A1033";
 const MUTED: &str = "#5B5670";

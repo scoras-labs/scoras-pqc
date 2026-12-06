@@ -1,63 +1,60 @@
-# Scoras PQC — roadmap
+# Roadmap
 
-Short releases, each shippable and useful on its own. Ship early, stay honest:
-every release states what it is and what it is not.
+Short releases, each useful on its own. Every release states what it is and
+what it is not. Dates are not promised; order is.
 
-## v0.1 — Inventory + TLS (the base)
+## v0.1: inventory and TLS (current)
 
-Unify cripto-check and termometro into one Rust binary with clean output.
+- `scan`: 20 rules across quantum-vulnerable cryptography, secrets, hard-coded
+  keys, weak algorithms, unauthenticated encryption, TLS/SSH configuration,
+  weak randomness and post-quantum signals. Test paths downgraded to
+  `secret-in-test`. Secrets redacted at the source.
+- `tls`: browser-like probe offering `X25519MLKEM768` first; multiple rounds
+  without resumption; CSV host lists with categories; certificate key,
+  signature and expiry.
+- Markdown (English, Portuguese), JSON, CSV and SVG output.
+- `.pqcignore` and the `--fail-on` CI gate.
+- Prebuilt binaries for Linux (static musl), macOS and Windows; CI on all three.
+- Rule reference generated from the catalog; AI agent integrations; CI recipes.
 
-- CLI with `scan`, `tls`, `version`.
-- `scan`: all current rules, with the two noise fixes — the DES rule must require
-  cipher context (not match a variable named `des`); files under `tests/`,
-  `test/`, `spec/`, `__tests__/` or named `test_*`/`*.test.*`/`*.spec.*` go to a
-  **low**-severity category (`secret-in-test`), not high.
-- `tls`: the probe as a subcommand, standardized output.
-- Markdown and JSON output. `.pqcignore`.
-- Apache-2.0, English README, `NOTICE`, `CONTRIBUTING`, CI (build + test +
-  clippy + fmt).
-- Goal: someone clones, `cargo build`, runs it on their repos, understands the
-  result unaided.
+## v0.2: enterprise formats and distribution
 
-## v0.2 — Enterprise-ready
+- **SARIF 2.1.0** output for GitHub code scanning, validated against the schema.
+- **CBOM** (CycloneDX) cryptography bill of materials, validated against the
+  schema; `docs/CBOM.md` describes the mapping first.
+- `scoras-pqc report --in DIR` to merge `scan` and `tls` results.
+- Distribution: GitHub Action, Homebrew tap, Scoop and winget manifests,
+  container image, `cargo-binstall` metadata, crates.io.
+- Brazil section (LGPD, Resolução CMN 4.893/5.274) as a secondary report
+  section and JSON field.
 
-The formats that open doors in banks and CI.
+## v0.3: per-language depth
 
-- **SARIF** output (GitHub code scanning).
-- **CBOM** output (CycloneDX) — write `docs/CBOM.md` first.
-- `--fail-on high|medium` CI gate (exit 1).
-- `scoras-pqc report` merging scan + tls.
-- Prebuilt binaries for Linux (musl x86_64/aarch64), macOS universal, Windows.
-- `scoras-pqc-action` GitHub Action; Homebrew tap; Scoop bucket.
-- Brazil mapping (LGPD, CMN 5.274) as a secondary report section.
-
-## v0.3 — Per-language depth
-
-Lower false positives, broader coverage.
-
-- Language-specific rules (Rust, Python, JS/TS, Go, Java, .NET), loaded by the
-  files found.
-- External rules file (TOML) users extend without recompiling.
-- Optional semgrep integration for semantic analysis when installed.
+- Language-aware rules (Rust, Python, JS/TS, Go, Java, .NET) to reduce false
+  positives and recognize library-specific APIs.
+- User-defined rules in a TOML file, without recompiling.
+- Optional semgrep integration for data-flow analysis when installed.
 - Per-stack migration guides (text, not automation).
+- MCP server exposing `scan` results to AI agents.
 
-## v0.4 — Assisted migration (carefully)
+## v0.4: assisted migration, carefully
 
-- Proposes a fix diff; never applies on its own.
-- Mandatory external validation: a fix is suggested only if it passes an official
-  test vector or interop with OpenSSL / an independent implementation. This is
-  the lesson of arXiv:2512.12989 (local-success illusion).
-- Documented integration with coding-agent workflows via `AGENTS.md`.
-- Always explicit: crypto changes require human review.
+- Proposes a fix as a diff; never applies it on its own.
+- Mandatory external validation: a fix is suggested only if it passes official
+  test vectors or interoperates with an independent implementation. Passing
+  local tests alone is not enough evidence for cryptographic code.
+- Documented workflow for coding agents through `AGENTS.md`.
+- Cryptographic changes always require human review.
 
-## Out of scope (for now)
+## Out of scope
 
-Binary/APK reverse engineering; writing any new cryptography; any certification
-or seal. Scoras PQC never presents itself as a certifier.
+Reverse engineering of binaries, container images or mobile packages; writing
+any new cryptography; any certification or seal. Scoras PQC never presents
+itself as a certifier.
 
 ## Success signals
 
-- Sub-minute scans on a large monorepo.
+- Sub-minute scans of large monorepos.
 - A low, measured false-positive rate, tracked through the fixture suite.
 - SARIF and CBOM output that validate against their official schemas.
 - Active issues and external contributions.

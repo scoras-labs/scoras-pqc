@@ -1,0 +1,27 @@
+name: Feature request
+description: A new rule, output format, platform or improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Scoras PQC analyzes and advises; it never implements cryptography and never changes code automatically. Requests outside that scope will be declined. Check docs/ROADMAP.md first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should Scoras PQC do? Include examples of input and expected output.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Standards and references
+      description: NIST or other standards, RFCs, library documentation that support the proposal.

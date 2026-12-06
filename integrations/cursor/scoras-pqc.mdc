@@ -1,0 +1,22 @@
+---
+description: Post-quantum readiness with Scoras PQC. Use when working on cryptography, TLS or SSH configuration, keys and secrets, or when asked about post-quantum, PQC, quantum-safe, ML-KEM, RSA/ECC migration or NIST IR 8547.
+globs:
+alwaysApply: false
+---
+
+# Post-quantum readiness (Scoras PQC)
+
+- Check the repository with `scoras-pqc scan --root . --out .scoras-pqc --format json,md -q`
+  and read `.scoras-pqc/findings.json` (add `.scoras-pqc/` to `.gitignore`).
+- Severity is migration priority: fix `high` first; within a level, key exchange
+  (`ecdh-dh`, `rsa`, `pqc-blocked-by-config`) before signatures.
+- Secrets appear as `[REDACTED]`: never recover, print or log a secret value;
+  recommend rotation.
+- Never write cryptographic primitives. Use audited libraries and standard
+  algorithms: `X25519MLKEM768` / ML-KEM-768 (FIPS 203) for key exchange, ML-DSA
+  (FIPS 204) or SLH-DSA (FIPS 205) for signatures, AES-GCM or
+  ChaCha20-Poly1305 for symmetric encryption.
+- Propose crypto changes as diffs for human review; explain compatibility impact.
+- Findings are pattern-based and may be false positives; verify context first.
+  Suppress only with a precise `.pqcignore` entry and a comment with the reason.
+- Run `scoras-pqc tls HOST` only against hosts the user owns or names.

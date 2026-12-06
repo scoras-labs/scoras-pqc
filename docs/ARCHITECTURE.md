@@ -1,0 +1,377 @@
+# Architecture
+
+How Scoras PQC is built: the pipelines, the modules, the data model and the
+decisions behind them. For the principles and scope see [DESIGN.md](DESIGN.md).
+
+- [System context](#system-context)
+- [Module map](#module-map)
+- [The `scan` pipeline](#the-scan-pipeline)
+- [Evaluating one line](#evaluating-one-line)
+- [The `tls` pipeline](#the-tls-pipeline)
+- [One handshake](#one-handshake)
+- [From findings to reports](#from-findings-to-reports)
+- [Data model](#data-model)
+- [Prioritization](#prioritization)
+- [Concurrency](#concurrency)
+- [Dependencies](#dependencies)
+- [Design decisions](#design-decisions)
+- [Adding a detection rule](#adding-a-detection-rule)
+
+## System context
+
+```mermaid
+flowchart LR
+    U([Developer, CI job<br/>or AI coding agent]) -->|"scan --root"| S[scoras-pqc]
+    U -->|tls HOST...| S
+    R[(Source tree)] -.->|read only| S
+    S -.->|TLS handshake only<br/>no application data| E[(TLS endpoints)]
+    S -->|writes| O[(Report directory<br/>md · json · csv · svg)]
+    S -->|exit code 0 / 1 / 2| U
+```
+
+`scan` reads files and never touches the network; `tls` touches only the
+endpoints it is given. The only thing either command writes is the report
+directory.
+
+## Module map
+
+```mermaid
+flowchart TB
+    main["main.rs<br/>entry point, exit codes, console"] --> cli["cli.rs<br/>clap definitions"]
+    main --> scan
+    main --> tls
+    main --> ignore["ignore.rs<br/>.pqcignore"]
+    main --> output
+    subgraph lib["library crate scoras_pqc"]
+        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs"]
+        tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
+        output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
+        catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
+        model["model.rs<br/>Finding, Severity, Category"]
+        i18n["i18n.rs<br/>language, message tables"]
+        clock["clock.rs<br/>RFC 3339 timestamps"]
+        ignore
+    end
+    scan --> model
+    scan --> catalog
+    tls --> model
+    tls --> catalog
+    tls --> clock
+    output --> catalog
+    output --> i18n
+    output --> model
+    ignore --> catalog
+```
+
+| Module | Responsibility |
+|---|---|
+| `cli.rs` | Command-line definition (clap derive): subcommands, flags, defaults, ranges, help text. |
+| `main.rs` | Wires a command end to end: loads the ignore file, runs the scan or the probe, writes reports, prints the console summary, maps the result to an exit code. |
+| `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
+| `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order). |
+| `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration), test-path detection, size limit, stable ordering. |
+| `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |
+| `scan/file_rules.rs` | Whole-file rules: `fake-pqc` and `cbc-ctr-without-mac`. |
+| `scan/redact.rs` | Keeps the name, drops the value: `API_KEY = [REDACTED]`. |
+| `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
+| `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
+| `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |
+| `tls/cert.rs` | Read-only description of the leaf certificate (x509-parser). |
+| `tls/mod.rs` | Measurements, per-endpoint summaries, category table, TLS findings. |
+| `ignore.rs` | `.pqcignore` parsing and matching. |
+| `output/*` | Markdown (localized), JSON (typed, `schema_version` 1), CSV (formula-safe), SVG (brand colors). |
+| `i18n.rs` | Language resolution and the typed English/Portuguese message tables. |
+| `clock.rs` | UTC timestamps without a date-time dependency. |
+
+## The `scan` pipeline
+
+```mermaid
+flowchart TD
+    A(["scan --root DIR"]) --> B{root exists and<br/>is a directory?}
+    B -->|no| X[exit 2]
+    B -->|yes| C[Load .pqcignore<br/>explicit, default or none]
+    C --> D[Walk the tree<br/>no symlinks followed]
+    D --> E{directory in skip list<br/>or the report directory?}
+    E -->|yes| D
+    E -->|no| F{file type known?<br/>code or configuration}
+    F -->|no| D
+    F -->|yes| G{matches a .pqcignore glob?}
+    G -->|yes| G1[count as excluded<br/>never read] --> D
+    G -->|no| H{larger than 2 MB?}
+    H -->|yes| H1[count as skipped] --> D
+    H -->|no| I[Candidate list<br/>sorted by path]
+    I --> J[Worker threads<br/>one per CPU]
+    J --> K{binary?<br/>NUL in first 8 KiB}
+    K -->|yes| H1
+    K -->|no| L[Decode as UTF-8, lossy]
+    L --> M[Evaluate every line<br/>see next diagram]
+    L --> N{code file and<br/>not a test path?}
+    N -->|yes| O[Whole-file rules<br/>fake-pqc, cbc-ctr-without-mac]
+    N -->|no| P
+    M --> P[Collect findings]
+    O --> P
+    P --> Q[Sort by priority]
+    Q --> R[Apply rule: and file:line entries<br/>count suppressed]
+    R --> S[Write reports]
+    S --> T{"--fail-on met?"}
+    T -->|yes| T1[exit 1]
+    T -->|no| T2[exit 0]
+```
+
+## Evaluating one line
+
+```mermaid
+flowchart TD
+    A[Line] --> B{longer than<br/>2,000 bytes?}
+    B -->|yes| Z[skip line]
+    B -->|no| C[Find the earliest match of any<br/>redacting rule: the secret span]
+    C --> D[For each rule, in catalog order]
+    D --> E{rule scope applies<br/>to this file type?}
+    E -->|no| D
+    E -->|yes| F{pattern matches?}
+    F -->|no| D
+    F -->|yes| G{unless pattern matches?<br/>placeholder, env reference,<br/>hybrid or PQ context}
+    G -->|yes| D
+    G -->|no| H{category already<br/>reported on this line?}
+    H -->|yes| D
+    H -->|no| I{secret span on this line?}
+    I -->|yes| J[evidence = name kept,<br/>value REDACTED]
+    I -->|no| K[evidence = trimmed line]
+    J --> L{secret or fixed key<br/>in a test path?}
+    K --> L
+    L -->|yes| M[category secret-in-test,<br/>severity low]
+    L -->|no| N[catalog category<br/>and severity]
+    M --> O[Finding]
+    N --> O
+    O --> D
+```
+
+Two properties matter here. First, when a line holds a secret, **every** finding
+on that line uses the redacted evidence, so a secret cannot leak through another
+rule's snippet. Second, a line reports at most one finding per category, so
+`ssl_ecdh_curve X25519:prime256v1;` yields one quantum-vulnerable finding and
+one configuration finding, not four.
+
+## The `tls` pipeline
+
+```mermaid
+flowchart TD
+    A(["tls HOST... / --hosts CSV"]) --> B[Parse targets<br/>HOST, HOST:PORT, IPv6, URL]
+    B --> C[Load CSV<br/>skip invalid lines with a warning]
+    C --> D[Remove duplicates]
+    D --> E{any target?}
+    E -->|no| X[exit 2]
+    E -->|yes| F["Build client configuration<br/>groups: X25519MLKEM768, X25519, P-256, P-384<br/>Mozilla roots + --ca, no resumption"]
+    F --> G[Round 1..N]
+    G --> H["Probe all targets<br/>at most --concurrency at once"]
+    H --> I[Measurement per target]
+    I --> J{more rounds?}
+    J -->|yes| K[pause] --> G
+    J -->|no| L[Summarize per endpoint]
+    L --> M{every successful round<br/>negotiated a hybrid group?}
+    M -->|yes| N[tls-hybrid-kex, info]
+    M -->|no, some rounds hybrid| O[tls-no-hybrid-kex, high<br/>hybrid in k of n rounds]
+    M -->|no successful round| P[tls-unreachable, info<br/>with the recorded error]
+    M -->|never hybrid| Q[tls-no-hybrid-kex, high]
+    L --> R{certificate expires<br/>within 30 days?}
+    R -->|yes| S[tls-certificate-expiring, medium]
+    N --> T[Readiness table per category<br/>reports and exit code]
+    O --> T
+    P --> T
+    Q --> T
+    S --> T
+```
+
+## One handshake
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as scoras-pqc
+    participant D as DNS
+    participant S as TLS endpoint
+    P->>D: resolve host (within the timeout)
+    D-->>P: addresses
+    P->>S: TCP connect
+    P->>S: ClientHello: groups X25519MLKEM768, X25519, P-256, P-384<br/>key share for X25519MLKEM768, ALPN h2 / http/1.1
+    alt server supports the hybrid group
+        S-->>P: ServerHello: X25519MLKEM768
+    else classic only
+        S-->>P: HelloRetryRequest or ServerHello: X25519 / P-256 / P-384
+    end
+    S-->>P: Certificate, CertificateVerify, Finished
+    P->>P: verify chain (Mozilla roots plus any extra CA) and host name
+    P->>S: Finished
+    Note over P,S: Handshake complete. No application data is sent.
+    P->>P: record group, version, suite, certificate key, signature, expiry
+    P--xS: close
+```
+
+## From findings to reports
+
+```mermaid
+flowchart LR
+    F[Findings<br/>sorted] --> MD[md.rs<br/>localized, escaped]
+    F --> JS[json.rs<br/>typed structs, schema v1]
+    F --> CS[csv.rs<br/>RFC 4180, formula-safe]
+    C[(catalog.rs)] --> MD
+    C --> JS
+    C --> CS
+    I[(i18n.rs)] --> MD
+    I --> SV
+    T[Category table] --> SV[svg.rs<br/>readiness chart]
+    MD --> R1[report.md / tls-report.md]
+    JS --> R2[findings.json / tls.json]
+    CS --> R3[findings.csv / tls-measurements.csv]
+    SV --> R4[readiness.svg]
+```
+
+Every writer escapes untrusted content: Markdown cells (pipes, HTML), CSV cells
+(spreadsheet formulas), SVG text (XML entities). Evidence comes from the scanned
+code and endpoint names come from user input, so neither is trusted.
+
+## Data model
+
+```mermaid
+classDiagram
+    class Finding {
+        rule: String
+        category: Category
+        severity: Severity
+        file: Option~String~
+        line: Option~usize~
+        host: Option~String~
+        port: Option~u16~
+        evidence: String
+        location() String
+    }
+    class Severity {
+        <<enumeration>>
+        High
+        Medium
+        Low
+        Info
+    }
+    class Category {
+        <<enumeration>>
+        QuantumVulnerable
+        Secret
+        HardcodedKey
+        WeakAlgorithm
+        UnauthenticatedCipher
+        FakePqc
+        TlsConfig
+        WeakRandomness
+        TlsEndpoint
+        SecretInTest
+        PqcSignal
+    }
+    class RuleMeta {
+        id: str
+        category: Category
+        severity: Severity
+        cwe: Option~str~
+        title: Text
+        remediation: Text
+        references: Reference[]
+    }
+    class Measurement {
+        round, host, port, category
+        status, error
+        tls_version, cipher_suite
+        key_exchange, hybrid_pq
+        cert_key, cert_signature
+        cert_post_quantum, cert_days_to_expiry, cert_issuer
+        latency_ms, measured_at
+    }
+    class HostSummary {
+        host, port, category
+        rounds, successful_rounds, hybrid_rounds
+        hybrid: bool
+        key_exchange, tls_version, cipher_suite
+        cert_key, cert_signature, cert_issuer
+        cert_post_quantum, cert_days_to_expiry
+    }
+    Finding --> Severity
+    Finding --> Category
+    RuleMeta --> Severity
+    RuleMeta --> Category
+    Finding ..> RuleMeta : rule id
+    Measurement --o HostSummary : many per endpoint
+    HostSummary ..> Finding : derives
+```
+
+## Prioritization
+
+Findings are sorted by, in order:
+
+1. severity (`high`, `medium`, `low`, `info`);
+2. key establishment first (`ecdh-dh`, `rsa`, `pqc-blocked-by-config`,
+   `tls-no-hybrid-kex`), because recorded traffic protected by classic key
+   exchange can be decrypted later;
+3. category, in report order;
+4. file and line, or host and port.
+
+The order is fully deterministic, so two runs on the same tree produce the same
+report apart from timestamps and durations.
+
+## Concurrency
+
+- **`scan`** uses `std::thread::scope` with one worker per CPU. Workers take the
+  next file from a shared atomic index, keep findings locally, and merge them at
+  the end; the final sort makes the output independent of scheduling. On a
+  corpus of 205 open-source crates (7,732 files) a release build scans in about
+  2 seconds on a 12-thread laptop.
+- **`tls`** uses a multi-threaded Tokio runtime. Each target is a task; a
+  semaphore caps concurrent handshakes at `--concurrency`; every handshake is
+  wrapped in `--timeout`. Rounds run one after another, separated by `--pause`.
+
+## Dependencies
+
+| Crate | Why |
+|---|---|
+| `clap` | Command-line parsing with derive, help and validation. |
+| `regex` | The rule engine. Linear-time matching, no backtracking blow-ups on hostile input. |
+| `walkdir` | Portable directory walk with pruning. |
+| `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
+| `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |
+| `webpki-roots` | Mozilla root store compiled into the binary, so verification does not depend on the host. |
+| `x509-parser` | Read-only certificate parsing. |
+| `csv` | Correct CSV reading (host lists) and writing (reports). |
+| `serde`, `serde_json` | Typed, ordered JSON output. |
+| `rcgen` (tests only) | Generates throwaway certificates for the local TLS servers. |
+
+Licenses and advisories are checked in CI with `cargo-deny` (see `deny.toml`).
+
+## Design decisions
+
+| Decision | Reason |
+|---|---|
+| Regular expressions per line, not a parser per language | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. Semantic depth is left to dedicated tools (roadmap: optional semgrep integration). |
+| Severity = migration priority | Teams need an order of work. Exploitability depends on context the scanner cannot see. |
+| Rule metadata in one catalog | Reports, JSON, CSV and the generated `docs/RULES.md` cannot disagree; a test fails if the docs drift. |
+| Secret redaction at the source | Evidence is redacted when the finding is created, before any writer sees it. |
+| Test paths downgraded, not dropped | Fixtures are usually harmless, but real keys do end up in tests; low severity keeps them visible. |
+| Mozilla roots bundled, `--ca` for private CAs | Same verdict on every machine; no silent trust of a host-installed root. |
+| No HTTP proxy support in `tls` | A proxy would terminate TLS and report its own key exchange, not the endpoint's. |
+| No session resumption | A resumed session skips the key exchange and would hide the negotiated group. |
+| Hybrid only if every round is hybrid | Mixed fleets behind one name are common; a single classic answer means some clients are not protected. |
+| AWS-LC always built from vendored source | `AWS_LC_SYS_USE_SYSTEM=0` prevents linking a system copy, keeping the binary free of runtime dependencies. |
+| Typed message tables for i18n | A missing translation is a compile error, not a runtime surprise. |
+
+## Adding a detection rule
+
+1. Add the metadata to `src/catalog.rs`: id (kebab-case), category, severity,
+   CWE, English and Portuguese title and remediation, NIST references.
+2. Add the pattern to `src/scan/rules.rs` (line rule) or
+   `src/scan/file_rules.rs` (whole-file rule), with an `unless` pattern for
+   known-benign contexts, and unit tests with positive and negative lines.
+3. Add `tests/fixtures/rules/<id>/positive.<ext>` and `negative.<ext>`; use file
+   types the scanner reads. `tests/rule_fixtures.rs` enforces both.
+4. Regenerate the rule reference:
+   `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
+5. Run the four gates: `cargo build`, `cargo test`,
+   `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`
+   (or `scripts/check.sh`).
+6. Scan a few real repositories and look for false positives before opening the
+   pull request.

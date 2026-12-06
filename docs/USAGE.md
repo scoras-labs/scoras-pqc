@@ -1,0 +1,337 @@
+# Using Scoras PQC
+
+Complete reference for the `scoras-pqc` command line. For installation see
+[INSTALL.md](INSTALL.md); for what each rule means see [RULES.md](RULES.md).
+
+- [Commands](#commands)
+- [`scan`: inventory a source tree](#scan-inventory-a-source-tree)
+- [`tls`: probe TLS endpoints](#tls-probe-tls-endpoints)
+- [`version`](#version)
+- [Output files](#output-files)
+- [Ignoring findings (.pqcignore)](#ignoring-findings-pqcignore)
+- [Severity, priority and `--fail-on`](#severity-priority-and---fail-on)
+- [Language](#language)
+- [Exit codes](#exit-codes)
+- [Continuous integration](#continuous-integration)
+- [Reading the JSON](#reading-the-json)
+- [Troubleshooting](#troubleshooting)
+
+## Commands
+
+| Command | What it does | Network | Writes |
+|---|---|---|---|
+| `scoras-pqc scan` | Inventories a directory for quantum-vulnerable and weak cryptography, secrets and risky TLS/SSH configuration | Never | Only the report directory |
+| `scoras-pqc tls` | Performs browser-like TLS handshakes and reports whether each endpoint negotiates hybrid post-quantum key exchange | Handshake only, to the hosts given | Only the report directory |
+| `scoras-pqc version` | Prints version, TLS backend and offered groups | Never | Nothing |
+
+`scoras-pqc help <command>` or `scoras-pqc <command> --help` prints the built-in
+help.
+
+## `scan`: inventory a source tree
+
+```text
+scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
+                [--ignore FILE | --no-ignore] [--lang en|pt] [-q]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--root DIR` | `.` | Directory to scan. Never modified. |
+| `--out DIR` | `report` | Where reports are written. Created if missing. If it lies inside the root, it is skipped by the scan. |
+| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`. (`svg` is only for `tls`.) |
+| `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains after `.pqcignore`. |
+| `--ignore FILE` | `<root>/.pqcignore` if present | Ignore file to apply. A missing explicit file is an error. |
+| `--no-ignore` | off | Apply no ignore file at all. |
+| `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
+| `-q`, `--quiet` | off | Print nothing on success; errors still go to stderr. |
+
+### What is scanned
+
+Text files are classified by extension or name:
+
+- **Code**: `py pyi js mjs cjs ts mts cts tsx jsx vue svelte rs go java kt kts
+  scala groovy gradle rb php c h cc cpp cxx hpp hh cs vb fs swift m mm dart lua
+  pl pm r jl ex exs erl hs clj zig nim sol sh bash zsh ksh ps1 psm1 bat cmd sql`,
+  plus `Dockerfile`, `Containerfile`, `Jenkinsfile`, `Makefile`, `Vagrantfile`.
+- **Configuration**: `json jsonc yaml yml toml env ini cfg conf cnf properties
+  xml plist tf tfvars hcl`, plus `.env`, `.env.*`, `.npmrc`, `.yarnrc`,
+  `.pypirc`, `.netrc`, `.gitconfig`, `.curlrc`, `.wgetrc`, `sshd_config`,
+  `ssh_config`.
+
+Some rules apply only to configuration files (for example `secret-in-config`,
+which covers MCP and agent configuration such as `mcp.json`); whole-file rules
+(`fake-pqc`, `cbc-ctr-without-mac`) apply only to code files outside test paths.
+
+### What is skipped
+
+- Directories: `.git .hg .svn node_modules bower_components target venv .venv
+  __pycache__ .mypy_cache .pytest_cache .ruff_cache .tox dist build .next .nuxt
+  .cargo .gradle .terraform vendor site-packages Pods coverage .idea .vscode`.
+- Files larger than 2 MB, binary files (a NUL byte in the first 8 KiB) and
+  unreadable files: counted as *skipped* in the report.
+- Lines longer than 2,000 bytes (minified code, embedded blobs).
+- Symbolic links are not followed.
+- Paths matched by `.pqcignore` globs: counted as *excluded* and never read.
+
+### Test paths
+
+A file is a test file when a directory in its path is `test`, `tests`, `spec`,
+`specs`, `__tests__` or `testdata`, or its name starts with `test_`, contains
+`.test.` or `.spec.`, ends with `_test` or `_spec` before the extension, or its
+stem ends with `Test` or `Tests`. Secrets and fixed keys found there keep their
+rule id but are reported in the category `secret-in-test` with **low** severity.
+
+### Examples
+
+```sh
+scoras-pqc scan                                   # current directory, report/report.md + report/findings.json
+scoras-pqc scan --root ~/src/payments --out /tmp/payments-pqc --format md,json,csv
+scoras-pqc scan --root . --fail-on high -q        # CI gate, silent unless it fails
+scoras-pqc scan --root . --lang pt                # relatório em português
+scoras-pqc scan --root . --no-ignore              # ignore any .pqcignore
+```
+
+## `tls`: probe TLS endpoints
+
+```text
+scoras-pqc tls [HOST...] [--hosts CSV] [--out DIR] [--format LIST] [--rounds N]
+               [--concurrency N] [--timeout SECS] [--port PORT] [--ca PEM]
+               [--pause SECS] [--fail-on LEVEL] [--lang en|pt] [-q]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `HOST...` | | Targets: `example.com`, `example.com:8443`, `[2001:db8::1]:443`, a bare IPv6 address, or a URL (`https://example.com/path`; scheme and path are dropped). |
+| `--hosts CSV` | | File with columns `host,category[,port]`. A header row and `#` comments are allowed; invalid lines are skipped with a warning. |
+| `--out DIR` | `report` | Where reports are written. |
+| `--format LIST` | `md,json,svg` | Comma-separated: `md`, `json`, `csv`, `svg`. |
+| `--rounds N` | `2` | Full handshakes per endpoint (1 to 10). |
+| `--concurrency N` | `8` | Endpoints probed in parallel (1 to 256). |
+| `--timeout SECS` | `10` | Per-handshake timeout, including DNS and TCP (1 to 120). |
+| `--port PORT` | `443` | Port for targets that do not name one. |
+| `--ca PEM` | | Additional trusted root certificate(s), for internal or test endpoints. |
+| `--pause SECS` | `5` | Pause between rounds (0 to 300). |
+| `--fail-on LEVEL` | none | Exit 1 when a finding at or above the level exists (for example a classic-only endpoint is `high`). |
+| `--lang en\|pt` | from locale | Report language. |
+| `-q`, `--quiet` | off | Print nothing on success. |
+
+### What the probe does
+
+1. Opens a TCP connection to the endpoint.
+2. Sends a TLS 1.3 / 1.2 ClientHello offering, in order, `X25519MLKEM768`,
+   `X25519`, `secp256r1`, `secp384r1`, the same preference a current browser
+   expresses, with ALPN `h2, http/1.1`.
+3. Completes the handshake, verifying the certificate chain against the
+   bundled Mozilla roots (plus `--ca`) and the host name.
+4. Records the negotiated group, TLS version, cipher suite and the leaf
+   certificate's key, signature algorithm, issuer and days to expiry.
+5. Closes the connection. **No application data is sent.**
+
+Session resumption is disabled, so every round is a full handshake. An endpoint
+counts as **hybrid** only when every successful round negotiated a hybrid group;
+an endpoint that answers hybrid in some rounds and classic in others (a mixed
+fleet behind one name) is reported as `tls-no-hybrid-kex` with the count of
+hybrid rounds.
+
+### CSV format
+
+```csv
+# host,category[,port]
+host,category,port
+www.example.com,web
+api.example.com,api,8443
+[2001:db8::10],internal,443
+```
+
+Categories are free text; the Markdown report and `readiness.svg` group
+endpoints by them.
+
+### Examples
+
+```sh
+scoras-pqc tls example.com                                   # one endpoint
+scoras-pqc tls --hosts examples/hosts.example.csv --out pqc  # many endpoints by category
+scoras-pqc tls intranet.corp:8443 --ca corp-root-ca.pem      # internal CA
+scoras-pqc tls --hosts fleet.csv --rounds 3 --concurrency 32 --pause 0 --fail-on high
+```
+
+Only probe endpoints you own or are authorised to test. The probe is a normal
+TLS handshake, the same a browser performs, but many organisations still expect
+to be asked first.
+
+## `version`
+
+```text
+$ scoras-pqc version
+Scoras PQC 0.1.0
+Post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.
+TLS backend: rustls + aws-lc-rs (offers X25519MLKEM768, X25519, secp256r1, secp384r1 in this order)
+Target: x86_64-linux
+License: Apache-2.0 | https://github.com/scoras-labs/scoras-pqc
+Pattern-based detection with false positives; not a certification or audit.
+```
+
+## Output files
+
+| File | Command | Contents |
+|---|---|---|
+| `report.md` | `scan` | Summary by severity and category, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
+| `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
+| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence`. |
+| `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
+| `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
+| `tls-measurements.csv` | `tls` | One row per handshake. |
+| `readiness.svg` | `tls` | Bar chart: share of reachable endpoints with hybrid key exchange, per category. |
+
+Evidence is always redacted when a line holds a secret: the report keeps the
+variable name (`API_KEY = [REDACTED]`) and drops the value. Markdown cells are
+escaped so code cannot break the table or inject HTML, and CSV cells that a
+spreadsheet would read as a formula are prefixed with `'`.
+
+## Ignoring findings (.pqcignore)
+
+`scan` reads `<root>/.pqcignore` when it exists (or the file given with
+`--ignore`). One entry per line; blank lines and `#` comments are ignored.
+
+| Entry | Effect |
+|---|---|
+| `vendor/` | Skip a directory anywhere in the tree. Files below it are not read. |
+| `*.min.js` | Skip files matching a glob anywhere in the tree. |
+| `/legacy/**/*.c` | A leading `/`, or any `/` inside the pattern, anchors it to the scan root. |
+| `docs/*.md` | `*` matches within one path segment, `?` one character, `**` any number of segments. |
+| `rule:weak-hash` | Drop every finding of a rule. Unknown rule ids produce a warning. |
+| `rule:weak-randomness tests/**` | Drop a rule only under matching paths. |
+| `src/cache.py:42` | Drop the findings on one line of one file. |
+
+Paths are relative to the scan root and use `/` on every operating system.
+Suppressed counts are always printed and written to every report
+(`files_ignored`, `findings_suppressed` in JSON), so an ignore file cannot hide
+results silently. Review `.pqcignore` changes like code.
+
+## Severity, priority and `--fail-on`
+
+| Severity | Meaning | Examples |
+|---|---|---|
+| `high` | Migrate or fix first | Classic key exchange (`ecdh-dh`, `rsa`, `tls-no-hybrid-kex`), secrets, disabled certificate verification, DES/RC4/ECB |
+| `medium` | Plan the migration | Classic signatures, SHA-1/MD5 in security use, legacy TLS versions, pinned classic groups |
+| `low` | Confirm | Secrets in test files |
+| `info` | No action; context | Post-quantum adoption signals, hybrid endpoints, unreachable endpoints |
+
+Severity is migration priority, not exploitability. Within a level, findings on
+key establishment (exposed to harvest-now-decrypt-later) come first.
+
+`--fail-on high` fails on `high`; `--fail-on medium` on `medium` or `high`;
+`--fail-on low` on anything but `info`. `info` findings never fail a run.
+
+## Language
+
+Reports and terminal messages are available in English (default) and Brazilian
+Portuguese. The language is chosen by `--lang en|pt`; without it, by the first
+non-empty of `LC_ALL`, `LC_MESSAGES` and `LANG` (any `pt*` locale selects
+Portuguese); otherwise English. JSON and CSV are language-independent: rule
+titles and remediations in JSON are always in English.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success. No finding at or above `--fail-on`, or `--fail-on` not given. |
+| `1` | At least one finding at or above the `--fail-on` level. |
+| `2` | Usage error (bad flag, bad target, `svg` with `scan`), missing root or ignore file, unreadable `--ca`, or reports could not be written. |
+
+## Continuous integration
+
+Run `scan` on every change and keep the reports as build artifacts. Start
+without `--fail-on` to see the baseline, add a reviewed `.pqcignore`, then turn
+on `--fail-on high`.
+
+**GitHub Actions**
+
+```yaml
+name: post-quantum readiness
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  scoras-pqc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Scoras PQC
+        run: cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.1.0
+      - name: Scan
+        run: scoras-pqc scan --root . --out pqc-report --format md,json,csv --fail-on high
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqc-report
+          path: pqc-report/
+```
+
+Ready-to-copy files for GitHub Actions, GitLab CI, Azure Pipelines and
+pre-commit are in [`examples/ci/`](../examples/ci/). To save build time, download
+a prebuilt release binary instead of compiling (see [INSTALL.md](INSTALL.md)).
+
+**Scheduled TLS checks**: run `tls --hosts endpoints.csv --fail-on high` on a
+schedule (for example nightly) from a runner that can reach your endpoints, and
+publish `readiness.svg` to track adoption over time.
+
+## Reading the JSON
+
+`findings.json` (abridged):
+
+```json
+{
+  "schema_version": 1,
+  "kind": "scan",
+  "tool": { "name": "Scoras PQC", "version": "0.1.0", "vendor": "Scoras Digital", "url": "https://github.com/scoras-labs/scoras-pqc" },
+  "generated_at": "2026-12-05T21:30:00Z",
+  "root": ".",
+  "summary": {
+    "files_scanned": 412, "files_skipped": 3, "files_ignored": 12,
+    "findings": 27, "findings_suppressed": 4,
+    "by_severity": { "high": 9, "medium": 14, "low": 1, "info": 3 },
+    "duration_seconds": 0.41
+  },
+  "findings": [
+    {
+      "rule": "ecdh-dh",
+      "category": "quantum-vulnerable",
+      "severity": "high",
+      "file": "src/kex.py",
+      "line": 42,
+      "evidence": "shared = key.exchange(ec.ECDH(), peer)",
+      "title": "Classic key agreement (ECDH, X25519, X448, DH)",
+      "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm...",
+      "cwe": "CWE-327",
+      "references": [{ "name": "NIST IR 8547 (transition to PQC standards)", "url": "https://csrc.nist.gov/pubs/ir/8547/final" }]
+    }
+  ],
+  "disclaimer": "Pattern-based detection with false positives; not a certification or audit."
+}
+```
+
+Field names and enum values (`severity`: `high|medium|low|info`; `category`:
+`quantum-vulnerable`, `secret`, `hardcoded-key`, `secret-in-test`,
+`weak-algorithm`, `unauthenticated-cipher`, `fake-pqc`, `tls-config`,
+`weak-randomness`, `pqc-signal`, `tls-endpoint`) are stable within
+`schema_version` 1. Optional fields (`file`, `line`, `host`, `port`, `cwe`) are
+omitted when not applicable. Useful one-liners:
+
+```sh
+jq '.summary.by_severity' report/findings.json
+jq -r '.findings[] | select(.severity=="high") | "\(.file):\(.line)  \(.rule)"' report/findings.json
+jq -r '.endpoints[] | select(.hybrid|not) | "\(.host):\(.port)  \(.key_exchange)"' report/tls.json
+```
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `tls-unreachable` with `UnknownIssuer` | The endpoint uses a private CA. Pass it with `--ca`. |
+| `tls-unreachable` with `timed out` | Firewall or wrong port. Check reachability from the same machine; raise `--timeout` for slow links. |
+| `tls-unreachable` with `failed to lookup address` | DNS name does not resolve from this machine. |
+| A finding is a false positive | Add a precise `.pqcignore` entry (`file:line` or `rule:<id> <glob>`) and please [report it](https://github.com/scoras-labs/scoras-pqc/issues/new?template=false_positive.yml) so the rule can improve. |
+| Reports appear in the scan results | They do not: an `--out` directory inside the root is always skipped by the scan. |
+| Too many findings in vendored code | Add the directory to `.pqcignore` (common ones such as `vendor/` and `node_modules/` are already skipped). |

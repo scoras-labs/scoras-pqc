@@ -1,0 +1,12 @@
+# Scoras PQC as a pre-commit hook (https://pre-commit.com).
+# Requires scoras-pqc on PATH (see docs/INSTALL.md). Merge into your
+# .pre-commit-config.yaml. Reports go to .scoras-pqc/ (add it to .gitignore).
+repos:
+  - repo: local
+    hooks:
+      - id: scoras-pqc
+        name: Scoras PQC (post-quantum readiness)
+        entry: scoras-pqc scan --root . --out .scoras-pqc --format md,json --fail-on high -q
+        language: system
+        pass_filenames: false
+        always_run: true

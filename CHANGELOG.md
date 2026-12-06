@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to Scoras PQC are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/). Before 1.0, minor versions may
+change command-line flags; the JSON `schema_version` changes only when a field
+is removed or its meaning changes.
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+First release.
+
+### Added
+
+- `scoras-pqc scan`: read-only, offline inventory of source trees and
+  configuration files for quantum-vulnerable and weak cryptography, with 20
+  detection rules: RSA, ECDH/X25519/DH, ECDSA/EdDSA/DSA, private key blocks,
+  AWS access keys, secrets in configuration (including MCP and agent
+  configuration), hard-coded secrets, keys and nonces, DES/3DES/RC4/Blowfish,
+  ECB, MD5/SHA-1, CBC/CTR without a MAC, unverified post-quantum claims,
+  disabled certificate verification, `curl --insecure`, legacy TLS versions,
+  configuration that blocks hybrid key exchange, weak randomness, and
+  post-quantum adoption signals.
+- `scoras-pqc tls`: handshake-only probe that offers `X25519MLKEM768` first,
+  like a current browser, and reports per endpoint the negotiated group, TLS
+  version, cipher suite, certificate key, signature (ML-DSA and SLH-DSA
+  recognized) and expiry. Multiple rounds without session resumption; an
+  endpoint is hybrid only if every successful round was. Host lists from CSV
+  with categories; IPv6; `--ca` for private CAs.
+- Reports: Markdown (English and Brazilian Portuguese), JSON
+  (`schema_version` 1), CSV (formula-safe) and an SVG readiness chart.
+- Every finding carries a migration-priority severity, CWE, remediation and
+  NIST references (FIPS 203/204/205, IR 8547, SP 800-227, SP 800-56C,
+  SP 800-131A and others).
+- Secret values are redacted at the source in every output.
+- `.pqcignore`: path globs (not read at all), `rule:<id>`, `rule:<id> <glob>`
+  and `file:line` entries; suppressed counts are always reported.
+- `--fail-on high|medium|low` CI gate with exit codes 0, 1 and 2.
+- Prebuilt binaries for Linux (static musl, x86_64 and ARM64), macOS (Apple
+  Silicon and Intel) and Windows, with SHA-256 checksums and build provenance.
+- Documentation: installation per operating system, usage reference, rule
+  reference generated from the catalog, NIST alignment, architecture, AI
+  coding agent integration (Claude Code skill, Cursor rule, `AGENTS.md`
+  snippet) and CI recipes for GitHub Actions, GitLab CI, Azure Pipelines and
+  pre-commit.
+
+[Unreleased]: https://github.com/scoras-labs/scoras-pqc/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/scoras-labs/scoras-pqc/releases/tag/v0.1.0

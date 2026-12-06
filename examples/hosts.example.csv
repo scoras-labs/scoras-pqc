@@ -1,0 +1,5 @@
+# host,category[,port]   Lines starting with # are comments; the header is optional.
+host,category,port
+example.com,examples
+example.org,examples
+example.net,examples,443

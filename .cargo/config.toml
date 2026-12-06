@@ -1,0 +1,5 @@
+# Build AWS-LC from the source vendored in aws-lc-sys and never link a copy
+# found on the system, so the binary has no runtime dependency (AGENTS.md,
+# rule 4). CI and release builds set the same variable explicitly.
+[env]
+AWS_LC_SYS_USE_SYSTEM = "0"
