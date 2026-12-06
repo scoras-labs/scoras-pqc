@@ -9,8 +9,9 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use clap::Parser;
-use cli::{Cli, Command, ScanArgs};
+use cli::{Cli, Command, ScanArgs, TlsArgs};
 use scoras_pqc::scan::{self, ScanOptions};
+use scoras_pqc::tls::{self, probe, targets};
 use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
 fn main() -> ExitCode {
@@ -21,10 +22,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Scan(args) => run_scan(&args),
-        Command::Tls(_) => {
-            eprintln!("scoras-pqc: this subcommand is not available in this build yet");
-            ExitCode::from(2)
-        }
+        Command::Tls(args) => run_tls(&args),
     }
 }
 
@@ -58,6 +56,96 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         result.files_skipped,
         result.findings.len(),
         result.duration.as_secs_f64()
+    );
+    ExitCode::SUCCESS
+}
+
+fn run_tls(args: &TlsArgs) -> ExitCode {
+    let mut list = Vec::new();
+    for t in &args.targets {
+        match targets::parse_target(t, args.port, "") {
+            Ok(t) => list.push(t),
+            Err(e) => {
+                eprintln!("scoras-pqc: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    if let Some(csv) = &args.hosts {
+        match targets::load_csv(csv, args.port) {
+            Ok((ts, warnings)) => {
+                for w in warnings {
+                    eprintln!("scoras-pqc: {}: {w}", csv.display());
+                }
+                list.extend(ts);
+            }
+            Err(e) => {
+                eprintln!("scoras-pqc: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let list = targets::dedupe(list);
+    if list.is_empty() {
+        eprintln!("scoras-pqc: no target given (pass HOST arguments or --hosts FILE)");
+        return ExitCode::from(2);
+    }
+    let cfg = match probe::client_config(args.ca.as_deref()) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("scoras-pqc: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let opts = probe::ProbeOptions {
+        rounds: args.rounds,
+        concurrency: args.concurrency as usize,
+        timeout: std::time::Duration::from_secs(args.timeout),
+        pause: std::time::Duration::from_secs(args.pause),
+    };
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("scoras-pqc: cannot start the async runtime: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let quiet = args.quiet;
+    let started = std::time::Instant::now();
+    let measurements = runtime.block_on(probe::probe_all(&list, &opts, cfg, &|m| {
+        if !quiet {
+            let what = match &m.error {
+                Some(e) => format!("error: {e}"),
+                None => format!("{} {} {}ms", m.tls_version, m.key_exchange, m.latency_ms),
+            };
+            eprintln!("  round {}  {}:{}  {what}", m.round, m.host, m.port);
+        }
+    }));
+    let summaries = tls::summarize(&measurements);
+    let findings = tls::findings(&summaries);
+    for f in &findings {
+        println!(
+            "{:<6}  {:<22}  {:<26}  {}  {}",
+            f.severity.as_str(),
+            f.category.as_str(),
+            f.rule,
+            f.location(),
+            f.evidence
+        );
+    }
+    let hybrid = summaries.iter().filter(|s| s.hybrid).count();
+    let reachable = summaries.iter().filter(|s| s.reachable()).count();
+    println!(
+        "{} endpoints, {} reachable, {} hybrid post-quantum, {} round{} in {:.2}s",
+        summaries.len(),
+        reachable,
+        hybrid,
+        args.rounds,
+        if args.rounds == 1 { "" } else { "s" },
+        started.elapsed().as_secs_f64()
     );
     ExitCode::SUCCESS
 }

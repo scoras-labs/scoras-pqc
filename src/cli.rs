@@ -119,7 +119,7 @@ pub struct TlsArgs {
     #[arg(value_name = "HOST")]
     pub targets: Vec<String>,
 
-    /// CSV file with a `host,category[,port]` header.
+    /// CSV file with columns `host,category[,port]` (header row optional).
     #[arg(long, value_name = "CSV")]
     pub hosts: Option<PathBuf>,
 

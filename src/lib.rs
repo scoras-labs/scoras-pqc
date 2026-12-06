@@ -16,6 +16,7 @@
 //! certification or an audit.
 
 pub mod catalog;
+pub mod clock;
 pub mod i18n;
 pub mod ignore;
 pub mod model;
