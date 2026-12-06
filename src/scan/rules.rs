@@ -154,9 +154,13 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|ssh-keygen\b[^\n]*-t\s*(?:ecdsa|ed25519|dsa)\b|\bssh-(?:rsa|dss)\b",
                 r#"|["'](?:RS|PS|ES)(?:256|384|512)["'])"#,
             )),
-            unless: Some(re(
-                r"(?i)(?:ml[-_]?dsa|slh[-_]?dsa|composite|dilithium|sphincs|falcon|fn[-_]?dsa)",
-            )),
+            // Post-quantum or composite signatures, and curve names inside a
+            // key-exchange group list (handled by ecdh-dh / pqc-blocked-by-config).
+            unless: Some(re(concat!(
+                r"(?i)(?:ml[-_]?dsa|slh[-_]?dsa|composite|dilithium|sphincs|falcon|fn[-_]?dsa",
+                r"|mlkem|ml-kem|kyber|ssl_ecdh_curve|\becdh|\bgroups?\b|\bcurves\b|named_?groups|kx_groups?",
+                r"|KexAlgorithms|CurvePreferences|SSLOpenSSLConfCmd)",
+            ))),
             scope: Scope::Any,
             redact: false,
         },
@@ -464,6 +468,8 @@ mod tests {
             &[
                 "sig = ml_dsa_65.sign(sk, msg)  # replaces ECDSA",
                 "composite signature ML-DSA-65 + Ed25519",
+                "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
+                "Groups = X25519MLKEM768:X25519:secp384r1",
                 "let rs256_docs = 1;",
             ],
         );
