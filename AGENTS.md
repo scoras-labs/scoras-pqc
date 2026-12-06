@@ -1,0 +1,55 @@
+# AGENTS.md — rules for any coding agent in this repository
+
+This is the cross-agent instructions file (the `AGENTS.md` convention, read by
+Codex, Cursor, Gemini CLI and Claude Code alike). If you are an AI agent working
+in this repository, follow these rules. Read `docs/DESIGN.md`,
+`docs/ROADMAP.md` and `docs/BUILD_PLAN.md` first.
+
+Project: **Scoras PQC**, an open-source (Apache-2.0) post-quantum readiness
+scanner by Scoras Digital. Primary language: **Rust**.
+
+## Non-negotiable rules
+
+1. **Never write cryptography.** No new primitive (cipher, KEM, hash, signature).
+   Use only audited libraries (rustls, aws-lc-rs, RustCrypto). This tool analyzes
+   and advises; it does not implement crypto.
+2. **`scan` is read-only.** Never modify, move, or delete files in the target.
+3. **`scan` is offline.** No network access. Only `tls` opens a connection, and
+   only to the hosts given, handshake only, sending no data.
+4. **No external runtime dependency.** Nothing that requires Python or OpenSSL
+   installed on the user's machine. One static binary. Prefer a `musl` target so
+   it runs on any Linux distribution.
+5. **Secrets are redacted in output.** Show file and line, never the value.
+6. **No automatic migration.** Until v0.4, the tool never changes code. When it
+   does, it only proposes a diff, with external validation and human review.
+7. **Never promise certainty.** Every report states that detection is
+   pattern-based with false positives, and that this is not a certification or
+   audit.
+
+## Brand
+
+- Keep the **Scoras** name across modules, output strings, and docs.
+- Copyright holder in `LICENSE`/`NOTICE`: Scoras Tecnologia Digital LTDA.
+- "Scoras" is a trademark; derivative works may not use it in their name/branding.
+
+## How to work
+
+- One step of `docs/BUILD_PLAN.md` at a time, each on its own branch and commit.
+- Every step ends with `cargo build`, `cargo test`, `cargo clippy` and
+  `cargo fmt --check` green. Do not advance with a red test.
+- Every new detection rule ships with a positive and a negative fixture.
+- When touching an output format (SARIF, CBOM), validate against the official
+  schema.
+- User-facing strings in English; a Portuguese translation lives under
+  `docs/pt-BR/` and `i18n`. Code comments may be in English.
+- Do not add a dependency without need; justify it in the commit message.
+
+## Commit attribution
+
+End each commit message with:
+
+```
+Co-Authored-By: Claude <noreply@anthropic.com>
+```
+
+(Adjust if a different agent authors the commit; keep an accurate co-author line.)

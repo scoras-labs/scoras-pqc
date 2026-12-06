@@ -1,0 +1,52 @@
+# --- Rust build output ---
+target/
+**/*.rs.bk
+*.pdb
+# Cargo.lock is committed on purpose: scoras-pqc is a binary.
+
+# --- Scan / probe output (points at where findings are; treat as sensitive) ---
+/report/
+/resultado/
+
+# --- Environment files and secrets: never commit ---
+.env
+.env.*
+*.env
+*.seed
+*.secret
+*.secrets
+secrets.*
+credentials*.json
+.netrc
+
+# --- Key material and certificates ---
+# TLS tests generate their keys and certificates at run time; none are committed.
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.csr
+*.srl
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.asc
+*.gpg
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+
+# --- Local agent / editor / OS files ---
+.claude/settings.local.json
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
