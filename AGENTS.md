@@ -46,10 +46,6 @@ scanner by Scoras Digital. Primary language: **Rust**.
 
 ## Commit attribution
 
-End each commit message with:
-
-```
-Co-Authored-By: Claude <noreply@anthropic.com>
-```
-
-(Adjust if a different agent authors the commit; keep an accurate co-author line.)
+Do not add `Co-Authored-By:` trailers or "generated with" footers for AI tools
+to commits or pull requests. The person who signs off the commit
+(`git commit -s`) is its author and is responsible for it.

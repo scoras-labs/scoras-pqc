@@ -100,7 +100,8 @@ languages are welcome: open an issue first to agree on the approach.
 - Sign off every commit (`git commit -s`) to certify the
   [Developer Certificate of Origin](https://developercertificate.org): you have
   the right to submit the work under Apache-2.0.
-- If an AI coding agent helped, keep an accurate `Co-Authored-By:` line.
+- If an AI coding agent helped, you are still the author: review the change,
+  sign it off yourself and do not add `Co-Authored-By:` trailers for AI tools.
 - Update `CHANGELOG.md` under "Unreleased" for user-visible changes.
 - CI must be green: fmt, clippy, tests on Linux, macOS and Windows, the minimum
   Rust version, the static Linux build and `cargo-deny`.
