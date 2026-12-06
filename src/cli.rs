@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Scoras Tecnologia Digital LTDA
+
+//! Command-line interface definition.
+
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use scoras_pqc::i18n::Lang;
+use scoras_pqc::model::Severity;
+use scoras_pqc::output::Format;
+
+const ABOUT: &str =
+    "Scoras PQC: post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.";
+
+const LONG_ABOUT: &str = "\
+Scoras PQC: post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.
+
+  scan  inventories a source tree for quantum-vulnerable and weak cryptography
+        (read-only, offline; secrets are redacted in every output).
+  tls   probes TLS endpoints like a browser and reports whether they negotiate
+        the hybrid post-quantum key exchange X25519MLKEM768 (handshake only).
+
+Detection is pattern-based and has false positives. Results are not a
+certification or an audit.";
+
+const AFTER_HELP: &str = "\
+Exit codes: 0 success, 1 findings at or above --fail-on, 2 usage or I/O error.
+Documentation: https://github.com/scoras-labs/scoras-pqc/tree/main/docs";
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "scoras-pqc",
+    version,
+    about = ABOUT,
+    long_about = LONG_ABOUT,
+    after_help = AFTER_HELP,
+    propagate_version = true
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Inventory a source tree for quantum-vulnerable and weak cryptography (read-only, offline).
+    Scan(ScanArgs),
+    /// Probe TLS endpoints for the hybrid post-quantum key exchange (handshake only).
+    Tls(TlsArgs),
+    /// Print version and build information.
+    Version,
+}
+
+/// Severity threshold for `--fail-on`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum FailOn {
+    /// Fail on high findings.
+    High,
+    /// Fail on medium or high findings.
+    Medium,
+    /// Fail on low, medium or high findings.
+    Low,
+}
+
+impl From<FailOn> for Severity {
+    fn from(f: FailOn) -> Self {
+        match f {
+            FailOn::High => Severity::High,
+            FailOn::Medium => Severity::Medium,
+            FailOn::Low => Severity::Low,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct ScanArgs {
+    /// Directory to scan. Never modified.
+    #[arg(long, value_name = "DIR", default_value = ".")]
+    pub root: PathBuf,
+
+    /// Directory where reports are written. Skipped by the scan.
+    #[arg(long, value_name = "DIR", default_value = "report")]
+    pub out: PathBuf,
+
+    /// Comma-separated output formats: md, json, csv.
+    #[arg(
+        long,
+        value_name = "LIST",
+        value_delimiter = ',',
+        default_value = "md,json"
+    )]
+    pub format: Vec<Format>,
+
+    /// Exit with code 1 when a finding at or above this severity remains.
+    #[arg(long, value_name = "LEVEL")]
+    pub fail_on: Option<FailOn>,
+
+    /// Ignore file to apply [default: <root>/.pqcignore, when present].
+    #[arg(long, value_name = "FILE", conflicts_with = "no_ignore")]
+    pub ignore: Option<PathBuf>,
+
+    /// Do not apply any .pqcignore file.
+    #[arg(long)]
+    pub no_ignore: bool,
+
+    /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
+    #[arg(long, value_name = "LANG")]
+    pub lang: Option<Lang>,
+
+    /// Print only errors to the terminal.
+    #[arg(long, short)]
+    pub quiet: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct TlsArgs {
+    /// Hosts to probe, as HOST, HOST:PORT or [IPv6]:PORT.
+    #[arg(value_name = "HOST")]
+    pub targets: Vec<String>,
+
+    /// CSV file with a `host,category[,port]` header.
+    #[arg(long, value_name = "CSV")]
+    pub hosts: Option<PathBuf>,
+
+    /// Directory where reports are written.
+    #[arg(long, value_name = "DIR", default_value = "report")]
+    pub out: PathBuf,
+
+    /// Comma-separated output formats: md, json, csv, svg.
+    #[arg(
+        long,
+        value_name = "LIST",
+        value_delimiter = ',',
+        default_value = "md,json,svg"
+    )]
+    pub format: Vec<Format>,
+
+    /// Handshake rounds per host. A host counts as hybrid only if every successful round negotiated it.
+    #[arg(long, value_name = "N", default_value_t = 2, value_parser = clap::value_parser!(u32).range(1..=10))]
+    pub rounds: u32,
+
+    /// Hosts probed in parallel.
+    #[arg(long, value_name = "N", default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..=256))]
+    pub concurrency: u32,
+
+    /// Per-handshake timeout in seconds.
+    #[arg(long, value_name = "SECS", default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=120))]
+    pub timeout: u64,
+
+    /// Default port when a host does not specify one.
+    #[arg(long, value_name = "PORT", default_value_t = 443)]
+    pub port: u16,
+
+    /// Extra trusted root certificate(s) in PEM, for internal or test endpoints.
+    #[arg(long, value_name = "PEM")]
+    pub ca: Option<PathBuf>,
+
+    /// Pause between rounds, in seconds.
+    #[arg(long, value_name = "SECS", default_value_t = 5, value_parser = clap::value_parser!(u64).range(0..=300))]
+    pub pause: u64,
+
+    /// Exit with code 1 when a finding at or above this severity remains.
+    #[arg(long, value_name = "LEVEL")]
+    pub fail_on: Option<FailOn>,
+
+    /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
+    #[arg(long, value_name = "LANG")]
+    pub lang: Option<Lang>,
+
+    /// Print only errors to the terminal.
+    #[arg(long, short)]
+    pub quiet: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn scan_defaults() {
+        let cli = Cli::try_parse_from(["scoras-pqc", "scan"]).unwrap();
+        let Command::Scan(a) = cli.command else {
+            panic!("expected scan")
+        };
+        assert_eq!(a.root, PathBuf::from("."));
+        assert_eq!(a.format, vec![Format::Md, Format::Json]);
+        assert!(a.fail_on.is_none());
+    }
+
+    #[test]
+    fn format_list_parses() {
+        let cli = Cli::try_parse_from(["scoras-pqc", "scan", "--format", "md,json,csv"]).unwrap();
+        let Command::Scan(a) = cli.command else {
+            panic!("expected scan")
+        };
+        assert_eq!(a.format, vec![Format::Md, Format::Json, Format::Csv]);
+    }
+
+    #[test]
+    fn tls_rounds_are_bounded() {
+        assert!(Cli::try_parse_from(["scoras-pqc", "tls", "--rounds", "0", "a"]).is_err());
+        assert!(Cli::try_parse_from(["scoras-pqc", "tls", "--rounds", "11", "a"]).is_err());
+    }
+}
