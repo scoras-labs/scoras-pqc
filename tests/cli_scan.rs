@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Scoras Tecnologia Digital LTDA
+
+//! The `scan` subcommand end to end, through the real binary.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+/// Secret values planted in the fixture. None may appear in any output.
+const SECRETS: &[&str] = &["q81JmVb20pLx7Rk4TsWz", "Zx81JmVb20pLx7Rk4TsW"];
+
+struct Tree {
+    dir: PathBuf,
+}
+
+impl Tree {
+    fn new(name: &str) -> Tree {
+        let dir = std::env::temp_dir().join(format!("scoras-pqc-it-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let files: &[(&str, String)] = &[
+            (
+                "src/crypto.py",
+                [
+                    "from cryptography.hazmat.primitives.asymmetric import rsa",
+                    "key = rsa.generate_private_key(public_exponent=65537, key_size=2048)",
+                    "h = hashlib.md5(data).hexdigest()",
+                    &format!("API_KEY = \"{}\"", SECRETS[0]),
+                    "cipher = AES.new(k, AES.MODE_ECB)",
+                    "des = describe(item)",
+                    "TOKEN=\"$(cat /run/secrets/token)\"",
+                ]
+                .join("\n"),
+            ),
+            (
+                "src/nginx.conf",
+                "ssl_ecdh_curve X25519:prime256v1;\n".into(),
+            ),
+            ("tests/test_api.py", format!("TOKEN = \"{}\"\n", SECRETS[1])),
+            ("legacy/old.py", "k = RSA.generate(1024)\n".into()),
+        ];
+        for (rel, body) in files {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, body).unwrap();
+        }
+        Tree { dir }
+    }
+
+    fn root(&self) -> &Path {
+        &self.dir
+    }
+
+    fn out(&self) -> PathBuf {
+        self.dir.with_extension("out")
+    }
+
+    fn scan(&self, extra: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+            .arg("scan")
+            .arg("--root")
+            .arg(self.root())
+            .arg("--out")
+            .arg(self.out())
+            .args(extra)
+            .env("LANG", "C")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .output()
+            .unwrap()
+    }
+
+    fn json(&self) -> Value {
+        let text = std::fs::read_to_string(self.out().join("findings.json")).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn rules_at(&self) -> Vec<String> {
+        self.json()["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                format!(
+                    "{}@{}",
+                    f["rule"].as_str().unwrap(),
+                    f["file"].as_str().unwrap()
+                )
+            })
+            .collect()
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+        let _ = std::fs::remove_dir_all(self.out());
+    }
+}
+
+fn code(o: &Output) -> i32 {
+    o.status.code().unwrap_or(-1)
+}
+
+#[test]
+fn reports_are_written_and_secrets_never_leak() {
+    let t = Tree::new("formats");
+    let o = t.scan(&["--format", "md,json,csv"]);
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stderr));
+    for name in ["report.md", "findings.json", "findings.csv"] {
+        let body = std::fs::read_to_string(t.out().join(name)).unwrap();
+        for s in SECRETS {
+            assert!(!body.contains(s), "{name} leaks a secret");
+        }
+    }
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    for s in SECRETS {
+        assert!(!stdout.contains(s), "terminal output leaks a secret");
+    }
+    let j = t.json();
+    assert_eq!(j["schema_version"], 1);
+    assert_eq!(j["kind"], "scan");
+    assert_eq!(j["tool"]["vendor"], "Scoras Digital");
+    let rules = t.rules_at();
+    for expected in [
+        "rsa@src/crypto.py",
+        "weak-hash@src/crypto.py",
+        "hardcoded-secret@src/crypto.py",
+        "ecb-mode@src/crypto.py",
+        "ecdh-dh@src/nginx.conf",
+        "pqc-blocked-by-config@src/nginx.conf",
+        "hardcoded-secret@tests/test_api.py",
+        "rsa@legacy/old.py",
+    ] {
+        assert!(
+            rules.contains(&expected.to_string()),
+            "missing {expected} in {rules:?}"
+        );
+    }
+    // Must-not-fire cases: the variable `des` and a secret read via $(...).
+    assert!(
+        !rules.iter().any(|r| r.starts_with("weak-cipher@")),
+        "{rules:?}"
+    );
+    assert_eq!(
+        rules
+            .iter()
+            .filter(|r| *r == "hardcoded-secret@src/crypto.py")
+            .count(),
+        1,
+        "{rules:?}"
+    );
+    // A secret in a test path is low priority.
+    let test_secret = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["file"] == "tests/test_api.py")
+        .unwrap();
+    assert_eq!(test_secret["severity"], "low");
+    assert_eq!(test_secret["category"], "secret-in-test");
+    assert!(!t.out().join("readiness.svg").exists());
+}
+
+#[test]
+fn ignore_file_suppresses_only_what_it_names() {
+    let t = Tree::new("ignore");
+    std::fs::write(
+        t.root().join(".pqcignore"),
+        "# fixture\nlegacy/\nrule:weak-hash\nsrc/crypto.py:5\n",
+    )
+    .unwrap();
+    let o = t.scan(&["--format", "json"]);
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stderr));
+    let rules = t.rules_at();
+    assert!(
+        !rules.iter().any(|r| r.ends_with("@legacy/old.py")),
+        "{rules:?}"
+    );
+    assert!(
+        !rules.iter().any(|r| r.starts_with("weak-hash@")),
+        "{rules:?}"
+    );
+    assert!(
+        !rules.contains(&"ecb-mode@src/crypto.py".to_string()),
+        "{rules:?}"
+    );
+    // Everything else remains.
+    assert!(rules.contains(&"rsa@src/crypto.py".to_string()));
+    assert!(rules.contains(&"hardcoded-secret@src/crypto.py".to_string()));
+    assert!(rules.contains(&"ecdh-dh@src/nginx.conf".to_string()));
+    let s = &t.json()["summary"];
+    assert_eq!(s["files_ignored"], 1);
+    assert_eq!(s["findings_suppressed"], 2);
+
+    // --no-ignore brings everything back.
+    let o = t.scan(&["--format", "json", "--no-ignore"]);
+    assert_eq!(code(&o), 0);
+    let rules = t.rules_at();
+    assert!(rules.contains(&"rsa@legacy/old.py".to_string()));
+    assert!(rules.contains(&"weak-hash@src/crypto.py".to_string()));
+
+    // An explicit --ignore file that does not exist is an error.
+    let o = t.scan(&["--ignore", "/nonexistent/.pqcignore"]);
+    assert_eq!(code(&o), 2);
+}
+
+#[test]
+fn fail_on_sets_the_exit_code() {
+    let t = Tree::new("failon");
+    assert_eq!(code(&t.scan(&["--fail-on", "high", "-q"])), 1);
+    assert_eq!(code(&t.scan(&["--fail-on", "low", "-q"])), 1);
+    std::fs::write(t.root().join(".pqcignore"), "src/\nlegacy/\n").unwrap();
+    // Only the low-severity test secret is left.
+    assert_eq!(code(&t.scan(&["--fail-on", "high", "-q"])), 0);
+    assert_eq!(code(&t.scan(&["--fail-on", "medium", "-q"])), 0);
+    assert_eq!(code(&t.scan(&["--fail-on", "low", "-q"])), 1);
+    assert_eq!(code(&t.scan(&["-q"])), 0, "no --fail-on never fails");
+}
+
+#[test]
+fn quiet_prints_nothing_on_success() {
+    let t = Tree::new("quiet");
+    let o = t.scan(&["-q"]);
+    assert_eq!(code(&o), 0);
+    assert!(o.stdout.is_empty());
+    assert!(o.stderr.is_empty());
+}
+
+#[test]
+fn usage_errors_exit_2() {
+    let t = Tree::new("usage");
+    assert_eq!(code(&t.scan(&["--format", "svg"])), 2);
+    assert_eq!(code(&t.scan(&["--format", "pdf"])), 2);
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .args(["scan", "--root", "/nonexistent/scoras-pqc-root"])
+        .output()
+        .unwrap();
+    assert_eq!(code(&o), 2);
+}
+
+#[test]
+fn portuguese_report() {
+    let t = Tree::new("lang");
+    let o = t.scan(&["--format", "md", "--lang", "pt"]);
+    assert_eq!(code(&o), 0);
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    assert!(
+        md.starts_with("# Relatório de varredura do Scoras PQC"),
+        "{md}"
+    );
+    assert!(md.contains("não é certificação nem auditoria"));
+    // Locale fallback picks Portuguese too.
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .arg("scan")
+        .arg("--root")
+        .arg(t.root())
+        .arg("--out")
+        .arg(t.out())
+        .args(["--format", "md", "-q"])
+        .env_remove("LC_ALL")
+        .env_remove("LC_MESSAGES")
+        .env("LANG", "pt_BR.UTF-8")
+        .output()
+        .unwrap();
+    assert_eq!(code(&o), 0);
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    assert!(md.starts_with("# Relatório"), "{md}");
+}
+
+#[test]
+fn output_directory_inside_the_root_is_not_scanned() {
+    let t = Tree::new("outinside");
+    let out = t.root().join("report");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+            .arg("scan")
+            .arg("--root")
+            .arg(t.root())
+            .arg("--out")
+            .arg(&out)
+            .args(["--format", "json,csv", "-q"])
+            .output()
+            .unwrap()
+    };
+    assert_eq!(code(&run()), 0);
+    let first = std::fs::read_to_string(out.join("findings.json")).unwrap();
+    assert_eq!(code(&run()), 0);
+    let second = std::fs::read_to_string(out.join("findings.json")).unwrap();
+    let count = |s: &str| serde_json::from_str::<Value>(s).unwrap()["summary"]["findings"].clone();
+    assert_eq!(
+        count(&first),
+        count(&second),
+        "reports must not scan themselves"
+    );
+}
+
+#[test]
+fn version_names_the_vendor() {
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .arg("version")
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&o.stdout);
+    assert!(s.starts_with("Scoras PQC "), "{s}");
+    assert!(s.contains("Scoras Digital"));
+    assert!(s.contains("not a certification or audit"));
+}

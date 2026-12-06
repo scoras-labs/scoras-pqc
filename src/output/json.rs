@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Scoras Tecnologia Digital LTDA
+
+//! Stable JSON (`schema_version` 1). Field names and enum values are part of
+//! the public interface; text fields from the rule catalog are in English.
+
+use serde::Serialize;
+
+use super::{DISCLAIMER, SCHEMA_VERSION, ScanReport, TlsReport, severity_counts};
+use crate::catalog::{self, Reference};
+use crate::model::Finding;
+use crate::tls::{CategoryRow, HostSummary, Measurement};
+use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
+
+#[derive(Serialize)]
+struct JsonReference {
+    name: &'static str,
+    url: &'static str,
+}
+
+#[derive(Serialize)]
+struct JsonFinding<'a> {
+    #[serde(flatten)]
+    finding: &'a Finding,
+    title: &'static str,
+    remediation: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cwe: Option<&'static str>,
+    references: Vec<JsonReference>,
+}
+
+fn enrich(f: &Finding) -> JsonFinding<'_> {
+    let meta = catalog::rule(&f.rule);
+    JsonFinding {
+        finding: f,
+        title: meta.map_or("", |m| m.title.en),
+        remediation: meta.map_or("", |m| m.remediation.en),
+        cwe: meta.and_then(|m| m.cwe),
+        references: meta
+            .map(|m| m.references)
+            .unwrap_or(&[])
+            .iter()
+            .map(|r: &Reference| JsonReference {
+                name: r.name,
+                url: r.url,
+            })
+            .collect(),
+    }
+}
+
+#[derive(Serialize)]
+struct Tool {
+    name: &'static str,
+    version: &'static str,
+    vendor: &'static str,
+    url: &'static str,
+}
+
+const TOOL: Tool = Tool {
+    name: TOOL_NAME,
+    version: VERSION,
+    vendor: VENDOR,
+    url: REPO_URL,
+};
+
+#[derive(Serialize)]
+struct BySeverity {
+    high: usize,
+    medium: usize,
+    low: usize,
+    info: usize,
+}
+
+fn by_severity(findings: &[Finding]) -> BySeverity {
+    let [h, m, l, i] = severity_counts(findings).map(|(_, n)| n);
+    BySeverity {
+        high: h,
+        medium: m,
+        low: l,
+        info: i,
+    }
+}
+
+fn seconds(s: f64) -> f64 {
+    (s * 1000.0).round() / 1000.0
+}
+
+fn render<T: Serialize>(v: &T) -> String {
+    let mut s = serde_json::to_string_pretty(v).expect("report serializes");
+    s.push('\n');
+    s
+}
+
+#[derive(Serialize)]
+struct ScanSummary {
+    files_scanned: usize,
+    files_skipped: usize,
+    files_ignored: usize,
+    findings: usize,
+    findings_suppressed: usize,
+    by_severity: BySeverity,
+    duration_seconds: f64,
+}
+
+#[derive(Serialize)]
+struct ScanJson<'a> {
+    schema_version: u32,
+    kind: &'static str,
+    tool: Tool,
+    generated_at: &'a str,
+    root: &'a str,
+    summary: ScanSummary,
+    findings: Vec<JsonFinding<'a>>,
+    disclaimer: &'static str,
+}
+
+/// `findings.json`.
+pub fn scan(r: &ScanReport<'_>) -> String {
+    render(&ScanJson {
+        schema_version: SCHEMA_VERSION,
+        kind: "scan",
+        tool: TOOL,
+        generated_at: &r.generated_at,
+        root: r.root,
+        summary: ScanSummary {
+            files_scanned: r.files_scanned,
+            files_skipped: r.files_skipped,
+            files_ignored: r.files_ignored,
+            findings: r.findings.len(),
+            findings_suppressed: r.findings_ignored,
+            by_severity: by_severity(r.findings),
+            duration_seconds: seconds(r.duration_secs),
+        },
+        findings: r.findings.iter().map(enrich).collect(),
+        disclaimer: DISCLAIMER,
+    })
+}
+
+#[derive(Serialize)]
+struct TlsSummary {
+    endpoints: usize,
+    reachable: usize,
+    hybrid: usize,
+    by_severity: BySeverity,
+    duration_seconds: f64,
+}
+
+#[derive(Serialize)]
+struct TlsJson<'a> {
+    schema_version: u32,
+    kind: &'static str,
+    tool: Tool,
+    generated_at: &'a str,
+    rounds: u32,
+    offered_groups: &'a [&'a str],
+    summary: TlsSummary,
+    categories: &'a [CategoryRow],
+    endpoints: &'a [HostSummary],
+    measurements: &'a [Measurement],
+    findings: Vec<JsonFinding<'a>>,
+    disclaimer: &'static str,
+}
+
+/// `tls.json`.
+pub fn tls(r: &TlsReport<'_>) -> String {
+    render(&TlsJson {
+        schema_version: SCHEMA_VERSION,
+        kind: "tls",
+        tool: TOOL,
+        generated_at: &r.generated_at,
+        rounds: r.rounds,
+        offered_groups: r.offered_groups,
+        summary: TlsSummary {
+            endpoints: r.summaries.len(),
+            reachable: r.summaries.iter().filter(|s| s.reachable()).count(),
+            hybrid: r.summaries.iter().filter(|s| s.hybrid).count(),
+            by_severity: by_severity(r.findings),
+            duration_seconds: seconds(r.duration_secs),
+        },
+        categories: &r.categories,
+        endpoints: r.summaries,
+        measurements: r.measurements,
+        findings: r.findings.iter().map(enrich).collect(),
+        disclaimer: DISCLAIMER,
+    })
+}

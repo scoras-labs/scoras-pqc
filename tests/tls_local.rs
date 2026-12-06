@@ -223,37 +223,95 @@ async fn cli_tls_subcommand() {
     let pki = pki(&dir);
     let hyb = serve(pki.leaf_der.clone(), pki.leaf_key.clone(), true).await;
     let cls = serve(pki.leaf_der.clone(), pki.leaf_key.clone(), false).await;
+    let down = closed_port().await;
+    let csv = dir.join("hosts.csv");
+    std::fs::write(
+        &csv,
+        format!(
+            "host,category,port\n127.0.0.1,hybrid,{}\n127.0.0.1,classic,{}\nnot a host,bad\n",
+            hyb.port(),
+            cls.port()
+        ),
+    )
+    .unwrap();
     let ca = pki.ca_pem_path.clone();
-    let out = tokio::task::spawn_blocking(move || {
+    let out_dir = dir.join("out");
+    let (csv2, out2) = (csv.clone(), out_dir.clone());
+    let run = move |extra: Vec<String>| {
         std::process::Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
-            .args([
-                "tls",
-                &format!("127.0.0.1:{}", hyb.port()),
-                &format!("127.0.0.1:{}", cls.port()),
-                "--rounds",
-                "1",
-                "--pause",
-                "0",
-                "--quiet",
-                "--ca",
-            ])
+            .arg("tls")
+            .arg("--hosts")
+            .arg(&csv2)
+            .args(["--rounds", "1", "--pause", "0", "--timeout", "5", "--ca"])
             .arg(&ca)
+            .arg("--out")
+            .arg(&out2)
+            .args(extra)
+            .env("LANG", "C")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
             .output()
             .unwrap()
+    };
+    let run2 = run.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        run(vec![
+            format!("127.0.0.1:{down}"),
+            "--format".into(),
+            "md,json,csv,svg".into(),
+        ])
     })
     .await
     .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stdout}\n{stderr}");
     assert!(
-        out.status.success(),
-        "{stdout}\n{}",
-        String::from_utf8_lossy(&out.stderr)
+        stderr.contains("line 4: skipped"),
+        "invalid CSV line warns: {stderr}"
     );
-    assert!(stdout.contains("tls-hybrid-kex"), "{stdout}");
-    assert!(stdout.contains("tls-no-hybrid-kex"), "{stdout}");
     assert!(
-        stdout.contains("2 endpoints, 2 reachable, 1 hybrid"),
+        stdout.contains("3 endpoints, 2 reachable, 1 hybrid"),
         "{stdout}"
     );
+
+    let j: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out_dir.join("tls.json")).unwrap()).unwrap();
+    assert_eq!(j["schema_version"], 1);
+    assert_eq!(j["kind"], "tls");
+    assert_eq!(j["offered_groups"][0], "X25519MLKEM768");
+    assert_eq!(j["summary"]["hybrid"], 1);
+    assert_eq!(j["measurements"].as_array().unwrap().len(), 3);
+    let rules: Vec<&str> = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["rule"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        rules,
+        vec!["tls-no-hybrid-kex", "tls-unreachable", "tls-hybrid-kex"]
+    );
+    let svg = std::fs::read_to_string(out_dir.join("readiness.svg")).unwrap();
+    assert!(svg.starts_with("<svg") && svg.contains("Scoras Digital"));
+    let md = std::fs::read_to_string(out_dir.join("tls-report.md")).unwrap();
+    assert!(md.contains("`X25519MLKEM768`"));
+    let csv_out = std::fs::read_to_string(out_dir.join("tls-measurements.csv")).unwrap();
+    assert_eq!(csv_out.lines().count(), 4, "header + 3 measurements");
+
+    // --fail-on high trips on the classic endpoint; --quiet stays silent.
+    let out = tokio::task::spawn_blocking(move || {
+        run2(vec![
+            "--fail-on".into(),
+            "high".into(),
+            "--quiet".into(),
+            "--format".into(),
+            "json".into(),
+        ])
+    })
+    .await
+    .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
     std::fs::remove_dir_all(&dir).ok();
 }

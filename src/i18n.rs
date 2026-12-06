@@ -48,6 +48,266 @@ impl Lang {
     }
 }
 
+/// Every user-facing report and console string, in one language. A field
+/// missing from either table is a compile error, so translations never drift.
+#[derive(Debug)]
+pub struct Messages {
+    // Shared
+    pub generated: &'static str,
+    pub version: &'static str,
+    pub duration: &'static str,
+    pub severity: &'static str,
+    pub category: &'static str,
+    pub rule: &'static str,
+    pub location: &'static str,
+    pub evidence: &'static str,
+    pub findings: &'static str,
+    pub summary: &'static str,
+    pub sev_high: &'static str,
+    pub sev_medium: &'static str,
+    pub sev_low: &'static str,
+    pub sev_info: &'static str,
+    pub disclaimer: &'static str,
+    pub severity_note: &'static str,
+    pub categories_heading: &'static str,
+    pub findings_heading: &'static str,
+    /// `{n}`: findings not listed; `{files}`: where they are.
+    pub truncated: &'static str,
+    pub rules_heading: &'static str,
+    pub remediation: &'static str,
+    pub references: &'static str,
+    pub nist_heading: &'static str,
+    pub nist_points: [&'static str; 4],
+    /// `{version}`, `{vendor}`, `{url}`.
+    pub footer: &'static str,
+    // Scan report
+    pub scan_title: &'static str,
+    pub target: &'static str,
+    pub files_scanned: &'static str,
+    pub files_skipped: &'static str,
+    pub files_ignored: &'static str,
+    pub findings_ignored: &'static str,
+    pub no_findings: &'static str,
+    // TLS report
+    pub tls_title: &'static str,
+    pub endpoints: &'static str,
+    pub reachable: &'static str,
+    pub hybrid: &'static str,
+    pub rounds: &'static str,
+    pub groups_offered: &'static str,
+    pub tls_method: &'static str,
+    pub readiness_heading: &'static str,
+    pub share: &'static str,
+    pub pq_certificates: &'static str,
+    pub endpoint: &'static str,
+    pub key_exchange: &'static str,
+    pub tls_version: &'static str,
+    pub cert_key: &'static str,
+    pub cert_signature: &'static str,
+    pub expires_days: &'static str,
+    pub error: &'static str,
+    pub yes: &'static str,
+    pub no: &'static str,
+    /// `{h}` of `{n}` rounds.
+    pub partial: &'static str,
+    pub unreachable: &'static str,
+    pub cert_note: &'static str,
+    pub svg_title: &'static str,
+    pub svg_subtitle: &'static str,
+    /// `{h}` hybrid of `{r}` reachable.
+    pub svg_bar: &'static str,
+    pub svg_none: &'static str,
+    // Console
+    /// `{scanned}`, `{skipped}`, `{ignored}`, `{findings}`, `{suppressed}`, `{secs}`.
+    pub console_scan: &'static str,
+    /// `{endpoints}`, `{reachable}`, `{hybrid}`, `{secs}`.
+    pub console_tls: &'static str,
+    pub console_written: &'static str,
+    /// `{n}`.
+    pub console_more: &'static str,
+    /// `{n}`, `{level}`.
+    pub console_fail: &'static str,
+    /// `{n}` endpoints, `{r}` rounds.
+    pub console_tls_start: &'static str,
+    pub disclaimer_short: &'static str,
+}
+
+impl Messages {
+    /// Localized severity label.
+    pub fn severity_label(&self, s: crate::model::Severity) -> &'static str {
+        use crate::model::Severity::*;
+        match s {
+            High => self.sev_high,
+            Medium => self.sev_medium,
+            Low => self.sev_low,
+            Info => self.sev_info,
+        }
+    }
+}
+
+/// Messages for a language.
+pub fn messages(lang: Lang) -> &'static Messages {
+    match lang {
+        Lang::En => &EN,
+        Lang::Pt => &PT,
+    }
+}
+
+/// Replace `{key}` placeholders in a template.
+pub fn fill(template: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+    let mut out = template.to_string();
+    for (k, v) in args {
+        out = out.replace(&format!("{{{k}}}"), &v.to_string());
+    }
+    out
+}
+
+static EN: Messages = Messages {
+    generated: "Generated",
+    version: "Version",
+    duration: "Duration",
+    severity: "Severity",
+    category: "Category",
+    rule: "Rule",
+    location: "Location",
+    evidence: "Evidence",
+    findings: "Findings",
+    summary: "Summary",
+    sev_high: "High",
+    sev_medium: "Medium",
+    sev_low: "Low",
+    sev_info: "Info",
+    disclaimer: "Detection is pattern-based and reports false positives: confirm every item before acting on it. This report is not a certification or an audit.",
+    severity_note: "Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first.",
+    categories_heading: "What each category means",
+    findings_heading: "Findings, highest priority first",
+    truncated: "{n} more findings are not listed here; see {files}.",
+    rules_heading: "What to do, per rule",
+    remediation: "Remediation",
+    references: "References",
+    nist_heading: "NIST timeline at a glance",
+    nist_points: [
+        "FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) are final standards since August 2024. ML-KEM-768 is the recommended default for key establishment.",
+        "NIST IR 8547 (final): RSA, ECDSA, EdDSA, finite-field and elliptic-curve Diffie-Hellman at 112-bit security or more are deprecated after 2030 and disallowed after 2035.",
+        "Hybrid key exchange (for example X25519MLKEM768 in TLS 1.3) is the transition path: it stays secure if either component holds (SP 800-227, SP 800-56C).",
+        "Key establishment comes first, because traffic recorded today can be decrypted once a quantum computer exists. Signatures follow.",
+    ],
+    footer: "Generated by Scoras PQC {version}, an open-source tool by {vendor}. {url}",
+    scan_title: "Scoras PQC scan report",
+    target: "Target",
+    files_scanned: "Files scanned",
+    files_skipped: "Files skipped (binary, too large or unreadable)",
+    files_ignored: "Files excluded by .pqcignore",
+    findings_ignored: "Findings suppressed by .pqcignore",
+    no_findings: "No findings with the current patterns. This is not proof of absence.",
+    tls_title: "Scoras PQC TLS report",
+    endpoints: "Endpoints",
+    reachable: "Reachable",
+    hybrid: "Hybrid post-quantum",
+    rounds: "Rounds per endpoint",
+    groups_offered: "Groups offered, in order",
+    tls_method: "An endpoint counts as hybrid only when every successful round negotiated a hybrid post-quantum group. The probe performs the TLS handshake only and sends no application data; session resumption is disabled, so each round is a full handshake.",
+    readiness_heading: "Readiness by category",
+    share: "Share",
+    pq_certificates: "PQ certificates",
+    endpoint: "Endpoint",
+    key_exchange: "Key exchange",
+    tls_version: "TLS",
+    cert_key: "Certificate key",
+    cert_signature: "Signature",
+    expires_days: "Expires in (days)",
+    error: "Error",
+    yes: "yes",
+    no: "no",
+    partial: "partial ({h} of {n})",
+    unreachable: "unreachable",
+    cert_note: "Post-quantum certificate signatures are not yet broadly available in the public Web PKI, so classic certificates are expected today. Key exchange comes first; plan the certificate migration (FIPS 204, FIPS 205) next.",
+    svg_title: "Hybrid post-quantum key exchange by category",
+    svg_subtitle: "Endpoints that negotiated a hybrid group in every successful round, among those reached",
+    svg_bar: "{h} of {r}",
+    svg_none: "no endpoint reached",
+    console_scan: "{scanned} files scanned, {skipped} skipped, {ignored} excluded by .pqcignore; {findings} findings ({suppressed} suppressed) in {secs}s",
+    console_tls: "{endpoints} endpoints, {reachable} reachable, {hybrid} hybrid post-quantum, in {secs}s",
+    console_written: "Reports written:",
+    console_more: "... {n} more in the report",
+    console_fail: "{n} finding(s) at or above {level} (--fail-on): exiting with status 1",
+    console_tls_start: "endpoints: {n} · rounds: {r}",
+    disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
+};
+
+static PT: Messages = Messages {
+    generated: "Gerado em",
+    version: "Versão",
+    duration: "Duração",
+    severity: "Severidade",
+    category: "Categoria",
+    rule: "Regra",
+    location: "Local",
+    evidence: "Evidência",
+    findings: "Achados",
+    summary: "Resumo",
+    sev_high: "Alta",
+    sev_medium: "Média",
+    sev_low: "Baixa",
+    sev_info: "Info",
+    disclaimer: "A detecção é por padrões de texto e tem falsos positivos: confirme cada item antes de agir. Este relatório não é certificação nem auditoria.",
+    severity_note: "Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro.",
+    categories_heading: "O que cada categoria significa",
+    findings_heading: "Achados, maior prioridade primeiro",
+    truncated: "Outros {n} achados não estão listados aqui; veja {files}.",
+    rules_heading: "O que fazer, por regra",
+    remediation: "Correção",
+    references: "Referências",
+    nist_heading: "Calendário do NIST em resumo",
+    nist_points: [
+        "FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) e FIPS 205 (SLH-DSA) são padrões finais desde agosto de 2024. ML-KEM-768 é o padrão recomendado para estabelecimento de chaves.",
+        "NIST IR 8547 (final): RSA, ECDSA, EdDSA e Diffie-Hellman de corpo finito e de curvas elípticas com 112 bits de segurança ou mais ficam obsoletos depois de 2030 e proibidos depois de 2035.",
+        "A troca de chaves híbrida (por exemplo X25519MLKEM768 no TLS 1.3) é o caminho de transição: continua segura se qualquer um dos componentes resistir (SP 800-227, SP 800-56C).",
+        "O estabelecimento de chaves vem primeiro, porque o tráfego gravado hoje pode ser decifrado quando existir um computador quântico. As assinaturas vêm depois.",
+    ],
+    footer: "Gerado pelo Scoras PQC {version}, ferramenta de código aberto da {vendor}. {url}",
+    scan_title: "Relatório de varredura do Scoras PQC",
+    target: "Alvo",
+    files_scanned: "Arquivos lidos",
+    files_skipped: "Arquivos pulados (binários, grandes demais ou ilegíveis)",
+    files_ignored: "Arquivos excluídos pelo .pqcignore",
+    findings_ignored: "Achados suprimidos pelo .pqcignore",
+    no_findings: "Nenhum achado com os padrões atuais. Isso não prova ausência.",
+    tls_title: "Relatório TLS do Scoras PQC",
+    endpoints: "Endpoints",
+    reachable: "Alcançados",
+    hybrid: "Híbrido pós-quântico",
+    rounds: "Rodadas por endpoint",
+    groups_offered: "Grupos oferecidos, em ordem",
+    tls_method: "Um endpoint conta como híbrido só quando todas as rodadas com sucesso negociaram um grupo híbrido pós-quântico. A sonda faz apenas o handshake TLS e não envia dados de aplicação; a retomada de sessão fica desligada, então cada rodada é um handshake completo.",
+    readiness_heading: "Prontidão por categoria",
+    share: "Fração",
+    pq_certificates: "Certificados PQ",
+    endpoint: "Endpoint",
+    key_exchange: "Troca de chaves",
+    tls_version: "TLS",
+    cert_key: "Chave do certificado",
+    cert_signature: "Assinatura",
+    expires_days: "Vence em (dias)",
+    error: "Erro",
+    yes: "sim",
+    no: "não",
+    partial: "parcial ({h} de {n})",
+    unreachable: "inacessível",
+    cert_note: "Assinaturas pós-quânticas em certificados ainda não estão amplamente disponíveis na Web PKI pública, então certificados clássicos são o esperado hoje. A troca de chaves vem primeiro; planeje a migração dos certificados (FIPS 204, FIPS 205) em seguida.",
+    svg_title: "Troca de chaves híbrida pós-quântica por categoria",
+    svg_subtitle: "Endpoints que negociaram um grupo híbrido em todas as rodadas com sucesso, entre os alcançados",
+    svg_bar: "{h} de {r}",
+    svg_none: "nenhum endpoint alcançado",
+    console_scan: "{scanned} arquivos lidos, {skipped} pulados, {ignored} excluídos pelo .pqcignore; {findings} achados ({suppressed} suprimidos) em {secs}s",
+    console_tls: "{endpoints} endpoints, {reachable} alcançados, {hybrid} com híbrido pós-quântico, em {secs}s",
+    console_written: "Relatórios gravados:",
+    console_more: "... mais {n} no relatório",
+    console_fail: "{n} achado(s) no nível {level} ou acima (--fail-on): saindo com status 1",
+    console_tls_start: "endpoints: {n} · rodadas: {r}",
+    disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,6 +319,12 @@ mod tests {
         assert_eq!(Lang::from_locale("en_US.UTF-8"), Lang::En);
         assert_eq!(Lang::from_locale("C"), Lang::En);
         assert_eq!(Lang::from_locale("C.UTF-8"), Lang::En);
+    }
+
+    #[test]
+    fn fill_placeholders() {
+        assert_eq!(fill("{h} of {r}", &[("h", &3), ("r", &5)]), "3 of 5");
+        assert_eq!(messages(Lang::Pt).yes, "sim");
     }
 
     #[test]

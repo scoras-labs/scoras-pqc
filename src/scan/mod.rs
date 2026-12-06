@@ -51,6 +51,8 @@ pub struct ScanResult {
     pub files_scanned: usize,
     /// Files skipped as too large, unreadable or binary.
     pub files_skipped: usize,
+    /// Files excluded by `keep_path` (`.pqcignore` globs); never read.
+    pub files_ignored: usize,
     pub findings: Vec<Finding>,
     pub duration: Duration,
 }
@@ -82,7 +84,14 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
     if !root.is_dir() {
         return Err(ScanError::RootNotDirectory(root.to_path_buf()));
     }
-    let keep = |rel: &str| (opts.keep_path)(rel);
+    let ignored = AtomicUsize::new(0);
+    let keep = |rel: &str| {
+        let k = (opts.keep_path)(rel);
+        if !k {
+            ignored.fetch_add(1, Ordering::Relaxed);
+        }
+        k
+    };
     let (candidates, walk_skipped) = walk::collect(root, &opts.skip_rel, &keep);
 
     let threads = match opts.threads {
@@ -128,6 +137,7 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
         root: root.to_path_buf(),
         files_scanned: scanned.into_inner(),
         files_skipped: skipped.into_inner(),
+        files_ignored: ignored.into_inner(),
         findings,
         duration: started.elapsed(),
     })

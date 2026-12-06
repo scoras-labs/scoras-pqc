@@ -140,6 +140,7 @@ impl Finding {
         match (&self.file, self.line, &self.host, self.port) {
             (Some(f), Some(l), _, _) => format!("{f}:{l}"),
             (Some(f), None, _, _) => f.clone(),
+            (None, _, Some(h), Some(p)) if h.contains(':') => format!("[{h}]:{p}"),
             (None, _, Some(h), Some(p)) => format!("{h}:{p}"),
             (None, _, Some(h), None) => h.clone(),
             _ => String::new(),
@@ -186,5 +187,7 @@ mod tests {
         f.host = Some("example.com".into());
         f.port = Some(443);
         assert_eq!(f.location(), "example.com:443");
+        f.host = Some("2001:db8::1".into());
+        assert_eq!(f.location(), "[2001:db8::1]:443");
     }
 }
