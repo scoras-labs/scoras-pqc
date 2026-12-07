@@ -229,15 +229,36 @@ fn quiet_prints_nothing_on_success() {
 }
 
 #[test]
-fn usage_errors_exit_2() {
+fn invalid_arguments_exit_3() {
     let t = Tree::new("usage");
-    assert_eq!(code(&t.scan(&["--format", "svg"])), 2);
-    assert_eq!(code(&t.scan(&["--format", "pdf"])), 2);
-    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+    assert_eq!(code(&t.scan(&["--format", "svg"])), 3);
+    assert_eq!(code(&t.scan(&["--format", "pdf"])), 3);
+    assert_eq!(code(&t.scan(&["--fail-on", "critical"])), 3);
+    assert_eq!(code(&t.scan(&["--no-such-flag"])), 3);
+    let bin = env!("CARGO_BIN_EXE_scoras-pqc");
+    let run = |args: &[&str]| code(&Command::new(bin).args(args).output().unwrap());
+    assert_eq!(run(&["frobnicate"]), 3, "unknown subcommand");
+    assert_eq!(run(&[]), 3, "no subcommand");
+    assert_eq!(run(&["tls"]), 3, "tls without a target");
+    assert_eq!(run(&["--help"]), 0);
+    assert_eq!(run(&["--version"]), 0);
+    assert_eq!(run(&["scan", "--help"]), 0);
+}
+
+#[test]
+fn execution_failures_exit_2() {
+    let bin = env!("CARGO_BIN_EXE_scoras-pqc");
+    let o = Command::new(bin)
         .args(["scan", "--root", "/nonexistent/scoras-pqc-root"])
         .output()
         .unwrap();
-    assert_eq!(code(&o), 2);
+    assert_eq!(code(&o), 2, "missing root");
+    let t = Tree::new("failure");
+    assert_eq!(
+        code(&t.scan(&["--ignore", "/nonexistent/.pqcignore", "--fail-on", "low"])),
+        2,
+        "an execution failure takes precedence over --fail-on"
+    );
 }
 
 #[test]

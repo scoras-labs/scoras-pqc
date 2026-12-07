@@ -53,7 +53,9 @@ First release.
 - Secret values are redacted at the source in every output.
 - `.pqcignore`: path globs (not read at all), `rule:<id>`, `rule:<id> <glob>`
   and `file:line` entries; suppressed counts are always reported.
-- `--fail-on high|medium|low` CI gate with exit codes 0, 1 and 2.
+- `--fail-on high|medium|low` CI gate. Exit codes: 0 success, 1 finding at or
+  above `--fail-on`, 2 execution failure (including no TLS endpoint reached;
+  takes precedence over 1), 3 invalid arguments.
 - Prebuilt binaries for Linux (static musl, x86_64 and ARM64), macOS (Apple
   Silicon and Intel) and Windows, with SHA-256 checksums and build provenance.
 - Documentation: installation per operating system, usage reference, rule

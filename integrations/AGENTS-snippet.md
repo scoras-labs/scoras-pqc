@@ -17,7 +17,8 @@ scanner for quantum-vulnerable and weak cryptography.
 
 - Run it with: `scoras-pqc scan --root . --out .scoras-pqc --format json,md -q`
   (`.scoras-pqc/` is in `.gitignore`). Exit code 0 = done, 1 = findings at or
-  above `--fail-on`, 2 = usage or I/O error.
+  above `--fail-on`, 2 = execution failure (read stderr), 3 = invalid
+  arguments.
 - Read `.scoras-pqc/findings.json`. Each finding has `rule`, `severity`
   (migration priority: high, medium, low, info), `file`, `line`, `evidence`,
   `remediation` and NIST `references`. Work from `high` down; within a level,

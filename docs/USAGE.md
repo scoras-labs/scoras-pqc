@@ -237,7 +237,12 @@ titles and remediations in JSON are always in English.
 |---|---|
 | `0` | Success. No finding at or above `--fail-on`, or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level. |
-| `2` | Usage error (bad flag, bad target, `svg` with `scan`), missing root or ignore file, unreadable `--ca`, or reports could not be written. |
+| `2` | Execution failure: missing or unreadable root, ignore file, host list or `--ca`; reports could not be written; or no TLS endpoint could be reached (the reports are still written). |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, or `tls` without a target. |
+
+A run that both fails to execute and meets `--fail-on` exits with `2`: an
+incomplete run must never look like a clean policy result. `--help` and
+`--version` exit with `0`.
 
 ## Continuous integration
 

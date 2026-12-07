@@ -127,6 +127,8 @@ pub struct Messages {
     pub console_more: &'static str,
     /// `{n}`, `{level}`.
     pub console_fail: &'static str,
+    /// `{n}` endpoints.
+    pub console_tls_all_failed: &'static str,
     /// `{n}` endpoints, `{r}` rounds.
     pub console_tls_start: &'static str,
     pub disclaimer_short: &'static str,
@@ -231,6 +233,7 @@ static EN: Messages = Messages {
     console_written: "Reports written:",
     console_more: "... {n} more in the report",
     console_fail: "{n} finding(s) at or above {level} (--fail-on): exiting with status 1",
+    console_tls_all_failed: "none of the {n} endpoint(s) could be reached: exiting with status 2",
     console_tls_start: "endpoints: {n} · rounds: {r}",
     disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
 };
@@ -304,6 +307,7 @@ static PT: Messages = Messages {
     console_written: "Relatórios gravados:",
     console_more: "... mais {n} no relatório",
     console_fail: "{n} achado(s) no nível {level} ou acima (--fail-on): saindo com status 1",
+    console_tls_all_failed: "nenhum dos {n} endpoint(s) pôde ser alcançado: saindo com status 2",
     console_tls_start: "endpoints: {n} · rodadas: {r}",
     disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",
 };

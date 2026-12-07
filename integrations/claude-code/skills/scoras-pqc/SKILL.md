@@ -29,8 +29,9 @@ scoras-pqc scan --root <dir> --out <tmp-or-report-dir> --format json,md -q
 
 - Prefer an output directory outside the repository (for example the system
   temp directory) unless the user wants the reports kept.
-- Exit code 0 means the scan ran; 1 only appears with `--fail-on`; 2 is a usage
-  or I/O error (read stderr).
+- Exit code 0 means the scan ran; 1 only appears with `--fail-on`; 2 is an
+  execution failure such as an unreadable path or no reachable endpoint (read
+  stderr); 3 means invalid arguments.
 - `scan` never modifies files and never uses the network, so it is safe to run
   without asking.
 

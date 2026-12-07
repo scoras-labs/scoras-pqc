@@ -26,7 +26,7 @@ flowchart LR
     R[(Source tree)] -.->|read only| S
     S -.->|TLS handshake only<br/>no application data| E[(TLS endpoints)]
     S -->|writes| O[(Report directory<br/>md · json · csv · svg)]
-    S -->|exit code 0 / 1 / 2| U
+    S -->|exit code 0 / 1 / 2 / 3| U
 ```
 
 `scan` reads files and never touches the network; `tls` touches only the
@@ -160,7 +160,7 @@ flowchart TD
     B --> C[Load CSV<br/>skip invalid lines with a warning]
     C --> D[Remove duplicates]
     D --> E{any target?}
-    E -->|no| X[exit 2]
+    E -->|no| X[exit 3]
     E -->|yes| F["Build client configuration<br/>groups: X25519MLKEM768, X25519, P-256, P-384<br/>Mozilla roots + --ca, no resumption"]
     F --> G[Round 1..N]
     G --> H["Probe all targets<br/>at most --concurrency at once"]
@@ -175,11 +175,16 @@ flowchart TD
     M -->|never hybrid| Q[tls-no-hybrid-kex, high]
     L --> R{certificate expires<br/>within 30 days?}
     R -->|yes| S[tls-certificate-expiring, medium]
-    N --> T[Readiness table per category<br/>reports and exit code]
+    N --> T[Readiness table per category<br/>write reports]
     O --> T
     P --> T
     Q --> T
     S --> T
+    T --> U{any endpoint<br/>reached?}
+    U -->|no| U2[exit 2]
+    U -->|yes| V{"--fail-on met?"}
+    V -->|yes| V1[exit 1]
+    V -->|no| V0[exit 0]
 ```
 
 ## One handshake

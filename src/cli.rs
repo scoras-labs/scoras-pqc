@@ -25,7 +25,8 @@ Detection is pattern-based and has false positives. Results are not a
 certification or an audit.";
 
 const AFTER_HELP: &str = "\
-Exit codes: 0 success, 1 findings at or above --fail-on, 2 usage or I/O error.
+Exit codes: 0 success, 1 findings at or above --fail-on, 2 execution failure
+(unreadable input, unwritable output, no endpoint reached), 3 invalid arguments.
 Documentation: https://github.com/scoras-labs/scoras-pqc/tree/main/docs";
 
 #[derive(Debug, Parser)]

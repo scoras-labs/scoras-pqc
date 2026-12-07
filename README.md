@@ -275,7 +275,8 @@ file can never hide results silently. See
 |---|---|
 | `0` | Success (no finding at or above `--fail-on`, or no `--fail-on`) |
 | `1` | At least one finding at or above the `--fail-on` level |
-| `2` | Usage error, unreadable input or unwritable output |
+| `2` | Execution failure: unreadable or unparsable input, unwritable output, or no TLS endpoint reachable. Takes precedence over `1` |
+| `3` | Invalid arguments: unknown flag or value, bad target, `svg` with `scan`, no target for `tls` |
 
 ## Limitations
 

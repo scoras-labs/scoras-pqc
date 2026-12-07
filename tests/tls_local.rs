@@ -317,6 +317,53 @@ async fn cli_tls_subcommand() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn all_endpoints_unreachable_exits_2_and_still_writes_reports() {
+    let dir = temp_dir("tls-alldown");
+    let down = closed_port().await;
+    let out_dir = dir.join("out");
+    let out2 = out_dir.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+            .args(["tls", &format!("127.0.0.1:{down}")])
+            .args([
+                "--rounds",
+                "1",
+                "--pause",
+                "0",
+                "--timeout",
+                "5",
+                "--format",
+                "json",
+            ])
+            .args(["--fail-on", "low", "--out"])
+            .arg(&out2)
+            .env("LANG", "C")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("none of the 1 endpoint(s) could be reached"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out_dir.join("tls.json").is_file(),
+        "reports are written before exiting"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn non_resolving_host_is_reported_unreachable() {
     // `.invalid` is reserved and never resolves (RFC 6761): name resolution
     // fails and no connection is opened.

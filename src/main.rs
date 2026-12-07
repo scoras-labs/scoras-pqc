@@ -24,11 +24,28 @@ use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, clock};
 /// Findings printed to the terminal; the reports carry all of them.
 const CONSOLE_MAX_FINDINGS: usize = 20;
 
+/// Exit codes (see docs/USAGE.md): `0` no violation, `1` policy violated
+/// (`--fail-on`), `2` execution failure (unreadable or unparsable input,
+/// unwritable output, no TLS endpoint reachable), `3` invalid arguments.
+/// An execution failure takes precedence over a policy violation.
 const EXIT_FINDINGS: u8 = 1;
-const EXIT_USAGE: u8 = 2;
+const EXIT_FAILURE: u8 = 2;
+const EXIT_USAGE: u8 = 3;
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // Help and --version print to stdout and succeed; any other
+            // parse error is an invalid argument.
+            let _ = e.print();
+            return if e.use_stderr() {
+                ExitCode::from(EXIT_USAGE)
+            } else {
+                ExitCode::SUCCESS
+            };
+        }
+    };
     match cli.command {
         Command::Version => {
             print_version();
@@ -39,14 +56,21 @@ fn main() -> ExitCode {
     }
 }
 
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
+/// Invalid arguments: exit 3.
+fn usage(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("scoras-pqc: {msg}");
     ExitCode::from(EXIT_USAGE)
 }
 
+/// Execution failure (read, parse, write, runtime): exit 2.
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("scoras-pqc: {msg}");
+    ExitCode::from(EXIT_FAILURE)
+}
+
 fn run_scan(args: &ScanArgs) -> ExitCode {
     if args.format.contains(&Format::Svg) {
-        return fail("the svg format is available only for `tls`; use md, json or csv");
+        return usage("the svg format is available only for `tls`; use md, json or csv");
     }
     let lang = Lang::resolve(args.lang);
     let m = messages(lang);
@@ -144,7 +168,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
     for t in &args.targets {
         match targets::parse_target(t, args.port, "") {
             Ok(t) => list.push(t),
-            Err(e) => return fail(e),
+            Err(e) => return usage(e),
         }
     }
     if let Some(csv) = &args.hosts {
@@ -162,7 +186,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
     }
     let list = targets::dedupe(list);
     if list.is_empty() {
-        return fail("no target given (pass HOST arguments or --hosts FILE)");
+        return usage("no target given (pass HOST arguments or --hosts FILE)");
     }
     let cfg = match probe::client_config(args.ca.as_deref()) {
         Ok(c) => c,
@@ -241,6 +265,15 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
             )
         );
         print_written(&written, m);
+    }
+    // Every endpoint failed: the run measured nothing, which is an execution
+    // failure (exit 2) and takes precedence over --fail-on.
+    if summaries.iter().all(|s| !s.reachable()) {
+        eprintln!(
+            "scoras-pqc: {}",
+            fill(m.console_tls_all_failed, &[("n", &summaries.len())])
+        );
+        return ExitCode::from(EXIT_FAILURE);
     }
     exit_for(&findings, args.fail_on, m)
 }

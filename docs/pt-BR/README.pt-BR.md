@@ -197,7 +197,8 @@ Arquivos e achados suprimidos sempre aparecem contados no relatório.
 |---|---|
 | `0` | Sucesso |
 | `1` | Há achado no nível de `--fail-on` ou acima |
-| `2` | Erro de uso, entrada ilegível ou saída que não pôde ser gravada |
+| `2` | Falha de execução: entrada ilegível ou inválida, saída que não pôde ser gravada, ou nenhum endpoint TLS alcançado. Tem prioridade sobre o `1` |
+| `3` | Argumento inválido: flag ou valor desconhecido, alvo inválido, `svg` com `scan`, `tls` sem alvo |
 
 ## Limitações
 
