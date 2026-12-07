@@ -367,6 +367,80 @@ fn configuration_file_cannot_set_network_targets_or_escape() {
 }
 
 #[test]
+fn inline_suppressions_need_a_reason_and_expire() {
+    let t = Tree::new("inline");
+    // Built at run time so this source file holds no marker itself.
+    let mark = format!("{}-pqc: ignore[weak-hash]", "scoras");
+    std::fs::write(
+        t.root().join("src/digest.py"),
+        format!(
+            "h = hashlib.md5(data).hexdigest()  # {mark} reason=\"legacy interop, tracked\"\n\
+             # {mark} reason=\"old exception\" until=2001-01-01\n\
+             g = hashlib.sha1(x).hexdigest()\n\
+             k = hashlib.md5(y).hexdigest()  # {mark}\n"
+        ),
+    )
+    .unwrap();
+    let o = t.scan(&["--format", "json,md"]);
+    assert_eq!(code(&o), 0);
+    let stderr = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        stderr.contains("src/digest.py:4: suppression rejected"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("src/digest.py:2: suppression expired after 2001-01-01"),
+        "{stderr}"
+    );
+    let j = t.json();
+    let lines: Vec<u64> = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["file"] == "src/digest.py")
+        .map(|f| f["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        [3, 4],
+        "line 1 is suppressed; expired and rejected markers keep theirs"
+    );
+    assert_eq!(j["summary"]["findings_suppressed_in_code"], 1);
+    let marks = j["suppressions"].as_array().unwrap();
+    let statuses: Vec<&str> = marks
+        .iter()
+        .map(|s| s["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(statuses, ["active", "expired", "rejected"]);
+    assert_eq!(marks[0]["reason"], "legacy interop, tracked");
+    assert_eq!(marks[0]["findings"][0]["rule"], "weak-hash");
+    assert_eq!(
+        marks[0]["findings"][0]["fingerprint"]
+            .as_str()
+            .unwrap()
+            .len(),
+        32
+    );
+    assert_eq!(marks[1]["applies_to_line"], 3);
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    assert!(md.contains("## Suppressed in code"));
+    assert!(md.contains("| Findings suppressed in code | 1 |"));
+    // --no-ignore applies no suppression at all.
+    assert_eq!(code(&t.scan(&["-q", "--format", "json", "--no-ignore"])), 0);
+    let j = t.json();
+    assert!(j.get("suppressions").is_none());
+    assert_eq!(
+        j["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["file"] == "src/digest.py")
+            .count(),
+        3
+    );
+}
+
+#[test]
 fn quiet_prints_nothing_on_success() {
     let t = Tree::new("quiet");
     let o = t.scan(&["-q"]);

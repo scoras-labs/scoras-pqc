@@ -13,6 +13,7 @@ use super::{MD_MAX_FINDINGS, ScanReport, TlsReport, files, severity_counts};
 use crate::catalog::{self, category_text};
 use crate::i18n::{Lang, Messages, fill, messages};
 use crate::model::{Category, Context, Finding};
+use crate::scan::suppress::{Suppression, SuppressionStatus};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
 /// Escape text for a Markdown table cell.
@@ -106,6 +107,44 @@ fn context_table(s: &mut String, findings: &[Finding], m: &Messages) {
         }
     }
     let _ = writeln!(s, "\n{}", fill(m.outside_note, &[("n", &outside)]));
+}
+
+/// Inline suppressions: every marker, with its reason and what it did.
+fn suppressions_section(s: &mut String, marks: &[Suppression], m: &Messages) {
+    if marks.is_empty() {
+        return;
+    }
+    let _ = writeln!(
+        s,
+        "\n## {}\n\n{}\n",
+        m.suppressions_heading, m.suppressions_note
+    );
+    let _ = writeln!(
+        s,
+        "| {} | {} | {} | {} | {} | {} |\n|---|---|---|---|---|---:|",
+        m.location, m.rules, m.reason, m.until, m.status, m.findings
+    );
+    for x in marks {
+        let state = match x.status {
+            SuppressionStatus::Active => m.suppression_states[0],
+            SuppressionStatus::Expired => m.suppression_states[1],
+            SuppressionStatus::Rejected => m.suppression_states[2],
+        };
+        let state = match &x.problem {
+            Some(p) => format!("{state}: {}", cell(p)),
+            None => state.to_string(),
+        };
+        let rules: Vec<String> = x.rules.iter().map(|r| code(r)).collect();
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {state} | {} |",
+            code(&format!("{}:{}", x.file, x.line)),
+            rules.join(", "),
+            x.reason.as_deref().map_or_else(|| "–".to_string(), cell),
+            x.until.as_deref().unwrap_or("–"),
+            x.findings.len()
+        );
+    }
 }
 
 /// The cryptographic inventory: one row per algorithm, post-quantum and
@@ -300,7 +339,8 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         crate::scan::Gitignore::Disabled => 2,
     }];
     let config = r.config.map_or_else(|| m.none.to_string(), code);
-    let rows: [(&str, String); 10] = [
+    let in_code: usize = r.suppressions.iter().map(|s| s.findings.len()).sum();
+    let rows: [(&str, String); 11] = [
         (m.target, code(r.root)),
         (m.generated, r.generated_at.clone()),
         (m.version, format!("{TOOL_NAME} {VERSION}")),
@@ -308,6 +348,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         (m.files_skipped, r.files_skipped.to_string()),
         (m.files_ignored, r.files_ignored.to_string()),
         (m.findings_ignored, r.findings_ignored.to_string()),
+        (m.findings_suppressed_in_code, in_code.to_string()),
         (m.gitignore, gitignore.to_string()),
         (m.config, config),
         (m.duration, format!("{:.2} s", r.duration_secs)),
@@ -336,6 +377,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         rules_section(&mut s, r.findings, m, lang);
         categories_section(&mut s, r.findings, m, lang);
     }
+    suppressions_section(&mut s, r.suppressions, m);
     nist(&mut s, m);
     footer(&mut s, m);
     tidy(s)

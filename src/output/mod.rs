@@ -82,6 +82,8 @@ pub struct ScanReport<'a> {
     pub gitignore: crate::scan::Gitignore,
     /// Configuration file in effect, relative to the root.
     pub config: Option<&'a str>,
+    /// Inline markers and what the active ones suppressed.
+    pub suppressions: &'a [crate::scan::suppress::Suppression],
     pub duration_secs: f64,
     pub findings: &'a [Finding],
 }

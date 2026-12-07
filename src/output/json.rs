@@ -14,6 +14,7 @@ use super::{
 };
 use crate::catalog::{self, Reference};
 use crate::model::{Context, Finding};
+use crate::scan::suppress::{Suppression, SuppressionStatus};
 use crate::tls::{CategoryRow, HostSummary, Measurement};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
@@ -108,6 +109,8 @@ struct ScanSummary<'a> {
     /// Configuration file in effect, relative to the root.
     #[serde(skip_serializing_if = "Option::is_none")]
     config: Option<&'a str>,
+    /// Findings suppressed by inline markers (see `suppressions`).
+    findings_suppressed_in_code: usize,
     by_severity: BySeverity,
     /// Findings per context; only `production` counts for `--fail-on` by
     /// default.
@@ -144,7 +147,41 @@ struct ScanJson<'a> {
     root: &'a str,
     summary: ScanSummary<'a>,
     findings: Vec<JsonFinding<'a>>,
+    /// Inline markers: active, expired or rejected, with the findings the
+    /// active ones suppressed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    suppressions: Vec<JsonSuppression<'a>>,
     disclaimer: &'static str,
+}
+
+#[derive(Serialize)]
+struct JsonSuppression<'a> {
+    file: &'a str,
+    line: usize,
+    applies_to_line: usize,
+    rules: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    until: Option<&'a str>,
+    status: SuppressionStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    problem: Option<&'a str>,
+    findings: Vec<JsonFinding<'a>>,
+}
+
+fn suppression(s: &Suppression) -> JsonSuppression<'_> {
+    JsonSuppression {
+        file: &s.file,
+        line: s.line,
+        applies_to_line: s.target,
+        rules: &s.rules,
+        reason: s.reason.as_deref(),
+        until: s.until.as_deref(),
+        status: s.status,
+        problem: s.problem.as_deref(),
+        findings: s.findings.iter().map(enrich).collect(),
+    }
 }
 
 /// `findings.json`.
@@ -163,6 +200,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             findings_suppressed: r.findings_ignored,
             gitignore_applied: r.gitignore == crate::scan::Gitignore::Applied,
             config: r.config,
+            findings_suppressed_in_code: r.suppressions.iter().map(|s| s.findings.len()).sum(),
             by_severity: by_severity(r.findings),
             by_context: by_context(r.findings),
             by_quantum_status: quantum_counts(r.findings),
@@ -170,6 +208,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             duration_seconds: seconds(r.duration_secs),
         },
         findings: r.findings.iter().map(enrich).collect(),
+        suppressions: r.suppressions.iter().map(suppression).collect(),
         disclaimer: DISCLAIMER,
     })
 }

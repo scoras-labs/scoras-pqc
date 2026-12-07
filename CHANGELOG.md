@@ -47,6 +47,15 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- Inline suppressions: `scoras-pqc: ignore[rule,...] reason="..."
+  until=YYYY-MM-DD` after a comment opener silences those rules on its line
+  (or on the next line when the comment stands alone). The reason is
+  mandatory; a marker without one, with an unknown rule or a bad date is
+  rejected and its findings stay; after `until` it expires and its findings
+  come back. The run warns on stderr about both. Suppressed findings keep
+  their fingerprints and are listed with the reason in a **Suppressed in
+  code** section of `report.md` and a `suppressions` array in `findings.json`
+  (`summary.findings_suppressed_in_code`); `--no-ignore` applies none.
 - `.scoras-pqc.toml` configuration file for `scan`: policy (`fail_on`,
   `fail_on_all_contexts`), formats, output directory, language, ignore file,
   extra `exclude` entries, `.gitignore` use and path globs per context. Found

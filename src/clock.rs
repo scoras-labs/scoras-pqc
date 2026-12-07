@@ -18,6 +18,11 @@ pub fn now_rfc3339() -> String {
     rfc3339(unix_now())
 }
 
+/// Current UTC date, e.g. `2026-12-05`.
+pub fn today() -> String {
+    now_rfc3339()[..10].to_string()
+}
+
 /// Format Unix seconds as an RFC 3339 UTC timestamp.
 pub fn rfc3339(secs: i64) -> String {
     let days = secs.div_euclid(86_400);

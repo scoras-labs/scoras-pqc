@@ -18,6 +18,7 @@ use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
 use scoras_pqc::model::{Context, Finding, Severity};
 use scoras_pqc::output::{self, Format, ScanReport, TlsReport};
+use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::scan::{self, ScanOptions};
 use scoras_pqc::tls::{self, probe, targets};
 use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, clock};
@@ -176,6 +177,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         keep_path: &keep,
         gitignore,
         context_for: &context_for,
+        suppressions: !args.no_ignore,
         ..ScanOptions::default()
     };
     let mut result = match scan::scan(&args.root, &opts) {
@@ -186,6 +188,23 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         .iter()
         .map(|(_, s)| s.filter(&mut result.findings))
         .sum();
+    let in_code: usize = result.suppressions.iter().map(|s| s.findings.len()).sum();
+    if !args.quiet {
+        for s in &result.suppressions {
+            let at = format!("{}:{}", s.file, s.line);
+            match s.status {
+                SuppressionStatus::Rejected => err!(
+                    "scoras-pqc: {at}: suppression rejected, findings kept: {}",
+                    s.problem.as_deref().unwrap_or("invalid")
+                ),
+                SuppressionStatus::Expired => err!(
+                    "scoras-pqc: {at}: suppression expired after {}; its findings are reported again",
+                    s.until.as_deref().unwrap_or("?")
+                ),
+                SuppressionStatus::Active => {}
+            }
+        }
+    }
 
     let root = args.root.display().to_string();
     let report = ScanReport {
@@ -197,6 +216,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         findings_ignored: suppressed,
         gitignore: result.gitignore,
         config: cfg.map(|c| c.shown.as_str()),
+        suppressions: &result.suppressions,
         duration_secs: result.duration.as_secs_f64(),
         findings: &result.findings,
     };
@@ -221,7 +241,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
                     ("skipped", &result.files_skipped),
                     ("ignored", &result.files_ignored),
                     ("findings", &result.findings.len()),
-                    ("suppressed", &suppressed),
+                    ("suppressed", &(suppressed + in_code)),
                     ("secs", &format!("{:.2}", result.duration.as_secs_f64())),
                 ]
             )

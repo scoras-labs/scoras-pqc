@@ -9,6 +9,7 @@ pub mod cfg_test;
 pub mod file_rules;
 pub mod redact;
 pub mod rules;
+pub mod suppress;
 pub mod usage;
 pub mod walk;
 
@@ -39,6 +40,8 @@ pub struct ScanOptions<'a> {
     /// Context set by the user for a relative path (configuration file);
     /// `None` leaves it to the path and the content.
     pub context_for: &'a (dyn Fn(&str) -> Option<Context> + Sync),
+    /// Honour inline `scoras-pqc: ignore[...]` markers (see `suppress`).
+    pub suppressions: bool,
 }
 
 impl Default for ScanOptions<'_> {
@@ -49,6 +52,7 @@ impl Default for ScanOptions<'_> {
             threads: 0,
             gitignore: true,
             context_for: &|_| None,
+            suppressions: true,
         }
     }
 }
@@ -64,6 +68,9 @@ pub struct ScanResult {
     pub files_ignored: usize,
     /// Whether `.gitignore` files took part in the walk.
     pub gitignore: Gitignore,
+    /// Inline markers found, in file and line order, with the findings the
+    /// active ones suppressed (no longer in `findings`).
+    pub suppressions: Vec<suppress::Suppression>,
     pub findings: Vec<Finding>,
     pub duration: Duration,
 }
@@ -133,11 +140,13 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
     let skipped = AtomicUsize::new(walk_skipped);
     let scanned = AtomicUsize::new(0);
     let collected: Mutex<Vec<Finding>> = Mutex::new(Vec::new());
+    let marks: Mutex<Vec<suppress::Suppression>> = Mutex::new(Vec::new());
 
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
                 let mut local = Vec::new();
+                let mut local_marks = Vec::new();
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(c) = candidates.get(i) else { break };
@@ -146,6 +155,9 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
                             scanned.fetch_add(1, Ordering::Relaxed);
                             let text = String::from_utf8_lossy(&bytes);
                             scan_text(c, &text, &mut local);
+                            if opts.suppressions {
+                                local_marks.extend(suppress::markers(&c.rel, &text));
+                            }
                         }
                         _ => {
                             skipped.fetch_add(1, Ordering::Relaxed);
@@ -156,12 +168,21 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
                     .lock()
                     .expect("findings lock poisoned")
                     .extend(local);
+                marks
+                    .lock()
+                    .expect("markers lock poisoned")
+                    .extend(local_marks);
             });
         }
     });
 
     let mut findings = collected.into_inner().expect("findings lock poisoned");
+    // Fingerprints first, over every finding, so that adding or removing a
+    // suppression never changes the identity of the others.
     crate::fingerprint::assign(&mut findings);
+    let mut suppressions = marks.into_inner().expect("markers lock poisoned");
+    suppressions.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    suppress::apply(&mut findings, &mut suppressions, &crate::clock::today());
     sort_findings(&mut findings);
     Ok(ScanResult {
         root: root.to_path_buf(),
@@ -173,6 +194,7 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
             (true, true) => Gitignore::Applied,
             (true, false) => Gitignore::NoRepository,
         },
+        suppressions,
         findings,
         duration: started.elapsed(),
     })

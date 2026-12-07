@@ -106,7 +106,8 @@ pub struct ScanArgs {
     #[arg(long, value_name = "FILE", conflicts_with = "no_ignore")]
     pub ignore: Option<PathBuf>,
 
-    /// Do not apply any ignore file (.pqcignore, .scoras-pqcignore).
+    /// Apply no ignore rules: no ignore file (.pqcignore,
+    /// .scoras-pqcignore), no `exclude` entries, no inline suppressions.
     #[arg(long)]
     pub no_ignore: bool,
 

@@ -9,6 +9,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 - [`version`](#version)
 - [Output files](#output-files)
 - [Ignoring findings (.pqcignore)](#ignoring-findings-pqcignore)
+- [Suppressing a finding in code](#suppressing-a-finding-in-code)
 - [Configuration file (.scoras-pqc.toml)](#configuration-file-scoras-pqctoml)
 - [Severity, priority and `--fail-on`](#severity-priority-and---fail-on)
 - [Language](#language)
@@ -44,7 +45,7 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 | `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains in production code after the ignore file (see [Contexts](#contexts)). |
 | `--fail-on-all-contexts` | off | Let findings in test, vendored, generated, documentation and example code count for `--fail-on` too. |
 | `--ignore FILE` | `<root>/.pqcignore` or `<root>/.scoras-pqcignore` if present | Ignore file to apply. A missing explicit file is an error, and so is having both default names at the root. |
-| `--no-ignore` | off | Apply no ignore file at all. |
+| `--no-ignore` | off | Apply no ignore rules at all: no ignore file, no `exclude` entries from the configuration, no [inline suppressions](#suppressing-a-finding-in-code). |
 | `--no-gitignore` | off | Also scan files that `.gitignore` excludes (see [What is skipped](#what-is-skipped)). |
 | `--no-config` | off | Do not read `.scoras-pqc.toml` (see [Configuration file](#configuration-file-scoras-pqctoml)). |
 | `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
@@ -245,6 +246,35 @@ Paths are relative to the scan root and use `/` on every operating system.
 Suppressed counts are always printed and written to every report
 (`files_ignored`, `findings_suppressed` in JSON), so an ignore file cannot hide
 results silently. Review ignore-file changes like code.
+
+## Suppressing a finding in code
+
+A comment next to the code can silence named rules on one line. A reason is
+required; an expiry date is optional:
+
+```python
+h = md5(body)  # scoras-pqc: ignore[weak-hash] reason="legacy interop, tracked" until=2027-06-30
+
+# scoras-pqc: ignore[rsa,ecdh-dh] reason="fallback for a partner that has no hybrid support yet"
+key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+```
+
+- The marker follows a comment opener (`#`, `//`, `/*`, `*`, `--`, `<!--`,
+  `;`, `%`, `'`, `REM`). On a line with code it applies to that line; on a
+  line that holds only the comment it applies to the next non-blank line.
+- `ignore[...]` lists rule ids separated by commas. There is no wildcard.
+- `reason="..."` is required and cannot be empty.
+- `until=YYYY-MM-DD` is the last day the marker holds. After it, the marker
+  has **expired**: its findings are reported again and the run says so on
+  stderr.
+- A marker with no reason, an unknown rule or an invalid date is
+  **rejected**: its findings stay and the run says why on stderr.
+
+Suppressed findings do not count for `--fail-on`, but they are never hidden:
+`report.md` lists every marker in a **Suppressed in code** section (location,
+rules, reason, expiry, status, findings), and `findings.json` has a
+`suppressions` array with the suppressed findings (fingerprints included) and
+`summary.findings_suppressed_in_code`. `--no-ignore` applies no marker.
 
 ## Configuration file (.scoras-pqc.toml)
 
@@ -471,6 +501,7 @@ publish `readiness.svg` to track adoption over time.
     "findings": 27, "findings_suppressed": 4,
     "by_severity": { "high": 9, "medium": 14, "low": 1, "info": 3 },
     "by_context": { "docs": 0, "example": 2, "generated": 0, "production": 24, "test": 1, "vendor": 0 },
+    "findings_suppressed_in_code": 0,
     "by_quantum_status": { "hybrid": 1, "safe": 1, "unknown": 0, "vulnerable": 12, "weakened": 6 },
     "inventory": [
       { "algorithm": "ML-KEM", "primitive": "key-establishment", "quantum_status": "safe",

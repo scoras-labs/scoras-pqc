@@ -267,7 +267,10 @@ src/cache.py:42
 ```
 
 Suppressed files and findings are always counted in the report, so an ignore
-file can never hide results silently. Inside a Git repository, files that
+file can never hide results silently. A single line can also be suppressed
+in the code with a mandatory reason and an optional expiry date:
+`# scoras-pqc: ignore[weak-hash] reason="..." until=2027-06-30`. Inside a Git
+repository, files that
 `.gitignore` excludes are not scanned; `--no-gitignore` scans them too. See
 [docs/USAGE.md](docs/USAGE.md#ignoring-findings-pqcignore).
 

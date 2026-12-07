@@ -190,7 +190,9 @@ rule:weak-randomness tests/**
 src/cache.py:42
 ```
 
-Arquivos e achados suprimidos sempre aparecem contados no relatório. Dentro de
+Arquivos e achados suprimidos sempre aparecem contados no relatório. Uma linha
+também pode ser suprimida no próprio código, com motivo obrigatório e validade
+opcional: `# scoras-pqc: ignore[weak-hash] reason="..." until=2027-06-30`. Dentro de
 um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
 `--no-gitignore` lê esses também.
 
