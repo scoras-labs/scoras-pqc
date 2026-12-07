@@ -132,6 +132,11 @@ pub struct ScanArgs {
     #[arg(long, value_name = "LANG")]
     pub lang: Option<Lang>,
 
+    /// Print only the summary (counts, algorithms, top priorities), not the
+    /// list of findings. The reports are complete either way.
+    #[arg(long, conflicts_with = "quiet")]
+    pub summary: bool,
+
     /// Print only errors to the terminal.
     #[arg(long, short)]
     pub quiet: bool,

@@ -36,7 +36,7 @@ help.
 scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
                 [--fail-on-all-contexts] [--ignore FILE | --no-ignore]
                 [--no-gitignore] [--no-config] [--baseline FILE]
-                [--write-baseline FILE] [--lang en|pt] [-q]
+                [--write-baseline FILE] [--lang en|pt] [--summary | -q]
 ```
 
 | Option | Default | Description |
@@ -53,6 +53,7 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 | `--baseline FILE` | none | Leave out the findings this baseline accepts; `--fail-on` then counts only new findings (see [Baselines](#baselines)). |
 | `--write-baseline FILE` | none | Write a baseline that accepts every finding of this run. |
 | `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
+| `--summary` | off | Print only the summary (counts by severity and context, algorithms by quantum status, top five priorities in production code), not the list of findings. Reports are complete either way. |
 | `-q`, `--quiet` | off | Print nothing on success; errors still go to stderr. |
 
 ### What is scanned

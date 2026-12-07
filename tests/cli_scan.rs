@@ -499,6 +499,34 @@ fn baseline_reports_only_new_findings() {
 }
 
 #[test]
+fn terminal_shows_the_summary_first() {
+    let t = Tree::new("summary");
+    let full = t.scan(&[]);
+    let stdout = String::from_utf8_lossy(&full.stdout);
+    let at = |s: &str| {
+        stdout
+            .find(s)
+            .unwrap_or_else(|| panic!("{s} missing:\n{stdout}"))
+    };
+    assert!(at("Summary") < at("Top priorities (production code)"));
+    assert!(at("Top priorities") < at("Findings, highest priority first"));
+    assert!(stdout.contains("algorithm(s):"), "{stdout}");
+    assert!(
+        stdout.contains("AES.MODE_ECB"),
+        "the full list shows evidence"
+    );
+    // --summary leaves out the list; the reports stay complete.
+    let short = t.scan(&["--summary", "--format", "json"]);
+    assert_eq!(code(&short), 0);
+    let stdout = String::from_utf8_lossy(&short.stdout);
+    assert!(stdout.contains("Top priorities"), "{stdout}");
+    assert!(!stdout.contains("Findings, highest priority first"));
+    assert!(!stdout.contains("AES.MODE_ECB"));
+    assert!(t.json()["findings"].as_array().unwrap().len() > 5);
+    assert_eq!(code(&t.scan(&["--summary", "-q"])), 3, "conflicting flags");
+}
+
+#[test]
 fn quiet_prints_nothing_on_success() {
     let t = Tree::new("quiet");
     let o = t.scan(&["-q"]);

@@ -264,7 +264,11 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     };
     if !args.quiet {
         out!("{TOOL_NAME} {VERSION} · scan {root}");
-        print_findings(&result.findings, m);
+        print_scan_summary(&result.findings, m);
+        if !args.summary && !result.findings.is_empty() {
+            out!("{}", m.findings_heading);
+            print_findings(&result.findings, m);
+        }
         out!(
             "{}",
             fill(
@@ -446,6 +450,86 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
         return ExitCode::from(EXIT_FAILURE);
     }
     exit_for(&findings, args.fail_on, true, m)
+}
+
+/// Summary first: counts by severity and context, the algorithms found by
+/// quantum status, and the top five priorities in production code.
+fn print_scan_summary(findings: &[Finding], m: &Messages) {
+    use scoras_pqc::model::QuantumStatus as Q;
+    out!("{}", m.summary);
+    if findings.is_empty() {
+        out!("  {}", m.no_findings);
+        return;
+    }
+    let [high, medium, low, info] = output::severity_counts(findings).map(|(_, n)| n);
+    out!(
+        "  {}",
+        fill(
+            m.console_findings,
+            &[
+                ("n", &findings.len()),
+                ("high", &high),
+                ("medium", &medium),
+                ("low", &low),
+                ("info", &info),
+            ]
+        )
+    );
+    let outside = findings.iter().filter(|f| !f.in_production()).count();
+    if outside > 0 {
+        out!(
+            "  {}",
+            fill(
+                m.console_production,
+                &[
+                    ("inside", &(findings.len() - outside)),
+                    ("outside", &outside)
+                ]
+            )
+        );
+    }
+    let inventory = output::inventory(findings);
+    if !inventory.is_empty() {
+        let count = |q: Q| {
+            inventory
+                .iter()
+                .filter(|r| r.quantum_status == Some(q))
+                .count()
+        };
+        let known = [Q::Vulnerable, Q::Weakened, Q::Hybrid, Q::Safe].map(count);
+        let other = inventory.len() - known.iter().sum::<usize>();
+        out!(
+            "  {}",
+            fill(
+                m.console_assets,
+                &[
+                    ("n", &inventory.len()),
+                    ("vulnerable", &known[0]),
+                    ("weakened", &known[1]),
+                    ("hybrid", &known[2]),
+                    ("safe", &known[3]),
+                    ("other", &other),
+                ]
+            )
+        );
+    }
+    let top: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| f.in_production() && f.severity != Severity::Info)
+        .take(5)
+        .collect();
+    if !top.is_empty() {
+        out!("{}", m.console_top);
+        for (k, f) in top.iter().enumerate() {
+            out!(
+                "  {}. {:<6}  {:<26}  {}",
+                k + 1,
+                f.severity.as_str(),
+                f.rule,
+                f.location()
+            );
+        }
+    }
 }
 
 fn print_findings(findings: &[Finding], m: &Messages) {

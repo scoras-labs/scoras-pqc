@@ -97,26 +97,23 @@ scoras-pqc scan --root . --baseline pqc-baseline.json --fail-on high
 Try it on the bundled demo project:
 
 ```text
-$ scoras-pqc scan --root examples/demo-app --out report
+$ scoras-pqc scan --root examples/demo-app --out report --summary
 Scoras PQC 0.1.0 · scan examples/demo-app
-  high    ecdh-dh                     config/nginx.conf:5  ssl_ecdh_curve X25519:prime256v1;
-  high    ecdh-dh                     src/pqc_ready.py:5  return x25519.X25519PrivateKey.generate()
-  high    rsa                         src/session.py:9  server_key = rsa.generate_private_key(public_exponent=65537, ...
-  high    ecdh-dh                     src/session.py:13  return private_key.exchange(ec.ECDH(), peer_public_key)
-  high    hardcoded-secret            src/session.py:30  PAYMENTS_API_KEY = [REDACTED]
-  high    ecb-mode                    src/session.py:20  return AES.new(key, AES.MODE_ECB).encrypt(data)
-  high    tls-verification-disabled   src/session.py:27  return requests.get(url, verify=False, timeout=10)
-  medium  pqc-blocked-by-config       config/nginx.conf:5  ssl_ecdh_curve X25519:prime256v1;
-  medium  weak-hash                   src/session.py:17  return hashlib.md5(password.encode()).hexdigest()
-  medium  fake-pqc                    src/pqc_ready.py  names a post-quantum algorithm but has no encapsulation, ...
-  medium  tls-legacy-version          config/nginx.conf:3  ssl_protocols TLSv1 TLSv1.1 TLSv1.2;
-  medium  weak-randomness             src/session.py:23  session_token = "".join(random.choice("abcdef0123456789") ...
-  low     hardcoded-secret            tests/test_session.py:2  TEST_TOKEN = [REDACTED]
-  info    pqc-adoption                config/nginx-pq.conf:5  ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+Summary
+  15 finding(s): high 8, medium 5, low 1, info 1
+  14 in production code; 1 outside it (test, vendored, generated, documentation, example), not gated by default
+  7 algorithm(s): 3 quantum-vulnerable, 1 weakened, 1 hybrid, 0 post-quantum, 2 other
+Top priorities (production code)
+  1. high    ecdh-dh                     config/nginx.conf:5
+  2. high    ecdh-dh                     src/pqc_ready.py:2
+  3. high    ecdh-dh                     src/pqc_ready.py:5
+  4. high    rsa                         src/session.py:9
+  5. high    ecdh-dh                     src/session.py:13
 5 files scanned, 0 skipped, 0 excluded by the ignore file; 15 findings (0 suppressed) in 0.03s
 ```
 
-(One line, an `import` of `x25519`, is omitted above for width.)
+Without `--summary`, the full list of findings follows the summary, highest
+priority first.
 
 The full reports generated from that run, and from a TLS probe of a local
 hybrid and a local classic server, are in [`examples/reports/`](examples/reports/):

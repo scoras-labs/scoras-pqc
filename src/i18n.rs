@@ -164,6 +164,13 @@ pub struct Messages {
     // Console
     /// `{scanned}`, `{skipped}`, `{ignored}`, `{findings}`, `{suppressed}`, `{secs}`.
     pub console_scan: &'static str,
+    /// `{n}`, `{high}`, `{medium}`, `{low}`, `{info}`.
+    pub console_findings: &'static str,
+    /// `{inside}`, `{outside}`.
+    pub console_production: &'static str,
+    /// `{n}`, `{vulnerable}`, `{weakened}`, `{hybrid}`, `{safe}`, `{other}`.
+    pub console_assets: &'static str,
+    pub console_top: &'static str,
     /// `{endpoints}`, `{reachable}`, `{hybrid}`, `{secs}`.
     pub console_tls: &'static str,
     pub console_written: &'static str,
@@ -363,6 +370,10 @@ static EN: Messages = Messages {
     svg_subtitle: "Endpoints that negotiated a hybrid group in every successful round, among those reached",
     svg_bar: "{h} of {r}",
     svg_none: "no endpoint reached",
+    console_findings: "{n} finding(s): high {high}, medium {medium}, low {low}, info {info}",
+    console_production: "{inside} in production code; {outside} outside it (test, vendored, generated, documentation, example), not gated by default",
+    console_assets: "{n} algorithm(s): {vulnerable} quantum-vulnerable, {weakened} weakened, {hybrid} hybrid, {safe} post-quantum, {other} other",
+    console_top: "Top priorities (production code)",
     console_scan: "{scanned} files scanned, {skipped} skipped, {ignored} excluded by the ignore file; {findings} findings ({suppressed} suppressed) in {secs}s",
     console_tls: "{endpoints} endpoints, {reachable} reachable, {hybrid} hybrid post-quantum, in {secs}s",
     console_written: "Reports written:",
@@ -489,6 +500,10 @@ static PT: Messages = Messages {
     svg_subtitle: "Endpoints que negociaram um grupo híbrido em todas as rodadas com sucesso, entre os alcançados",
     svg_bar: "{h} de {r}",
     svg_none: "nenhum endpoint alcançado",
+    console_findings: "{n} achado(s): alta {high}, média {medium}, baixa {low}, info {info}",
+    console_production: "{inside} em código de produção; {outside} fora dele (teste, terceiros, gerado, documentação, exemplo), fora do gate por padrão",
+    console_assets: "{n} algoritmo(s): {vulnerable} vulneráveis ao quântico, {weakened} enfraquecidos, {hybrid} híbridos, {safe} pós-quânticos, {other} outros",
+    console_top: "Prioridades (código de produção)",
     console_scan: "{scanned} arquivos lidos, {skipped} pulados, {ignored} excluídos pelo arquivo de ignore; {findings} achados ({suppressed} suprimidos) em {secs}s",
     console_tls: "{endpoints} endpoints, {reachable} alcançados, {hybrid} com híbrido pós-quântico, em {secs}s",
     console_written: "Relatórios gravados:",

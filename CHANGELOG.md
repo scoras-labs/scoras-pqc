@@ -47,6 +47,10 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- Summary first in the terminal: `scan` prints the counts by severity and
+  context, the algorithms found by quantum status and the top five
+  priorities in production code before the list of findings; `--summary`
+  prints only the summary.
 - Baselines: `scan --write-baseline FILE` accepts every finding of the run;
   `scan --baseline FILE` (or `baseline` in `.scoras-pqc.toml`) leaves out
   the findings it accepts, so `--fail-on` counts only new ones. Matching
