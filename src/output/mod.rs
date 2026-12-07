@@ -11,6 +11,7 @@
 pub mod csv;
 pub mod json;
 pub mod md;
+pub mod sarif;
 pub mod svg;
 
 use std::path::{Path, PathBuf};
@@ -34,6 +35,8 @@ pub enum Format {
     Csv,
     /// SVG readiness chart (tls only).
     Svg,
+    /// SARIF 2.1.0 for code scanning (scan only).
+    Sarif,
 }
 
 impl Format {
@@ -43,6 +46,7 @@ impl Format {
             Format::Json => "json",
             Format::Csv => "csv",
             Format::Svg => "svg",
+            Format::Sarif => "sarif",
         }
     }
 }
@@ -52,6 +56,7 @@ pub mod files {
     pub const SCAN_MD: &str = "report.md";
     pub const SCAN_JSON: &str = "findings.json";
     pub const SCAN_CSV: &str = "findings.csv";
+    pub const SCAN_SARIF: &str = "findings.sarif";
     pub const TLS_MD: &str = "tls-report.md";
     pub const TLS_JSON: &str = "tls.json";
     pub const TLS_CSV: &str = "tls-measurements.csv";
@@ -73,6 +78,9 @@ pub const MD_MAX_FINDINGS: usize = 500;
 pub struct ScanReport<'a> {
     /// Scan root as the user gave it.
     pub root: &'a str,
+    /// Scan root relative to its repository root (`/` separators; empty at
+    /// the repository root or outside a repository). Prefixes SARIF URIs.
+    pub path_in_repository: &'a str,
     pub generated_at: String,
     pub files_scanned: usize,
     pub files_skipped: usize,
@@ -230,6 +238,12 @@ pub fn write_scan(
                 &csv::findings(r.findings)?,
                 &mut written,
             )?,
+            Format::Sarif => write(
+                out,
+                files::SCAN_SARIF,
+                &sarif::scan(r, r.path_in_repository),
+                &mut written,
+            )?,
             Format::Svg => {}
         }
     }
@@ -256,6 +270,7 @@ pub fn write_tls(
                 &mut written,
             )?,
             Format::Svg => write(out, files::TLS_SVG, &svg::readiness(r, lang), &mut written)?,
+            Format::Sarif => {}
         }
     }
     Ok(written)

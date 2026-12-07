@@ -16,6 +16,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 - [Language](#language)
 - [Exit codes](#exit-codes)
 - [Continuous integration](#continuous-integration)
+- [SARIF for code scanning](#sarif-for-code-scanning)
 - [Reading the JSON](#reading-the-json)
 - [Troubleshooting](#troubleshooting)
 
@@ -43,7 +44,7 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 |---|---|---|
 | `--root DIR` | `.` | Directory to scan. Never modified. |
 | `--out DIR` | `report` | Where reports are written. Created if missing. If it lies inside the root, it is skipped by the scan. |
-| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`. (`svg` is only for `tls`.) |
+| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`, `sarif`. (`svg` is only for `tls`.) |
 | `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains in production code after the ignore file (see [Contexts](#contexts)). |
 | `--fail-on-all-contexts` | off | Let findings in test, vendored, generated, documentation and example code count for `--fail-on` too. |
 | `--ignore FILE` | `<root>/.pqcignore` or `<root>/.scoras-pqcignore` if present | Ignore file to apply. A missing explicit file is an error, and so is having both default names at the root. |
@@ -148,7 +149,7 @@ scoras-pqc tls [HOST...] [--hosts CSV] [--out DIR] [--format LIST] [--rounds N]
 | `HOST...` | | Targets: `example.com`, `example.com:8443`, `[2001:db8::1]:443`, a bare IPv6 address, or a URL (`https://example.com/path`; scheme and path are dropped). |
 | `--hosts CSV` | | File with columns `host,category[,port]`. A header row and `#` comments are allowed; invalid lines are skipped with a warning. |
 | `--out DIR` | `report` | Where reports are written. |
-| `--format LIST` | `md,json,svg` | Comma-separated: `md`, `json`, `csv`, `svg`. |
+| `--format LIST` | `md,json,svg` | Comma-separated: `md`, `json`, `csv`, `svg`. (`sarif` is only for `scan`.) |
 | `--rounds N` | `2` | Full handshakes per endpoint (1 to 10). |
 | `--concurrency N` | `8` | Endpoints probed in parallel (1 to 256). |
 | `--timeout SECS` | `10` | Per-handshake timeout, including DNS and TCP (1 to 120). |
@@ -221,6 +222,7 @@ Pattern-based detection with false positives; not a certification or audit.
 |---|---|---|
 | `report.md` | `scan` | Summary by severity and category, cryptographic inventory, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
+| `findings.sarif` | `scan` | SARIF 2.1.0 for code scanning (see [SARIF](#sarif-for-code-scanning)). |
 | `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint,usage`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
@@ -477,7 +479,7 @@ titles and remediations in JSON are always in English.
 | `0` | Success. No finding at or above `--fail-on` (in production code, for `scan`), or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level (in production code, for `scan`, unless `--fail-on-all-contexts`). |
 | `2` | Execution failure: missing or unreadable root, ignore file, host list or `--ca`; reports could not be written; or no TLS endpoint could be reached (the reports are still written). |
-| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, or `tls` without a target. |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, `sarif` with `tls`, or `tls` without a target. |
 
 A run that both fails to execute and meets `--fail-on` exits with `2`: an
 incomplete run must never look like a clean policy result. `--help` and
@@ -506,7 +508,7 @@ jobs:
       - name: Install Scoras PQC
         run: cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.1.0
       - name: Scan
-        run: scoras-pqc scan --root . --out pqc-report --format md,json,csv --fail-on high
+        run: scoras-pqc scan --root . --out pqc-report --format md,json,csv,sarif --fail-on high
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
@@ -515,13 +517,58 @@ jobs:
           path: pqc-report/
 ```
 
-Ready-to-copy files for GitHub Actions, GitLab CI, Azure Pipelines and
-pre-commit are in [`examples/ci/`](../examples/ci/). To save build time, download
+To see the findings in code scanning, upload `findings.sarif` (see
+[SARIF for code scanning](#sarif-for-code-scanning)). Ready-to-copy files for
+GitHub Actions, GitLab CI, Azure Pipelines and pre-commit are in
+[`examples/ci/`](../examples/ci/). To save build time, download
 a prebuilt release binary instead of compiling (see [INSTALL.md](INSTALL.md)).
 
 **Scheduled TLS checks**: run `tls --hosts endpoints.csv --fail-on high` on a
 schedule (for example nightly) from a runner that can reach your endpoints, and
 publish `readiness.svg` to track adoption over time.
+
+## SARIF for code scanning
+
+`scan --format sarif` writes `findings.sarif`, a SARIF 2.1.0 log that code
+scanning platforms import. In GitHub Actions, upload it after the scan (the
+job needs `security-events: write`):
+
+```yaml
+      - name: Scan
+        run: scoras-pqc scan --root . --out pqc-report --format md,json,sarif --fail-on high
+      - name: Upload to code scanning
+        if: always() && hashFiles('pqc-report/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: pqc-report/findings.sarif
+          category: scoras-pqc
+```
+
+What the log contains:
+
+- **Rules**: every `scan` rule, with its title, a description (quantum and
+  classical status, replacement), the remediation and references as help, and
+  a link to its section in [RULES.md](RULES.md). `defaultConfiguration.level`
+  and `security-severity` follow the rule's severity: high is `error` and 8.0,
+  medium `warning` and 5.5, low `note` and 3.0. Informational rules
+  (post-quantum signals) are `note`, without `security-severity` or the
+  `security` tag. CWE tags use the `external/cwe/cwe-N` form.
+- **Results**: one per reported finding, with the finding's own severity as
+  `level`, its title and redacted evidence as the message, and the
+  fingerprint in `partialFingerprints` (`scorasPqcFingerprint/v1`). Context,
+  confidence, quantum and classical status, usage and replacement are in
+  `properties`.
+- **Paths** are relative to the repository root (`%SRCROOT%`): a scan of
+  `services/api` inside a repository reports `services/api/src/app.py`.
+  Outside a repository they are relative to the scan root.
+- A finding without a line (a whole-file rule such as `fake-pqc`) points at
+  line 1 and has `"whole_file": true` in `properties`.
+- Findings left out by the ignore file, inline suppressions or a baseline are
+  not in the log, as in `findings.json`. With `--baseline`, every result has
+  `"baselineState": "new"`.
+- The disclaimer is in `runs[0].properties.disclaimer`.
+
+The test suite validates the log against the official SARIF 2.1.0 schema.
 
 ## Reading the JSON
 

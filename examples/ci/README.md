@@ -12,10 +12,15 @@ keep the reports as artifacts and fail the build on high-priority findings.
 
 Adopting it in an existing codebase:
 
-1. Run without `--fail-on` first and read the baseline report.
-2. Add a reviewed `.pqcignore` for accepted findings, each with a comment
-   (see [USAGE.md](../../docs/USAGE.md#ignoring-findings-pqcignore)).
+1. Run without `--fail-on` first and read the report.
+2. Record today's findings in a baseline (`--write-baseline pqc-baseline.json`),
+   commit it and add `--baseline pqc-baseline.json`, so only new findings fail
+   the build (see [USAGE.md](../../docs/USAGE.md#baselines)). Keep reviewed
+   exceptions in `.pqcignore` or as inline suppressions, each with a reason.
 3. Turn on `--fail-on high`, and later `--fail-on medium`.
+
+The GitHub Actions recipe also uploads `findings.sarif` to code scanning
+(see [USAGE.md](../../docs/USAGE.md#sarif-for-code-scanning)).
 
 All recipes pin a release (`0.1.0`) and verify its SHA-256 checksum. Update the
 version deliberately after reading the [changelog](../../CHANGELOG.md).

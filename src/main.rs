@@ -236,8 +236,10 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     }
 
     let root = args.root.display().to_string();
+    let path_in_repository = scoras_pqc::scan::walk::path_in_repository(&args.root);
     let report = ScanReport {
         root: &root,
+        path_in_repository: &path_in_repository,
         generated_at,
         files_scanned: result.files_scanned,
         files_skipped: result.files_skipped,
@@ -336,6 +338,9 @@ fn load_ignore(
 }
 
 fn run_tls(args: &TlsArgs) -> ExitCode {
+    if args.format.contains(&Format::Sarif) {
+        return usage("the sarif format is available only for `scan`; use md, json, csv or svg");
+    }
     let lang = Lang::resolve(args.lang);
     let m = messages(lang);
     let mut list = Vec::new();

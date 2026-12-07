@@ -163,6 +163,7 @@ Detalhes, datas e o mapa regra a regra: [NIST.md](../NIST.md) (em inglês).
 | `scan` | `report.md` | Relatório para pessoas (inglês ou português) |
 | `scan` | `findings.json` | Automação (`schema_version` 1, [esquema](../../schemas/findings.schema.json)) |
 | `scan` | `findings.csv` | Planilhas |
+| `scan` | `findings.sarif` | Code scanning (SARIF 2.1.0, `--format sarif`) |
 | `tls` | `tls-report.md`, `tls.json`, `tls-measurements.csv` | Relatório, automação ([esquema](../../schemas/tls.schema.json)), planilhas |
 | `tls` | `readiness.svg` | Gráfico de prontidão por categoria |
 

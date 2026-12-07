@@ -1,0 +1,1063 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "properties": {
+        "disclaimer": "Pattern-based detection with false positives; not a certification or audit."
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/config/nginx.conf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Classic key agreement (ECDH, X25519, X448, DH): ssl_ecdh_curve X25519:prime256v1;"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "0032cf920e06787d6c1c12215c9606ed"
+          },
+          "properties": {
+            "category": "quantum-vulnerable",
+            "classical_status": "acceptable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
+            "severity": "high"
+          },
+          "ruleId": "ecdh-dh",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/pqc_ready.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Classic key agreement (ECDH, X25519, X448, DH): from cryptography.hazmat.primitives.asymmetric import x25519"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "fa3f58e8f49bb699450a0f78377315a3"
+          },
+          "properties": {
+            "category": "quantum-vulnerable",
+            "classical_status": "acceptable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
+            "severity": "high"
+          },
+          "ruleId": "ecdh-dh",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/pqc_ready.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Classic key agreement (ECDH, X25519, X448, DH): return x25519.X25519PrivateKey.generate()"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "2677ffac6f1471ac2af010cc0980789a"
+          },
+          "properties": {
+            "category": "quantum-vulnerable",
+            "classical_status": "acceptable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
+            "severity": "high"
+          },
+          "ruleId": "ecdh-dh",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "RSA key generation, encryption or key transport: server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "805eea376ef5d0f810fc09ad5fbf0d33"
+          },
+          "properties": {
+            "category": "quantum-vulnerable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "ML-KEM-768 (FIPS 203) for key establishment; ML-DSA-65 (FIPS 204) for signatures",
+            "severity": "high"
+          },
+          "ruleId": "rsa",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Classic key agreement (ECDH, X25519, X448, DH): return private_key.exchange(ec.ECDH(), peer_public_key)"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "f92e37f5b17c9911731e4ed169d039d7"
+          },
+          "properties": {
+            "category": "quantum-vulnerable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
+            "severity": "high"
+          },
+          "ruleId": "ecdh-dh",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Hard-coded password, token or API key: PAYMENTS_API_KEY = [REDACTED]"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "80974ab02eabb7b50b3242b3bfe006bc"
+          },
+          "properties": {
+            "category": "secret",
+            "confidence": "medium",
+            "context": "production",
+            "severity": "high"
+          },
+          "ruleId": "hardcoded-secret",
+          "ruleIndex": 6
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ECB mode of operation: return AES.new(key, AES.MODE_ECB).encrypt(data)"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "570f84c7cd83dc332083e0e421d23f99"
+          },
+          "properties": {
+            "category": "weak-algorithm",
+            "classical_status": "broken",
+            "confidence": "medium",
+            "context": "production",
+            "replacement": "An AEAD: AES-256-GCM or ChaCha20-Poly1305",
+            "severity": "high"
+          },
+          "ruleId": "ecb-mode",
+          "ruleIndex": 10
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "TLS certificate verification disabled: return requests.get(url, verify=False, timeout=10)"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "d5a9cd673391dffb58970d1f7a0b2021"
+          },
+          "properties": {
+            "category": "tls-config",
+            "confidence": "medium",
+            "context": "production",
+            "severity": "high"
+          },
+          "ruleId": "tls-verification-disabled",
+          "ruleIndex": 12
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/config/nginx.conf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Key-exchange list pinned to classic groups only: ssl_ecdh_curve X25519:prime256v1;"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "94fce757337ba212c9c4e2f498ee7c0f"
+          },
+          "properties": {
+            "category": "tls-config",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "vulnerable",
+            "replacement": "X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH)",
+            "severity": "medium"
+          },
+          "ruleId": "pqc-blocked-by-config",
+          "ruleIndex": 15
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Weak hash function (MD5, MD4, SHA-1): return hashlib.md5(password.encode()).hexdigest()"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "49cb901e2d6c57b3aa77c36044964e1e"
+          },
+          "properties": {
+            "category": "weak-algorithm",
+            "classical_status": "broken",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "weakened",
+            "replacement": "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords",
+            "severity": "medium",
+            "usage": "security"
+          },
+          "ruleId": "weak-hash",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/pqc_ready.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Post-quantum algorithm named but never used: names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "6c4ba4cd533ef049077f3c4b4a531141"
+          },
+          "properties": {
+            "category": "fake-pqc",
+            "confidence": "low",
+            "context": "production",
+            "severity": "medium",
+            "whole_file": true
+          },
+          "ruleId": "fake-pqc",
+          "ruleIndex": 17
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/config/nginx.conf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Legacy protocol version (SSL 2/3, TLS 1.0/1.1): ssl_protocols TLSv1 TLSv1.1 TLSv1.2;"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "0faeed22740c310c0330cea77cf7629c"
+          },
+          "properties": {
+            "category": "tls-config",
+            "classical_status": "deprecated",
+            "confidence": "medium",
+            "context": "production",
+            "replacement": "TLS 1.3 (TLS 1.2 at minimum)",
+            "severity": "medium"
+          },
+          "ruleId": "tls-legacy-version",
+          "ruleIndex": 14
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/src/session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Non-cryptographic random generator near key material: session_token = \"\".join(random.choice(\"abcdef0123456789\") for _ in range(32))"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "7328d0a4685d84dddd841f8c0e0892a2"
+          },
+          "properties": {
+            "category": "weak-randomness",
+            "classical_status": "broken",
+            "confidence": "low",
+            "context": "production",
+            "replacement": "The operating system CSPRNG (SP 800-90A DRBG)",
+            "severity": "medium"
+          },
+          "ruleId": "weak-randomness",
+          "ruleIndex": 16
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/tests/test_session.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Hard-coded password, token or API key: TEST_TOKEN = [REDACTED]"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "36fc9e2641bff8601d86b2323a905166"
+          },
+          "properties": {
+            "category": "secret-in-test",
+            "confidence": "medium",
+            "context": "test",
+            "severity": "low"
+          },
+          "ruleId": "hardcoded-secret",
+          "ruleIndex": 6
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/demo-app/config/nginx-pq.conf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Post-quantum or hybrid algorithm in use: ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;"
+          },
+          "partialFingerprints": {
+            "scorasPqcFingerprint/v1": "f8c754848033a8d6534e291931e18d66"
+          },
+          "properties": {
+            "category": "pqc-signal",
+            "classical_status": "acceptable",
+            "confidence": "medium",
+            "context": "production",
+            "quantum_status": "hybrid",
+            "severity": "info"
+          },
+          "ruleId": "pqc-adoption",
+          "ruleIndex": 19
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/scoras-labs/scoras-pqc",
+          "name": "Scoras PQC",
+          "organization": "Scoras Digital",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "RSA key generation, encryption or key transport. Quantum status: vulnerable. Replacement: ML-KEM-768 (FIPS 203) for key establishment; ML-DSA-65 (FIPS 204) for signatures."
+              },
+              "help": {
+                "markdown": "**Remediation.** RSA is broken by Shor's algorithm. NIST IR 8547 deprecates RSA after 2030 and disallows it after 2035. For key establishment, move to ML-KEM-768 (FIPS 203), first as a hybrid with X25519 where the protocol supports it; for signatures, plan ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). Start with data that must stay confidential beyond 2030 (harvest now, decrypt later).\n\n**References**\n\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n- [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)\n- [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)\n- [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#rsa)",
+                "text": "RSA is broken by Shor's algorithm. NIST IR 8547 deprecates RSA after 2030 and disallows it after 2035. For key establishment, move to ML-KEM-768 (FIPS 203), first as a hybrid with X25519 where the protocol supports it; for signatures, plan ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). Start with data that must stay confidential beyond 2030 (harvest now, decrypt later).\n\nReferences:\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final\n- NIST FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/204/final\n- NIST SP 800-227 (KEM recommendations): https://csrc.nist.gov/pubs/sp/800/227/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#rsa"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#rsa",
+              "id": "rsa",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "quantum-vulnerable",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "RSA key generation, encryption or key transport"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Classic key agreement (ECDH, X25519, X448, DH). Quantum status: vulnerable. Replacement: X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum."
+              },
+              "help": {
+                "markdown": "**Remediation.** Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.\n\n**References**\n\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n- [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)\n- [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)\n- [NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners)](https://csrc.nist.gov/pubs/sp/800/56/c/r2/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdh-dh)",
+                "text": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.\n\nReferences:\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final\n- NIST SP 800-227 (KEM recommendations): https://csrc.nist.gov/pubs/sp/800/227/final\n- NIST SP 800-56C Rev. 2 (key derivation, hybrid combiners): https://csrc.nist.gov/pubs/sp/800/56/c/r2/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdh-dh"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdh-dh",
+              "id": "ecdh-dh",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "quantum-vulnerable",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "Classic key agreement (ECDH, X25519, X448, DH)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Classic digital signature (ECDSA, EdDSA, DSA, RSA signatures, ECC curves). Quantum status: vulnerable. Replacement: ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots."
+              },
+              "help": {
+                "markdown": "**Remediation.** Quantum-vulnerable signatures can be forged once a cryptographically relevant quantum computer exists. Past signatures are not exposed retroactively, so this ranks below key establishment. NIST IR 8547 deprecates ECDSA, EdDSA and RSA signatures after 2030 and disallows them after 2035; DSA signature generation is already disallowed. Plan ML-DSA (FIPS 204) as the general-purpose replacement, SLH-DSA (FIPS 205) for conservative long-lived roots, and LMS/XMSS (SP 800-208) for firmware signing.\n\n**References**\n\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n- [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)\n- [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)\n- [NIST SP 800-208 (LMS/XMSS)](https://csrc.nist.gov/pubs/sp/800/208/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdsa-eddsa-dsa)",
+                "text": "Quantum-vulnerable signatures can be forged once a cryptographically relevant quantum computer exists. Past signatures are not exposed retroactively, so this ranks below key establishment. NIST IR 8547 deprecates ECDSA, EdDSA and RSA signatures after 2030 and disallows them after 2035; DSA signature generation is already disallowed. Plan ML-DSA (FIPS 204) as the general-purpose replacement, SLH-DSA (FIPS 205) for conservative long-lived roots, and LMS/XMSS (SP 800-208) for firmware signing.\n\nReferences:\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n- NIST FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/204/final\n- NIST FIPS 205 (SLH-DSA): https://csrc.nist.gov/pubs/fips/205/final\n- NIST SP 800-208 (LMS/XMSS): https://csrc.nist.gov/pubs/sp/800/208/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdsa-eddsa-dsa"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecdsa-eddsa-dsa",
+              "id": "ecdsa-eddsa-dsa",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "quantum-vulnerable",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "Classic digital signature (ECDSA, EdDSA, DSA, RSA signatures, ECC curves)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Private key embedded in source."
+              },
+              "help": {
+                "markdown": "**Remediation.** Remove the key from the repository and rotate it: it remains in the version history and must be treated as compromised. Load keys at runtime from a secrets manager, KMS or HSM (NIST SP 800-57 Part 1).\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#private-key-block)",
+                "text": "Remove the key from the repository and rotate it: it remains in the version history and must be treated as compromised. Load keys at runtime from a secrets manager, KMS or HSM (NIST SP 800-57 Part 1).\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#private-key-block"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#private-key-block",
+              "id": "private-key-block",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "secret",
+                  "external/cwe/cwe-321"
+                ]
+              },
+              "shortDescription": {
+                "text": "Private key embedded in source"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "AWS access key ID."
+              },
+              "help": {
+                "markdown": "**Remediation.** Deactivate and rotate the key in IAM, then remove it from the code and its history. Prefer short-lived credentials (IAM roles, OIDC federation) over static keys.\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#aws-access-key-id)",
+                "text": "Deactivate and rotate the key in IAM, then remove it from the code and its history. Prefer short-lived credentials (IAM roles, OIDC federation) over static keys.\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#aws-access-key-id"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#aws-access-key-id",
+              "id": "aws-access-key-id",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "secret",
+                  "external/cwe/cwe-798"
+                ]
+              },
+              "shortDescription": {
+                "text": "AWS access key ID"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Credential in a configuration file (including MCP server configs)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Reference the value from an environment variable or a secrets manager instead of writing it in the file, and rotate the exposed credential.\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#secret-in-config)",
+                "text": "Reference the value from an environment variable or a secrets manager instead of writing it in the file, and rotate the exposed credential.\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#secret-in-config"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#secret-in-config",
+              "id": "secret-in-config",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "secret",
+                  "external/cwe/cwe-798"
+                ]
+              },
+              "shortDescription": {
+                "text": "Credential in a configuration file (including MCP server configs)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Hard-coded password, token or API key."
+              },
+              "help": {
+                "markdown": "**Remediation.** Move the value out of the source (environment variable, secrets manager), rotate it, and purge it from the history if the repository was ever shared.\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-secret)",
+                "text": "Move the value out of the source (environment variable, secrets manager), rotate it, and purge it from the history if the repository was ever shared.\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-secret"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-secret",
+              "id": "hardcoded-secret",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "secret",
+                  "external/cwe/cwe-798"
+                ]
+              },
+              "shortDescription": {
+                "text": "Hard-coded password, token or API key"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Hard-coded key, IV, nonce, salt or seed (hex string)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Generate keys with an approved random bit generator (SP 800-90A) and keep them in a KMS or HSM. Never reuse a fixed nonce or IV: with AES-GCM or ChaCha20-Poly1305 a repeated nonce breaks both confidentiality and integrity.\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n- [NIST SP 800-90A Rev. 1 (DRBGs)](https://csrc.nist.gov/pubs/sp/800/90/a/r1/final)\n- [NIST SP 800-38D (GCM)](https://csrc.nist.gov/pubs/sp/800/38/d/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-or-nonce)",
+                "text": "Generate keys with an approved random bit generator (SP 800-90A) and keep them in a KMS or HSM. Never reuse a fixed nonce or IV: with AES-GCM or ChaCha20-Poly1305 a repeated nonce breaks both confidentiality and integrity.\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n- NIST SP 800-90A Rev. 1 (DRBGs): https://csrc.nist.gov/pubs/sp/800/90/a/r1/final\n- NIST SP 800-38D (GCM): https://csrc.nist.gov/pubs/sp/800/38/d/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-or-nonce"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-or-nonce",
+              "id": "hardcoded-key-or-nonce",
+              "properties": {
+                "precision": "low",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "hardcoded-key",
+                  "external/cwe/cwe-321"
+                ]
+              },
+              "shortDescription": {
+                "text": "Hard-coded key, IV, nonce, salt or seed (hex string)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Hard-coded key material (byte array)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Generate keys with an approved random bit generator (SP 800-90A) and keep them in a KMS or HSM. A constant byte array (for example 0xAA repeated) used as a key or nonce gives no security at all.\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n- [NIST SP 800-90A Rev. 1 (DRBGs)](https://csrc.nist.gov/pubs/sp/800/90/a/r1/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-bytes)",
+                "text": "Generate keys with an approved random bit generator (SP 800-90A) and keep them in a KMS or HSM. A constant byte array (for example 0xAA repeated) used as a key or nonce gives no security at all.\n\nReferences:\n- NIST SP 800-57 Part 1 Rev. 5 (key management): https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final\n- NIST SP 800-90A Rev. 1 (DRBGs): https://csrc.nist.gov/pubs/sp/800/90/a/r1/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-bytes"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#hardcoded-key-bytes",
+              "id": "hardcoded-key-bytes",
+              "properties": {
+                "precision": "low",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "hardcoded-key",
+                  "external/cwe/cwe-321"
+                ]
+              },
+              "shortDescription": {
+                "text": "Hard-coded key material (byte array)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Broken or legacy cipher (RC4, DES, 3DES, Blowfish, RC2). Quantum status: weakened. Classical status: broken. Replacement: AES-256-GCM or ChaCha20-Poly1305."
+              },
+              "help": {
+                "markdown": "**Remediation.** Replace with AES-256-GCM or ChaCha20-Poly1305 (Ascon-AEAD128 from SP 800-232 on constrained devices). TDEA (3DES) encryption has been disallowed by NIST since 2024; DES, RC4, RC2 and Blowfish are not approved. AES-256 also keeps a comfortable margin against Grover's algorithm.\n\n**References**\n\n- [NIST SP 800-131A Rev. 2 (algorithm transitions)](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final)\n- [NIST SP 800-38D (GCM)](https://csrc.nist.gov/pubs/sp/800/38/d/final)\n- [NIST SP 800-232 (Ascon)](https://csrc.nist.gov/pubs/sp/800/232/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-cipher)",
+                "text": "Replace with AES-256-GCM or ChaCha20-Poly1305 (Ascon-AEAD128 from SP 800-232 on constrained devices). TDEA (3DES) encryption has been disallowed by NIST since 2024; DES, RC4, RC2 and Blowfish are not approved. AES-256 also keeps a comfortable margin against Grover's algorithm.\n\nReferences:\n- NIST SP 800-131A Rev. 2 (algorithm transitions): https://csrc.nist.gov/pubs/sp/800/131/a/r2/final\n- NIST SP 800-38D (GCM): https://csrc.nist.gov/pubs/sp/800/38/d/final\n- NIST SP 800-232 (Ascon): https://csrc.nist.gov/pubs/sp/800/232/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-cipher"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-cipher",
+              "id": "weak-cipher",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "weak-algorithm",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "Broken or legacy cipher (RC4, DES, 3DES, Blowfish, RC2)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "ECB mode of operation. Classical status: broken. Replacement: An AEAD: AES-256-GCM or ChaCha20-Poly1305."
+              },
+              "help": {
+                "markdown": "**Remediation.** ECB leaks plaintext patterns. Use an AEAD mode such as AES-GCM (SP 800-38D) or ChaCha20-Poly1305. SP 800-131A Rev. 3 (draft) proposes disallowing ECB for data encryption.\n\n**References**\n\n- [NIST SP 800-38A (block cipher modes)](https://csrc.nist.gov/pubs/sp/800/38/a/final)\n- [NIST SP 800-38D (GCM)](https://csrc.nist.gov/pubs/sp/800/38/d/final)\n- [NIST SP 800-131A Rev. 3, initial public draft](https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecb-mode)",
+                "text": "ECB leaks plaintext patterns. Use an AEAD mode such as AES-GCM (SP 800-38D) or ChaCha20-Poly1305. SP 800-131A Rev. 3 (draft) proposes disallowing ECB for data encryption.\n\nReferences:\n- NIST SP 800-38A (block cipher modes): https://csrc.nist.gov/pubs/sp/800/38/a/final\n- NIST SP 800-38D (GCM): https://csrc.nist.gov/pubs/sp/800/38/d/final\n- NIST SP 800-131A Rev. 3, initial public draft: https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecb-mode"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ecb-mode",
+              "id": "ecb-mode",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "weak-algorithm",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "ECB mode of operation"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Weak hash function (MD5, MD4, SHA-1). Quantum status: weakened. Classical status: broken. Replacement: SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords."
+              },
+              "help": {
+                "markdown": "**Remediation.** Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. A line that shows a non-security use (checksum, ETag, cache key, usedforsecurity=False) is reported at info severity with usage non-security; HMAC, Git object ids and digest values written down are not reported.\n\n**References**\n\n- [NIST SP 800-131A Rev. 2 (algorithm transitions)](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final)\n- [NIST SP 800-131A Rev. 3, initial public draft](https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-hash)",
+                "text": "Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. A line that shows a non-security use (checksum, ETag, cache key, usedforsecurity=False) is reported at info severity with usage non-security; HMAC, Git object ids and digest values written down are not reported.\n\nReferences:\n- NIST SP 800-131A Rev. 2 (algorithm transitions): https://csrc.nist.gov/pubs/sp/800/131/a/r2/final\n- NIST SP 800-131A Rev. 3, initial public draft: https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-hash"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-hash",
+              "id": "weak-hash",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "weak-algorithm",
+                  "external/cwe/cwe-328"
+                ]
+              },
+              "shortDescription": {
+                "text": "Weak hash function (MD5, MD4, SHA-1)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "TLS certificate verification disabled."
+              },
+              "help": {
+                "markdown": "**Remediation.** Re-enable certificate and hostname verification. For internal endpoints, trust a private CA explicitly instead of turning checks off. Without verification a man-in-the-middle is trivial, and any key exchange, classic or post-quantum, becomes meaningless.\n\n**References**\n\n- [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-verification-disabled)",
+                "text": "Re-enable certificate and hostname verification. For internal endpoints, trust a private CA explicitly instead of turning checks off. Without verification a man-in-the-middle is trivial, and any key exchange, classic or post-quantum, becomes meaningless.\n\nReferences:\n- NIST SP 800-52 Rev. 2 (TLS): https://csrc.nist.gov/pubs/sp/800/52/r2/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-verification-disabled"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-verification-disabled",
+              "id": "tls-verification-disabled",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "tls-config",
+                  "external/cwe/cwe-295"
+                ]
+              },
+              "shortDescription": {
+                "text": "TLS certificate verification disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "curl without certificate verification (-k / --insecure)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Remove -k/--insecure and pass --cacert with the right CA bundle for internal hosts.\n\n**References**\n\n- [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#curl-insecure)",
+                "text": "Remove -k/--insecure and pass --cacert with the right CA bundle for internal hosts.\n\nReferences:\n- NIST SP 800-52 Rev. 2 (TLS): https://csrc.nist.gov/pubs/sp/800/52/r2/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#curl-insecure"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#curl-insecure",
+              "id": "curl-insecure",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "tls-config",
+                  "external/cwe/cwe-295"
+                ]
+              },
+              "shortDescription": {
+                "text": "curl without certificate verification (-k / --insecure)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Legacy protocol version (SSL 2/3, TLS 1.0/1.1). Classical status: deprecated. Replacement: TLS 1.3 (TLS 1.2 at minimum)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Disable SSL 3.0, TLS 1.0 and TLS 1.1. Require TLS 1.2 at minimum and prefer TLS 1.3: the hybrid post-quantum key exchange X25519MLKEM768 exists only in TLS 1.3. US federal agencies must support TLS 1.3 by January 2, 2030 (OMB M-26-15, cited in NIST IR 8547).\n\n**References**\n\n- [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-legacy-version)",
+                "text": "Disable SSL 3.0, TLS 1.0 and TLS 1.1. Require TLS 1.2 at minimum and prefer TLS 1.3: the hybrid post-quantum key exchange X25519MLKEM768 exists only in TLS 1.3. US federal agencies must support TLS 1.3 by January 2, 2030 (OMB M-26-15, cited in NIST IR 8547).\n\nReferences:\n- NIST SP 800-52 Rev. 2 (TLS): https://csrc.nist.gov/pubs/sp/800/52/r2/final\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-legacy-version"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#tls-legacy-version",
+              "id": "tls-legacy-version",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "tls-config",
+                  "external/cwe/cwe-326"
+                ]
+              },
+              "shortDescription": {
+                "text": "Legacy protocol version (SSL 2/3, TLS 1.0/1.1)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Key-exchange list pinned to classic groups only. Quantum status: vulnerable. Replacement: X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH)."
+              },
+              "help": {
+                "markdown": "**Remediation.** This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.\n\n**References**\n\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n- [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)\n- [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-blocked-by-config)",
+                "text": "This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.\n\nReferences:\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final\n- NIST SP 800-227 (KEM recommendations): https://csrc.nist.gov/pubs/sp/800/227/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-blocked-by-config"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-blocked-by-config",
+              "id": "pqc-blocked-by-config",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "tls-config",
+                  "external/cwe/cwe-327"
+                ]
+              },
+              "shortDescription": {
+                "text": "Key-exchange list pinned to classic groups only"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Non-cryptographic random generator near key material. Classical status: broken. Replacement: The operating system CSPRNG (SP 800-90A DRBG)."
+              },
+              "help": {
+                "markdown": "**Remediation.** Use a cryptographically secure generator: secrets or os.urandom (Python), crypto.getRandomValues or crypto.randomBytes (JavaScript), crypto/rand (Go), SecureRandom (Java), OsRng or getrandom (Rust). NIST SP 800-90A specifies approved DRBGs.\n\n**References**\n\n- [NIST SP 800-90A Rev. 1 (DRBGs)](https://csrc.nist.gov/pubs/sp/800/90/a/r1/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-randomness)",
+                "text": "Use a cryptographically secure generator: secrets or os.urandom (Python), crypto.getRandomValues or crypto.randomBytes (JavaScript), crypto/rand (Go), SecureRandom (Java), OsRng or getrandom (Rust). NIST SP 800-90A specifies approved DRBGs.\n\nReferences:\n- NIST SP 800-90A Rev. 1 (DRBGs): https://csrc.nist.gov/pubs/sp/800/90/a/r1/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-randomness"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#weak-randomness",
+              "id": "weak-randomness",
+              "properties": {
+                "precision": "low",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "weak-randomness",
+                  "external/cwe/cwe-338"
+                ]
+              },
+              "shortDescription": {
+                "text": "Non-cryptographic random generator near key material"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Post-quantum algorithm named but never used."
+              },
+              "help": {
+                "markdown": "**Remediation.** The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.\n\n**References**\n\n- [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)\n- [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)\n- [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#fake-pqc)",
+                "text": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.\n\nReferences:\n- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final\n- NIST FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/204/final\n- NIST FIPS 205 (SLH-DSA): https://csrc.nist.gov/pubs/fips/205/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#fake-pqc"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#fake-pqc",
+              "id": "fake-pqc",
+              "properties": {
+                "precision": "low",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "fake-pqc"
+                ]
+              },
+              "shortDescription": {
+                "text": "Post-quantum algorithm named but never used"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "CBC/CTR encryption with no visible authentication. Replacement: An AEAD: AES-256-GCM or ChaCha20-Poly1305."
+              },
+              "help": {
+                "markdown": "**Remediation.** Unauthenticated encryption allows tampering and, with CBC, padding-oracle attacks. Prefer an AEAD (AES-GCM, ChaCha20-Poly1305). If CBC or CTR must stay, apply encrypt-then-MAC with HMAC-SHA-256 and verify before decrypting. The MAC may live in another file, so confirm before acting.\n\n**References**\n\n- [NIST SP 800-38D (GCM)](https://csrc.nist.gov/pubs/sp/800/38/d/final)\n- [NIST SP 800-38A (block cipher modes)](https://csrc.nist.gov/pubs/sp/800/38/a/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#cbc-ctr-without-mac)",
+                "text": "Unauthenticated encryption allows tampering and, with CBC, padding-oracle attacks. Prefer an AEAD (AES-GCM, ChaCha20-Poly1305). If CBC or CTR must stay, apply encrypt-then-MAC with HMAC-SHA-256 and verify before decrypting. The MAC may live in another file, so confirm before acting.\n\nReferences:\n- NIST SP 800-38D (GCM): https://csrc.nist.gov/pubs/sp/800/38/d/final\n- NIST SP 800-38A (block cipher modes): https://csrc.nist.gov/pubs/sp/800/38/a/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#cbc-ctr-without-mac"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#cbc-ctr-without-mac",
+              "id": "cbc-ctr-without-mac",
+              "properties": {
+                "precision": "low",
+                "problem.severity": "warning",
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "unauthenticated-cipher",
+                  "external/cwe/cwe-353"
+                ]
+              },
+              "shortDescription": {
+                "text": "CBC/CTR encryption with no visible authentication"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Post-quantum or hybrid algorithm in use."
+              },
+              "help": {
+                "markdown": "**Remediation.** Informational. Check the parameter choice: NIST recommends ML-KEM-768 as the default ML-KEM parameter set (NIST IR 8547).\n\n**References**\n\n- [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)\n- [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)\n- [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-adoption)",
+                "text": "Informational. Check the parameter choice: NIST recommends ML-KEM-768 as the default ML-KEM parameter set (NIST IR 8547).\n\nReferences:\n- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final\n- NIST FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/204/final\n- NIST IR 8547 (transition to PQC standards): https://csrc.nist.gov/pubs/ir/8547/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-adoption"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#pqc-adoption",
+              "id": "pqc-adoption",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "recommendation",
+                "tags": [
+                  "cryptography",
+                  "pqc-signal"
+                ]
+              },
+              "shortDescription": {
+                "text": "Post-quantum or hybrid algorithm in use"
+              }
+            }
+          ],
+          "semanticVersion": "0.1.0-rc.1",
+          "version": "0.1.0-rc.1"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

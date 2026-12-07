@@ -119,6 +119,7 @@ The full reports generated from that run, and from a TLS probe of a local
 hybrid and a local classic server, are in [`examples/reports/`](examples/reports/):
 [report.md](examples/reports/report.md) ·
 [findings.json](examples/reports/findings.json) ·
+[findings.sarif](examples/reports/findings.sarif) ·
 [tls-report.md](examples/reports/tls-report.md) ·
 [readiness.svg](examples/reports/readiness.svg).
 
@@ -198,6 +199,7 @@ Details, dates and the rule-by-rule mapping: [docs/NIST.md](docs/NIST.md).
 | `scan` | `report.md` | Markdown, English or Portuguese | People |
 | `scan` | `findings.json` | JSON, `schema_version` 1 ([schema](schemas/findings.schema.json)) | Automation, dashboards |
 | `scan` | `findings.csv` | CSV (formula-safe) | Spreadsheets |
+| `scan` | `findings.sarif` | SARIF 2.1.0 (`--format sarif`) | Code scanning |
 | `tls` | `tls-report.md` | Markdown | People |
 | `tls` | `tls.json` | JSON, every round and endpoint ([schema](schemas/tls.schema.json)) | Automation |
 | `tls` | `tls-measurements.csv` | CSV, one row per handshake | Spreadsheets |

@@ -47,6 +47,13 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- SARIF 2.1.0 output for code scanning: `scan --format sarif` writes
+  `findings.sarif`. Every `scan` rule is described (help with remediation and
+  references, link to its documentation, `security-severity`, CWE tags);
+  each result carries the fingerprint in `partialFingerprints`. Paths are
+  relative to the repository root, so a scan of a subdirectory points at the
+  right files. Validated against the official schema in CI
+  (`scripts/fetch-schemas.sh` fetches it with a pinned checksum).
 - JSON Schemas (draft 2020-12) for `findings.json`, `tls.json` and the
   baseline file, in `schemas/`. The test suite validates the sample reports,
   a scan report that uses every optional field and a TLS report with a

@@ -104,8 +104,10 @@ field.
   Declare every new field or enum value in `schemas/` in the same change:
   `tests/json_schema.rs` validates the reports with unknown fields forbidden
   and checks that the schema enums match the code.
-- SARIF and CBOM (planned) must validate against their official schemas, with a
-  test.
+- SARIF (and CBOM, planned) must validate against the official schema, with a
+  test. `scripts/fetch-schemas.sh` downloads the official schemas (checksums
+  pinned) into `target/official-schemas`; without them `tests/sarif.rs` skips
+  the schema check locally, and CI runs it with `SCORAS_PQC_REQUIRE_SCHEMAS=1`.
 - Escape untrusted content in every writer (Markdown cells, CSV formulas, XML).
 
 ## Translations

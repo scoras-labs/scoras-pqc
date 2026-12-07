@@ -305,8 +305,32 @@ pub fn relative(root: &Path, path: &Path) -> String {
 /// file in a linked worktree or submodule): the same test the walk uses to
 /// decide whether `.gitignore` applies.
 pub fn in_git_repository(root: &Path) -> bool {
+    git_root(root).is_some()
+}
+
+/// The nearest directory at or above `root` that holds `.git`.
+pub fn git_root(root: &Path) -> Option<PathBuf> {
     let abs = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    abs.ancestors().any(|d| d.join(".git").exists())
+    abs.ancestors()
+        .find(|d| d.join(".git").exists())
+        .map(Path::to_path_buf)
+}
+
+/// `root` relative to its repository root, with `/` separators: empty at
+/// the repository root or outside a repository.
+pub fn path_in_repository(root: &Path) -> String {
+    let Some(top) = git_root(root) else {
+        return String::new();
+    };
+    let abs = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    abs.strip_prefix(&top)
+        .map(|rel| {
+            rel.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .unwrap_or_default()
 }
 
 /// Walk `root` and return the files to scan, sorted by relative path.
