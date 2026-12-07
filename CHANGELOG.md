@@ -85,6 +85,10 @@ is removed or its meaning changes.
   says nothing, the function it is in can make it `non-security`
   (`cache_key()`, `fingerprint()`), never `security`. `cnonce`, `csrf` and
   `xsrf` are security words.
+- Dependency lockfiles with a configuration extension (`package-lock.json`,
+  `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `packages.lock.json`,
+  `conda-lock.yml`) are no longer read as configuration: the name of a
+  package that contains an algorithm name was reported once per mention.
 - OpenSSH lists that remove algorithms (`KexAlgorithms -diffie-hellman-group1-sha1`,
   `PubkeyAcceptedAlgorithms -ssh-rsa`) are no longer reported as using them,
   and commented-out settings of a parsed file are not reported.

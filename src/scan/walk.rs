@@ -159,6 +159,20 @@ const CONFIG_NAMES: &[&str] = &[
     "ssh_config",
 ];
 
+/// Lockfiles that have the extension of a configuration file. A lockfile
+/// lists dependencies by name, version and digest: a package named after an
+/// algorithm is not a use of it, and nothing in the file is a setting. The
+/// other lockfiles (`Cargo.lock`, `yarn.lock`, `go.sum`) have extensions that
+/// are not read.
+const LOCK_NAMES: &[&str] = &[
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "packages.lock.json",
+    "conda-lock.yml",
+    "conda-lock.yaml",
+];
+
 /// Template extensions: `nginx.conf.j2` is read as the configuration file it
 /// renders, when the name without the extension is one.
 const TEMPLATE_EXTS: &[&str] = &["j2", "jinja", "jinja2", "tmpl", "tpl", "template", "erb"];
@@ -244,6 +258,9 @@ pub fn classify(path: &Path) -> Option<FileKind> {
 
 fn by_name(path: &Path) -> Option<FileKind> {
     let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+    if LOCK_NAMES.contains(&name.as_str()) {
+        return None;
+    }
     if CODE_NAMES.contains(&name.as_str()) {
         return Some(FileKind::Code);
     }
@@ -581,6 +598,21 @@ mod tests {
         assert_eq!(classify(Path::new("README.md")), None);
         assert_eq!(classify(Path::new("image.png")), None);
         assert_eq!(classify(Path::new("Cargo.lock")), None);
+        // Lockfiles with the extension of a configuration file.
+        for lock in [
+            "package-lock.json",
+            "web/npm-shrinkwrap.json",
+            "pnpm-lock.yaml",
+            "src/App/packages.lock.json",
+            "conda-lock.yml",
+        ] {
+            assert_eq!(classify(Path::new(lock)), None, "{lock}");
+        }
+        assert_eq!(classify(Path::new("package.json")), Some(FileKind::Config));
+        assert_eq!(
+            classify(Path::new("deploy/redis-lock.yaml")),
+            Some(FileKind::Config)
+        );
     }
 
     #[test]

@@ -637,6 +637,39 @@ fn output_directory_inside_the_root_is_not_scanned() {
 }
 
 #[test]
+fn lockfiles_are_not_configuration() {
+    let t = Tree::new("lockfiles");
+    // A package named after an algorithm, in a lockfile and in the manifest
+    // that asks for it.
+    let lock = r#"{
+  "name": "app",
+  "lockfileVersion": 3,
+  "packages": {
+    "node_modules/ecdsa-sig-formatter": {
+      "version": "1.0.11",
+      "resolved": "https://registry.example.org/ecdsa-sig-formatter/-/ecdsa-sig-formatter-1.0.11.tgz"
+    }
+  }
+}
+"#;
+    std::fs::write(t.root().join("package-lock.json"), lock).unwrap();
+    std::fs::write(
+        t.root().join("pnpm-lock.yaml"),
+        "packages:\n  ecdsa-sig-formatter@1.0.11:\n    resolution: {integrity: sha512-example}\n",
+    )
+    .unwrap();
+    assert_eq!(code(&t.scan(&["--format", "json", "-q"])), 0);
+    let at = t.rules_at();
+    assert!(
+        !at.iter()
+            .any(|r| r.ends_with("-lock.json") || r.ends_with("-lock.yaml")),
+        "lockfiles must not be read: {at:?}"
+    );
+    // The rest of the tree is scanned as before.
+    assert!(at.iter().any(|r| r == "rsa@src/crypto.py"), "{at:?}");
+}
+
+#[test]
 fn version_names_the_vendor() {
     let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
         .arg("version")
