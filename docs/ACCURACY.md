@@ -23,11 +23,11 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 296 | 126 | 52 | 10 | 93% | 71% | 15 | 0 | 1 |
+| `calibration` | 6 | 50 | 296 | 133 | 45 | 10 | 93% | 75% | 15 | 0 | 1 |
 
 ## The `calibration` set
 
-Of the 95 lines labelled as nothing to report, 92 are not reported. 53 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 95 lines labelled as nothing to report, 92 are not reported. 54 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -42,8 +42,8 @@ Of the 95 lines labelled as nothing to report, 92 are not reported. 53 more labe
 | `ecdh-dh` | 7 | 4 | 0 | 100% | 64% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 19 | 3 | 0 | 100% | 86% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
-| `hardcoded-key-bytes` | 0 | 5 | 0 | n/a | 0% | 0 | 0 | 0 |
-| `hardcoded-key-or-nonce` | 1 | 3 | 0 | 100% | 25% | 0 | 0 | 0 |
+| `hardcoded-key-bytes` | 4 | 1 | 0 | 100% | 80% | 0 | 0 | 0 |
+| `hardcoded-key-or-nonce` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 17 | 2 | 0 | 100% | 89% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
 | `pqc-blocked-by-config` | 8 | 4 | 1 | 89% | 67% | 0 | 0 | 0 |
@@ -61,21 +61,21 @@ Of the 95 lines labelled as nothing to report, 92 are not reported. 53 more labe
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 4 | 5 | 1 | 80% | 44% | 1 | 0 | 0 |
-| Configuration | 40 | 19 | 1 | 98% | 68% | 6 | 0 | 1 |
-| Go | 14 | 8 | 2 | 88% | 64% | 1 | 0 | 0 |
-| Java | 11 | 8 | 1 | 92% | 58% | 0 | 0 | 0 |
+| C and C++ | 5 | 4 | 1 | 83% | 56% | 1 | 0 | 0 |
+| Configuration | 41 | 18 | 1 | 98% | 69% | 6 | 0 | 1 |
+| Go | 15 | 7 | 2 | 88% | 68% | 1 | 0 | 0 |
+| Java | 13 | 6 | 1 | 93% | 68% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 17 | 3 | 1 | 94% | 85% | 2 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 21 | 5 | 2 | 91% | 81% | 4 | 0 | 0 |
-| Rust | 4 | 3 | 1 | 80% | 57% | 1 | 0 | 0 |
+| Python | 22 | 4 | 2 | 92% | 85% | 4 | 0 | 0 |
+| Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
 | Shell | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (52)
+#### Problems not reported (45)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -94,14 +94,7 @@ The label says problem and the scanner reports nothing on the line.
 | `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [ledger/src/main/resources/application.properties:8](../corpus/calibration/ledger/src/main/resources/application.properties#L8) |
 | `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [web-service/deploy/config.yaml:5](../corpus/calibration/web-service/deploy/config.yaml#L5) |
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
-| `hardcoded-key-bytes` | Rust | constant key | [device-agent/agent/src/crypto.rs:8](../corpus/calibration/device-agent/agent/src/crypto.rs#L8) |
 | `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:9](../corpus/calibration/device-agent/src/tls.c#L9) |
-| `hardcoded-key-bytes` | C and C++ | key written in the source | [device-agent/src/tls.c:14](../corpus/calibration/device-agent/src/tls.c#L14) |
-| `hardcoded-key-bytes` | Go | key written in the source | [gateway/internal/box/box.go:12](../corpus/calibration/gateway/internal/box/box.go#L12) |
-| `hardcoded-key-bytes` | Java | fixed initialization vector | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java:10](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java#L10) |
-| `hardcoded-key-or-nonce` | Configuration | encryption key in the file | [edge/config/app.ini:5](../corpus/calibration/edge/config/app.ini#L5) |
-| `hardcoded-key-or-nonce` | Java | key written in the source | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java:11](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java#L11) |
-| `hardcoded-key-or-nonce` | Python | key written in the source | [web-service/app/archive.py:8](../corpus/calibration/web-service/app/archive.py#L8) |
 | `hardcoded-secret` | JavaScript and TypeScript | a secret written as the default value | [storefront/src/server.js:9](../corpus/calibration/storefront/src/server.js#L9) |
 | `hardcoded-secret` | Python | a secret written as the default value | [web-service/app/settings.py:10](../corpus/calibration/web-service/app/settings.py#L10) |
 | `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [edge/k8s/ingress.yaml:6](../corpus/calibration/edge/k8s/ingress.yaml#L6) |

@@ -71,6 +71,19 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `hardcoded-key-or-nonce` and `hardcoded-key-bytes` find a key by any word
+  of its name, not only the first: `master_key`, `EXPORT_KEY`, `STATIC_IV`,
+  `masterKey`, `aesIv`. Before, the name had to start with `key`, `iv`,
+  `nonce`, `secret`, `seed` or `salt`. A hexadecimal literal that goes
+  through a decoder (`bytes.fromhex("...")`, `Buffer.from("...", "hex")`,
+  `hex::decode("...")`) is also found. Names that are not key material stay
+  out, and now also when they start with the word: the key of a lookup
+  (`cache_key`, `sort_key`), a public key, a fact about a key (`key_id`,
+  `key_hash`), the digest of a secret (`shared_secret_sha256`) and the
+  credential of a service (`api_key`, `client_secret`), which
+  `hardcoded-secret` reports. On the labelled corpus, 7 of the 8 key
+  literals that were missed are found.
+
 - Cipher strings that exclude algorithms are no longer reported as using
   them: `ssl_ciphers HIGH:!aNULL:!MD5` and `SSLCipherSuite ...:!RC4:!3DES`
   gave `weak-hash` and `weak-cipher` findings.

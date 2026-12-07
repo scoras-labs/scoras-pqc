@@ -116,6 +116,7 @@ path = "compose/docker-compose.yml"
 labels = [
   { at = 'DATABASE_URL: postgres://app:pg-', rule = "secret-in-config", verdict = "problem", why = "password inside a connection string" },
   { at = 'JWT_SECRET: "c9f1', rule = "hardcoded-secret", verdict = "problem", why = "signing secret in the file" },
+  { at = 'JWT_SECRET: "c9f1', rule = "hardcoded-key-or-nonce", verdict = "either", why = "the same secret, reported by a second rule" },
   { at = 'AWS_ACCESS_KEY_ID: AKIAQ7ZT', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier in the file" },
   { at = 'BACKUP_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE', rule = "aws-access-key-id", verdict = "none", why = "the identifier used as an example in the documentation" },
   { at = 'SMTP_PASSWORD: ${SMTP_PASSWORD}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
