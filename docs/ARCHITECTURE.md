@@ -347,7 +347,7 @@ Licenses and advisories are checked in CI with `cargo-deny` (see `deny.toml`).
 
 | Decision | Reason |
 |---|---|
-| Regular expressions per line, not a parser per language | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. Semantic depth is left to dedicated tools (roadmap: optional semgrep integration). |
+| Regular expressions per line, not a parser per language | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. Semantic depth is left to dedicated tools (roadmap: optional integration with an external data-flow analyzer). |
 | Severity = migration priority | Teams need an order of work. Exploitability depends on context the scanner cannot see. |
 | Rule metadata in one catalog | Reports, JSON, CSV and the generated `docs/RULES.md` cannot disagree; a test fails if the docs drift. |
 | Secret redaction at the source | Evidence is redacted when the finding is created, before any writer sees it. |

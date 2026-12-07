@@ -76,7 +76,8 @@ data model.
 4. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
 5. Scan a few real open-source repositories and check for new false positives.
-   Mention what you tested in the pull request.
+   Describe what you tested in the pull request (how many repositories, which
+   languages), without naming them or publishing findings about their code.
 
 ## Changing output formats
 
@@ -102,6 +103,10 @@ languages are welcome: open an issue first to agree on the approach.
   the right to submit the work under Apache-2.0.
 - If an AI coding agent helped, you are still the author: review the change,
   sign it off yourself and do not add `Co-Authored-By:` trailers for AI tools.
+- Keep public text about the project: no names of companies, other
+  organizations or individuals, no comparisons with other projects, and
+  `example.com`-style hosts in examples (the full rule is in
+  [AGENTS.md](AGENTS.md#public-content)).
 - Update `CHANGELOG.md` under "Unreleased" for user-visible changes.
 - CI must be green: fmt, clippy, tests on Linux, macOS and Windows, the minimum
   Rust version, the static Linux build and `cargo-deny`.

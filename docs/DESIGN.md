@@ -74,7 +74,7 @@ note is in [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md).
 ## Out of scope
 
 - Reverse engineering compiled binaries, container images or mobile packages.
-- Semantic (data-flow) analysis; pair with semgrep for that.
+- Semantic (data-flow) analysis; pair with a dedicated data-flow tool for that.
 - Writing any new cryptography.
 - Any certification, seal or compliance attestation.
 - Automatic migration in v1 (see the [roadmap](ROADMAP.md)).

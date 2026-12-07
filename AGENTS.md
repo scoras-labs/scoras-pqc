@@ -32,6 +32,27 @@ scanner by Scoras Digital. Primary language: **Rust**.
 - Copyright holder in `LICENSE`/`NOTICE`: Scoras Tecnologia Digital LTDA.
 - "Scoras" is a trademark; derivative works may not use it in their name/branding.
 
+## Public content
+
+Everything in this repository is public: files, code comments, user-facing
+strings, test fixtures, examples, commit messages, pull requests, issues and
+release notes. In all of them:
+
+1. **Name no company or organization** other than Scoras Digital (Scoras
+   Tecnologia Digital LTDA). Do not compare Scoras PQC with other projects or
+   products. Use RFC 2606 names (`example.com`, `example.org`, `.invalid`) for
+   hosts in examples, tests and fixtures.
+2. **Name no researcher or other individual.** Cite the standard or the official
+   document instead.
+3. **Publish no scan or probe result about a real third-party system.**
+4. **Keep the text about the project:** no personal goals, marketing or
+   positioning.
+
+Technical vocabulary is not a mention: names of standards and the bodies that
+publish them (NIST, IETF, ISO, public regulators), protocols, algorithms
+(including those named after people), file formats, and the platforms and tools
+Scoras PQC runs on, depends on or integrates with.
+
 ## How to work
 
 - One step of `docs/BUILD_PLAN.md` at a time, each on its own branch and commit.

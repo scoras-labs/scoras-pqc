@@ -279,8 +279,8 @@ file can never hide results silently. See
 ## Limitations
 
 - Detection is pattern-based. It finds what is written, not what runs: it does
-  not follow data flow, and it reports false positives. Pair it with semantic
-  analysis (for example semgrep) for depth.
+  not follow data flow, and it reports false positives. Pair it with a
+  semantic (data-flow) analysis tool for depth.
 - `scan` reads source and configuration files; it does not analyse compiled
   binaries, container images or mobile packages.
 - `tls` reports what an endpoint negotiates with a browser-like client. A server

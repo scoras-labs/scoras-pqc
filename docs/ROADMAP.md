@@ -33,7 +33,7 @@ what it is not. Dates are not promised; order is.
 - Language-aware rules (Rust, Python, JS/TS, Go, Java, .NET) to reduce false
   positives and recognize library-specific APIs.
 - User-defined rules in a TOML file, without recompiling.
-- Optional semgrep integration for data-flow analysis when installed.
+- Optional integration with an external data-flow analyzer, when one is installed.
 - Per-stack migration guides (text, not automation).
 - MCP server exposing `scan` results to AI agents.
 
