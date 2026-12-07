@@ -54,6 +54,12 @@ is removed or its meaning changes.
   short value that no key names (a keyword in a list, a tag) is inventory,
   at `info` severity and `low` confidence. Keys, secrets and the parts of a
   file that do not parse are reported as before.
+- `fake-pqc` is no longer reported for a file that only writes about
+  post-quantum algorithms (a prompt, research notes, a table of algorithm
+  names, constants of an implementation). The file must also do
+  cryptography: a call or a type of an API for encryption, key agreement,
+  signatures or key generation, or a command of a cryptographic tool. The
+  finding's text and fingerprint are unchanged.
 
 ## [0.2.0] - 2026-12-07
 
