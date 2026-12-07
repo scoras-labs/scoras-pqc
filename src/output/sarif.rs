@@ -190,6 +190,9 @@ fn result(f: &Finding, index: Option<usize>, prefix: &str, baseline: bool) -> Va
     if let Some(c) = &f.certificate {
         props.insert("certificate".into(), json!(c));
     }
+    if let Some(c) = &f.config {
+        props.insert("config".into(), json!(c));
+    }
     if f.line.is_none() {
         props.insert("whole_file".into(), json!(true));
     }

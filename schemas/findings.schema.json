@@ -454,6 +454,59 @@
         "format"
       ]
     },
+    "config_setting": {
+      "type": "object",
+      "description": "A TLS setting read from a server configuration file by a parser for its format: which directive, where, and what it leaves enabled.",
+      "properties": {
+        "software": {
+          "type": "string",
+          "enum": [
+            "nginx",
+            "apache",
+            "haproxy"
+          ],
+          "description": "The software the file configures."
+        },
+        "directive": {
+          "type": "string",
+          "description": "The directive as written (ssl_protocols, SSLProtocol, bind)."
+        },
+        "scope": {
+          "type": "string",
+          "description": "The block the directive is written in (server example.com, VirtualHost *:443, frontend web); absent at the top level."
+        },
+        "protocols": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "SSLv2",
+              "SSLv3",
+              "TLSv1.0",
+              "TLSv1.1",
+              "TLSv1.2",
+              "TLSv1.3"
+            ]
+          },
+          "description": "The protocol versions the directive leaves enabled, oldest first."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The key-exchange groups the directive allows, in order."
+        },
+        "hybrid": {
+          "type": "boolean",
+          "description": "Whether those groups include a hybrid or post-quantum one."
+        }
+      },
+      "required": [
+        "software",
+        "directive"
+      ]
+    },
     "reference": {
       "type": "object",
       "properties": {
@@ -538,6 +591,9 @@
         },
         "certificate": {
           "$ref": "#/$defs/certificate"
+        },
+        "config": {
+          "$ref": "#/$defs/config_setting"
         },
         "title": {
           "type": "string"

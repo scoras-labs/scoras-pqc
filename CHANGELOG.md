@@ -8,6 +8,33 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Added
+
+- nginx, Apache httpd and HAProxy configuration is read by a parser for each
+  format (blocks, containers, sections, quoting, comments, continuations).
+  The directives that set protocol versions, key-exchange groups and cipher
+  strings say what they leave enabled: `tls-legacy-version` when SSL 3.0,
+  TLS 1.0 or TLS 1.1 stays on, `ecdh-dh` and `pqc-blocked-by-config` when
+  only classical groups are allowed, `pqc-adoption` for a hybrid group, and
+  `weak-cipher` for RC4, DES, 3DES or RC2. These findings have confidence
+  `high`, detection `parsed`, and a new `config` object (software,
+  directive, scope such as `server example.com`, and the protocols or groups
+  left enabled) in JSON and SARIF; the JSON Schemas define it.
+- Files in `sites-available` and `sites-enabled` directories are scanned as
+  configuration, with or without an extension, and so are templates of
+  configuration files (`nginx.conf.j2`, `haproxy.cfg.tmpl`).
+
+### Fixed
+
+- Cipher strings that exclude algorithms are no longer reported as using
+  them: `ssl_ciphers HIGH:!aNULL:!MD5` and `SSLCipherSuite ...:!RC4:!3DES`
+  gave `weak-hash` and `weak-cipher` findings.
+- `SSLProtocol all -SSLv3` and HAProxy's `ssl-min-ver TLSv1.0` are reported
+  as enabling TLS 1.0 and 1.1; the patterns missed the first (no version
+  named) and the second when the line also had `no-tls-tickets`.
+- In a file with a parsed server directive, algorithm names on comment lines
+  are no longer reported (secrets still are).
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

@@ -71,7 +71,11 @@ Files are classified by extension or name:
 - **Configuration**: `json jsonc yaml yml toml env ini cfg conf cnf properties
   xml plist tf tfvars hcl`, plus `.env`, `.env.*`, `.npmrc`, `.yarnrc`,
   `.pypirc`, `.netrc`, `.gitconfig`, `.curlrc`, `.wgetrc`, `sshd_config`,
-  `ssh_config`.
+  `ssh_config`. Also any other file in a `sites-available` or
+  `sites-enabled` directory (web server sites, often without an extension),
+  and templates of configuration files, read as the file they render:
+  `nginx.conf.j2`, `haproxy.cfg.tmpl` (`j2 jinja jinja2 tmpl tpl template
+  erb`).
 - **Keys and certificates**: `pem crt cer der key pub csr p8 jwk jwks`, plus
   `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ecdsa_sk`, `id_ed25519`,
   `id_ed25519_sk`, `authorized_keys`, `authorized_keys2`. They are read by the
@@ -573,6 +577,55 @@ Each one is reported with confidence `high` and detection `parsed`:
   any other ignored file. A `*.pem` rule is common; `--no-gitignore` reads
   them.
 
+### Server configuration
+
+nginx, Apache httpd and HAProxy configuration is read by a parser for each
+format, in any configuration file (see [What is scanned](#what-is-scanned)):
+blocks and their names, containers, sections, quoting, comments, line
+continuations. The parsers read the directives that set protocol versions,
+key-exchange groups and cipher strings, and say what each one leaves
+enabled:
+
+| Software | Directives |
+|---|---|
+| nginx | `ssl_protocols`, `ssl_ciphers`, `ssl_ecdh_curve`, `ssl_conf_command` (and their `proxy_`, `grpc_`, `uwsgi_` forms) |
+| Apache httpd | `SSLProtocol`, `SSLProxyProtocol`, `SSLCipherSuite`, `SSLProxyCipherSuite`, `SSLOpenSSLConfCmd` |
+| HAProxy | `ssl-default-bind-*` and `ssl-default-server-*` (`options`, `ciphers`, `curves`), and the TLS options of `bind`, `server` and `default-server` lines (`ssl-min-ver`, `ssl-max-ver`, `force-*`, `no-*`, `ciphers`, `curves`) |
+
+| The directive | Finding |
+|---|---|
+| Leaves SSL 3.0, TLS 1.0 or TLS 1.1 enabled | `tls-legacy-version` |
+| Allows only classical key-exchange groups | `ecdh-dh` and `pqc-blocked-by-config` |
+| Allows a hybrid or post-quantum group (`X25519MLKEM768`) | `pqc-adoption` |
+| Turns on RC4, DES, 3DES or RC2 | `weak-cipher` |
+
+- **What each directive means.**
+  - Apache's `all` is TLS 1.0 to 1.3; a version written without `+` or `-`
+    replaces the set, as mod_ssl reads it.
+  - HAProxy's minimum is TLS 1.2 unless `ssl-min-ver` lowers it.
+  - OpenSSL commands are read the same way in every server: `Groups` and
+    `Curves` (with the OpenSSL 3.5 `*`, `?`, `-` and `/` syntax),
+    `MinProtocol`, `Protocol` (from `ALL` or `-ALL`), `CipherString`.
+  - A cipher entry that removes (`!RC4`, `-3DES`) or reorders (`+RC4`)
+    turns nothing on.
+- **Takes over the patterns.** A parsed directive replaces the pattern
+  findings of the same subject on its lines. `ssl_ciphers HIGH:!aNULL:!MD5`
+  is not a use of MD5, and `SSLProtocol all -SSLv3` is TLS 1.0 even though
+  it does not name it.
+- **Comments.** In a file with a parsed directive, algorithm names on
+  comment lines (`#`) are not reported; secrets still are.
+- **Left to the patterns.** Values the file does not hold, such as template
+  variables (`{{ protocols }}`, `${CIPHERS}`), and library defaults (no
+  directive, `auto`, `DEFAULT`): what they enable depends on the build.
+- **Each finding has a `config` object:**
+  - `software` (`nginx`, `apache`, `haproxy`) and `directive`;
+  - `scope`: the block the directive is in, such as `server example.com`,
+    `VirtualHost *:443 (example.org)` or `frontend web`;
+  - `protocols` (the versions left enabled) or `groups` and `hybrid`.
+
+  The confidence is `high` and the detection `parsed`. A directive
+  inherited from an enclosing block is reported once, where it is written.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists
@@ -584,7 +637,7 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 | Field | Meaning |
 |---|---|
 | `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.certificate`, `pqc.public-key`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
-| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees)), `parsed` (key or certificate, see [Keys and certificates](#keys-and-certificates)) or `network` (TLS handshake). |
+| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees)), `parsed` (key, certificate or server configuration, see [Keys and certificates](#keys-and-certificates) and [Server configuration](#server-configuration)) or `network` (TLS handshake). |
 | `context` | `production`, `test`, `vendor`, `generated`, `docs` or `example` (see [Contexts](#contexts)); `scan` findings only. |
 | `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm` (the catalog's canonical name, such as `ECDSA` for `ES256`) and `parameter` (such as `P-256 with SHA-256`). For `tls`, the algorithm is the negotiated group or the certificate key. |
 | `quantum_status` | `vulnerable` (Shor), `weakened` (Grover), `safe`, `hybrid` or `unknown`. Omitted when it does not apply or varies within the rule. |
@@ -594,6 +647,7 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 | `fingerprint` | Stable identity of the finding across runs, 32 hex characters (see below). |
 | `usage` | `security`, `non-security` or `unknown`, for weak hashes (`weak-hash`): see [Security and non-security use](#security-and-non-security-use). Omitted for other rules. |
 | `certificate` | Names and validity of a certificate or request read from a file (see [Keys and certificates](#keys-and-certificates)). Omitted for other findings. |
+| `config` | The server configuration directive behind the finding: software, directive, scope, and the protocols or groups it leaves enabled (see [Server configuration](#server-configuration)). Omitted for other findings. |
 
 ### Security and non-security use
 
@@ -817,7 +871,7 @@ Field names and enum values (`severity`: `high|medium|low|info`; `category`:
 `schema_version` 1: fields are only added, never removed or redefined. Optional
 fields (`file`, `line`, `host`, `port`, `cwe`, `context`, `asset`,
 `quantum_status`, `classical_status`, `replacement`, `deadline`, `usage`,
-`certificate`) are omitted when not applicable; so are `summary.config` and `summary.baseline`
+`certificate`, `config`) are omitted when not applicable; so are `summary.config` and `summary.baseline`
 when no configuration file or baseline was used, and the top-level
 `suppressions` array when the tree has no inline markers.
 

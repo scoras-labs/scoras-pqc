@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T04:26:49Z",
+  "generated_at": "2026-12-07T14:56:27Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -90,7 +90,7 @@
         "locations": 1
       }
     ],
-    "duration_seconds": 0.191
+    "duration_seconds": 0.366
   },
   "findings": [
     {
@@ -101,8 +101,8 @@
       "line": 5,
       "evidence": "ssl_ecdh_curve X25519:prime256v1;",
       "family": "pqc.key-establishment",
-      "confidence": "medium",
-      "detection": "pattern",
+      "confidence": "high",
+      "detection": "parsed",
       "context": "production",
       "asset": {
         "primitive": "key-establishment",
@@ -117,6 +117,16 @@
         "source": "NIST IR 8547"
       },
       "fingerprint": "0032cf920e06787d6c1c12215c9606ed",
+      "config": {
+        "software": "nginx",
+        "directive": "ssl_ecdh_curve",
+        "scope": "server (listen 443)",
+        "groups": [
+          "X25519",
+          "prime256v1"
+        ],
+        "hybrid": false
+      },
       "title": "Classic key agreement (ECDH, X25519, X448, DH)",
       "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm, and traffic recorded today can be decrypted later. NIST IR 8547 deprecates them after 2030 and disallows them after 2035. Adopt the hybrid X25519MLKEM768 (ML-KEM-768 from FIPS 203 combined with X25519) in TLS 1.3, and mlkem768x25519-sha256 in SSH; move to pure ML-KEM where policy requires it. Hybrid combiners are covered by SP 800-227 and SP 800-56C.",
       "cwe": "CWE-327",
@@ -416,8 +426,8 @@
       "line": 5,
       "evidence": "ssl_ecdh_curve X25519:prime256v1;",
       "family": "pqc.key-establishment",
-      "confidence": "medium",
-      "detection": "pattern",
+      "confidence": "high",
+      "detection": "parsed",
       "context": "production",
       "asset": {
         "primitive": "key-establishment"
@@ -430,6 +440,16 @@
         "source": "NIST IR 8547"
       },
       "fingerprint": "94fce757337ba212c9c4e2f498ee7c0f",
+      "config": {
+        "software": "nginx",
+        "directive": "ssl_ecdh_curve",
+        "scope": "server (listen 443)",
+        "groups": [
+          "X25519",
+          "prime256v1"
+        ],
+        "hybrid": false
+      },
       "title": "Key-exchange list pinned to classic groups only",
       "remediation": "This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.",
       "cwe": "CWE-327",
@@ -518,8 +538,8 @@
       "line": 3,
       "evidence": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
       "family": "transport.version",
-      "confidence": "medium",
-      "detection": "pattern",
+      "confidence": "high",
+      "detection": "parsed",
       "context": "production",
       "asset": {
         "primitive": "protocol",
@@ -528,6 +548,16 @@
       "classical_status": "deprecated",
       "replacement": "TLS 1.3 (TLS 1.2 at minimum)",
       "fingerprint": "0faeed22740c310c0330cea77cf7629c",
+      "config": {
+        "software": "nginx",
+        "directive": "ssl_protocols",
+        "scope": "server (listen 443)",
+        "protocols": [
+          "TLSv1.0",
+          "TLSv1.1",
+          "TLSv1.2"
+        ]
+      },
       "title": "Legacy protocol version (SSL 2/3, TLS 1.0/1.1)",
       "remediation": "Disable SSL 3.0, TLS 1.0 and TLS 1.1. Require TLS 1.2 at minimum and prefer TLS 1.3: the hybrid post-quantum key exchange X25519MLKEM768 exists only in TLS 1.3. US federal agencies must support TLS 1.3 by January 2, 2030 (OMB M-26-15, cited in NIST IR 8547).",
       "cwe": "CWE-326",
@@ -602,8 +632,8 @@
       "line": 5,
       "evidence": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
       "family": "pqc.adoption",
-      "confidence": "medium",
-      "detection": "pattern",
+      "confidence": "high",
+      "detection": "parsed",
       "context": "production",
       "asset": {
         "primitive": "key-establishment",
@@ -612,6 +642,17 @@
       "quantum_status": "hybrid",
       "classical_status": "acceptable",
       "fingerprint": "f8c754848033a8d6534e291931e18d66",
+      "config": {
+        "software": "nginx",
+        "directive": "ssl_ecdh_curve",
+        "scope": "server (listen 443)",
+        "groups": [
+          "X25519MLKEM768",
+          "X25519",
+          "prime256v1"
+        ],
+        "hybrid": true
+      },
       "title": "Post-quantum or hybrid algorithm in use",
       "remediation": "Informational. Check the parameter choice: NIST recommends ML-KEM-768 as the default ML-KEM parameter set (NIST IR 8547).",
       "references": [
