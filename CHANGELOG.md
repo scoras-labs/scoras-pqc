@@ -27,6 +27,13 @@ is removed or its meaning changes.
   `MinProtocol`, `Protocol`, `Groups`, `Curves` and `CipherString` in a
   section give the same findings as the server directives, with `software`
   `openssl` and the section as `scope` in the `config` object.
+- OpenSSH configuration (`sshd_config`, `ssh_config`) is read by a parser:
+  `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms` (and the
+  older and related names) and `Ciphers`, in `Host` and `Match` blocks. A
+  list that replaces the defaults is judged as a whole; `+` and `^` lists
+  report what they add and keep the defaults; a `-` list is reported only
+  when it removes every hybrid key exchange (`pqc-blocked-by-config`).
+  Findings have `software` `openssh` and the block as `scope`.
 - New rule `ssh-host-key-verification-disabled` (high, CWE-322): an SSH
   client that accepts any host key. It reports `StrictHostKeyChecking` set
   to `no` or `off` (on a command line, in `ssh_config`, or in a library that
@@ -78,6 +85,9 @@ is removed or its meaning changes.
   says nothing, the function it is in can make it `non-security`
   (`cache_key()`, `fingerprint()`), never `security`. `cnonce`, `csrf` and
   `xsrf` are security words.
+- OpenSSH lists that remove algorithms (`KexAlgorithms -diffie-hellman-group1-sha1`,
+  `PubkeyAcceptedAlgorithms -ssh-rsa`) are no longer reported as using them,
+  and commented-out settings of a parsed file are not reported.
 - `pqc-blocked-by-config` no longer matches a variable named `groups` or
   `curves` in code (`groups = load_groups(user)`) or in a file about
   something else (`Groups = admins:operators`): `Groups =` and `Curves =`

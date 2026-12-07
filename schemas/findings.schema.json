@@ -464,7 +464,8 @@
             "nginx",
             "apache",
             "haproxy",
-            "openssl"
+            "openssl",
+            "openssh"
           ],
           "description": "The software the file configures."
         },
@@ -496,11 +497,11 @@
           "items": {
             "type": "string"
           },
-          "description": "The key-exchange groups the directive allows, in order."
+          "description": "The key-exchange groups (methods, in OpenSSH) the directive names, in order."
         },
         "hybrid": {
           "type": "boolean",
-          "description": "Whether those groups include a hybrid or post-quantum one."
+          "description": "Whether the directive leaves a hybrid or post-quantum key exchange enabled. Absent when it only adds to defaults that the file does not show."
         }
       },
       "required": [

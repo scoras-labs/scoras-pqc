@@ -2,8 +2,9 @@
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
 //! Dedicated parsers for the TLS settings of server configuration files:
-//! nginx, Apache httpd and HAProxy, and of the OpenSSL configuration file
-//! they inherit from (`openssl.cnf`). Each parser reads the directives that
+//! nginx, Apache httpd and HAProxy, of the OpenSSL configuration file they
+//! inherit from (`openssl.cnf`), and for the algorithm lists of OpenSSH
+//! (`sshd_config`, `ssh_config`). Each parser reads the directives that
 //! set protocol versions, key-exchange groups and cipher strings, with the
 //! syntax of its software (blocks, containers, sections, quoting, comments),
 //! and says what the directive leaves enabled: whether the server can still
@@ -20,6 +21,7 @@ pub mod cnf;
 pub mod haproxy;
 pub mod nginx;
 pub mod openssl;
+pub mod ssh;
 
 use crate::algorithms;
 use crate::catalog;
@@ -37,6 +39,16 @@ pub enum Setting {
     Groups(Vec<String>),
     /// The broken ciphers a cipher string turns on (possibly none).
     Ciphers(Vec<&'static str>),
+    /// Key-exchange methods added to the defaults of the software, or put
+    /// ahead of them: the defaults stay.
+    KeyExchange(Vec<String>),
+    /// Every hybrid post-quantum key exchange is removed from the defaults.
+    NoHybrid,
+    /// The signature algorithms a list enables.
+    Signatures(Vec<String>),
+    /// A list that only removes algorithms from the defaults: what it
+    /// names is not in use.
+    Removes,
 }
 
 impl Setting {
@@ -45,8 +57,20 @@ impl Setting {
     fn takes_over(&self) -> &'static [&'static str] {
         match self {
             Self::Protocols(_) => &["tls-legacy-version"],
-            Self::Groups(_) => &["pqc-blocked-by-config", "ecdh-dh", "ecdsa-eddsa-dsa"],
+            Self::Groups(_) | Self::KeyExchange(_) => {
+                &["pqc-blocked-by-config", "ecdh-dh", "ecdsa-eddsa-dsa"]
+            }
             Self::Ciphers(_) => &["weak-cipher", "weak-hash", "ecb-mode"],
+            Self::Signatures(_) => &["rsa", "ecdsa-eddsa-dsa"],
+            Self::NoHybrid | Self::Removes => &[
+                "pqc-blocked-by-config",
+                "ecdh-dh",
+                "ecdsa-eddsa-dsa",
+                "rsa",
+                "weak-cipher",
+                "weak-hash",
+                "ecb-mode",
+            ],
         }
     }
 }
@@ -58,6 +82,7 @@ pub enum Software {
     Apache,
     Haproxy,
     Openssl,
+    Openssh,
 }
 
 impl Software {
@@ -67,6 +92,7 @@ impl Software {
             Self::Apache => "apache",
             Self::Haproxy => "haproxy",
             Self::Openssl => "openssl",
+            Self::Openssh => "openssh",
         }
     }
 }
@@ -102,6 +128,10 @@ pub fn may_configure_tls(text: &str) -> bool {
         "Curves",
         "Protocol",
         "CipherString",
+        // Algorithm lists of OpenSSH.
+        "Algorithms",
+        "KeyTypes",
+        "Ciphers",
     ]
     .iter()
     .any(|m| text.contains(m))
@@ -113,6 +143,7 @@ pub fn directives(text: &str) -> Vec<Directive> {
     d.extend(apache::directives(text));
     d.extend(haproxy::directives(text));
     d.extend(cnf::directives(text));
+    d.extend(ssh::directives(text));
     d
 }
 
@@ -194,7 +225,10 @@ fn setting(d: &Directive, s: &Setting) -> ConfigSetting {
             out.hybrid = Some(g.iter().any(|g| openssl::is_post_quantum_group(g)));
             out.groups.clone_from(g);
         }
-        Setting::Ciphers(_) => {}
+        // What the defaults add to these methods is not in the file.
+        Setting::KeyExchange(g) => out.groups.clone_from(g),
+        Setting::NoHybrid => out.hybrid = Some(false),
+        Setting::Ciphers(_) | Setting::Signatures(_) | Setting::Removes => {}
     }
     out
 }
@@ -232,9 +266,7 @@ fn findings(
             }
         }
         Setting::Groups(groups) => {
-            let classical = groups
-                .iter()
-                .find_map(|g| algorithms::lookup(g, Primitive::KeyEstablishment));
+            let classical = groups.iter().find_map(|g| ssh::key_exchange(g));
             // The algorithm goes on the key exchange only, so the inventory
             // counts the line once.
             let mut kex = base(c, context, d, "ecdh-dh", line);
@@ -250,6 +282,29 @@ fn findings(
                 if let Some(r) = algorithms::lookup(first, Primitive::Cipher) {
                     r.apply(&mut f);
                 }
+                out.push(f);
+            }
+        }
+        Setting::KeyExchange(methods) => {
+            if let Some(r) = methods.iter().find_map(|m| ssh::key_exchange(m)) {
+                let mut f = base(c, context, d, "ecdh-dh", line);
+                r.apply(&mut f);
+                out.push(f);
+            }
+        }
+        Setting::NoHybrid => out.push(base(c, context, d, "pqc-blocked-by-config", line)),
+        Setting::Removes => {}
+        Setting::Signatures(names) => {
+            // One finding for the list, named after the algorithm that is
+            // in the worst state today: DSA, then RSA, then the first.
+            let known: Vec<_> = names.iter().filter_map(|n| ssh::signature(n)).collect();
+            let worst = ["DSA", "RSA"]
+                .iter()
+                .find_map(|a| known.iter().find(|r| r.algorithm.name == *a))
+                .or(known.first());
+            if let Some(r) = worst {
+                let mut f = base(c, context, d, "ecdsa-eddsa-dsa", line);
+                r.apply(&mut f);
                 out.push(f);
             }
         }
@@ -498,6 +553,75 @@ Groups = X25519:P-256
         let mut f = Vec::new();
         crate::scan::scan_text(&c, "groups = load_groups(user)\n", &mut f);
         assert_eq!(summary(&f), []);
+    }
+
+    #[test]
+    fn openssh_configuration() {
+        let text = "\
+Port 22
+KexAlgorithms curve25519-sha256,diffie-hellman-group14-sha256
+HostKeyAlgorithms ssh-ed25519,ssh-rsa
+PubkeyAcceptedAlgorithms -ssh-rsa,ssh-dss
+Ciphers aes256-gcm@openssh.com,3des-cbc
+# HostKeyAlgorithms ssh-dss
+
+Match User backup
+    KexAlgorithms +diffie-hellman-group14-sha256
+    KexAlgorithms -diffie-hellman-group1-sha1,diffie-hellman-group14-sha1
+";
+        let f = run("etc/ssh/sshd_config", text);
+        assert_eq!(
+            summary(&f),
+            [
+                (2, "ecdh-dh", Detection::Parsed),
+                (2, "pqc-blocked-by-config", Detection::Parsed),
+                (3, "ecdsa-eddsa-dsa", Detection::Parsed),
+                (5, "weak-cipher", Detection::Parsed),
+                // Added to the defaults: in use, and the defaults stay.
+                (9, "ecdh-dh", Detection::Parsed),
+            ]
+        );
+        let algorithm = |line: usize, rule: &str| {
+            f.iter()
+                .find(|f| f.line == Some(line) && f.rule == rule)
+                .and_then(|f| f.asset.as_ref())
+                .and_then(|a| a.algorithm.clone())
+        };
+        assert_eq!(algorithm(2, "ecdh-dh").as_deref(), Some("X25519"));
+        // The list is named after the algorithm in the worst state.
+        assert_eq!(algorithm(3, "ecdsa-eddsa-dsa").as_deref(), Some("RSA"));
+        assert_eq!(algorithm(9, "ecdh-dh").as_deref(), Some("DH"));
+        let cfg = f
+            .iter()
+            .find(|f| f.line == Some(9))
+            .and_then(|f| f.config.as_ref())
+            .unwrap();
+        assert_eq!(cfg.software, "openssh");
+        assert_eq!(cfg.directive, "KexAlgorithms");
+        assert_eq!(cfg.scope.as_deref(), Some("Match User backup"));
+        assert_eq!(cfg.groups, ["diffie-hellman-group14-sha256"]);
+        assert_eq!(cfg.hybrid, None);
+
+        let text = "\
+Host *
+    KexAlgorithms mlkem768x25519-sha256,curve25519-sha256
+
+Host old.example.com
+    KexAlgorithms -sntrup761x25519*,mlkem768x25519*
+";
+        let f = run("home/.ssh/config.conf", text);
+        assert_eq!(
+            summary(&f),
+            [
+                (2, "pqc-adoption", Detection::Parsed),
+                (5, "pqc-blocked-by-config", Detection::Parsed),
+            ]
+        );
+        assert_eq!(f[0].config.as_ref().unwrap().hybrid, Some(true));
+        let blocked = f.iter().find(|f| f.line == Some(5)).unwrap();
+        let cfg = blocked.config.as_ref().unwrap();
+        assert_eq!(cfg.scope.as_deref(), Some("Host old.example.com"));
+        assert_eq!(cfg.hybrid, Some(false));
     }
 
     #[test]
