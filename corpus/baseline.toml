@@ -1,0 +1,12 @@
+# The score that a set of the corpus may not fall below, beyond the tolerance
+# (0.02 is two percentage points). tests/corpus.rs fails when it does.
+#
+# `SCORAS_PQC_BLESS=1 cargo test --test corpus` raises these numbers when
+# detection improves and never lowers them. Accepting a lower score is an
+# edit by hand, with the reason in the pull request: the corpus grew, or a
+# finding that was counted as right turned out to be wrong.
+tolerance = 0.02
+
+[set.calibration]
+precision = 0.9265
+recall = 0.7079

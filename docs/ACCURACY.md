@@ -174,4 +174,4 @@ cargo test --test corpus -- --nocapture                # the tables and every di
 SCORAS_PQC_BLESS=1 cargo test --test corpus            # rewrite this document
 ```
 
-`tests/corpus.rs` fails when this document and the corpus disagree, so a change in detection that moves a number shows in the same pull request.
+`tests/corpus.rs` fails when this document and the corpus disagree, so a change in detection that moves a number shows in the same pull request. It also fails when the precision or the recall of the `calibration` set falls below the score recorded in [corpus/baseline.toml](../corpus/baseline.toml) by more than the tolerance set there.
