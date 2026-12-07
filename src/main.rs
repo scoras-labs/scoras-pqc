@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use clap::Parser;
 use cli::{Cli, Command, FailOn, ScanArgs, TlsArgs};
+use scoras_pqc::baseline::Baseline;
 use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
 use scoras_pqc::model::{Context, Finding, Severity};
@@ -189,6 +190,34 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         .map(|(_, s)| s.filter(&mut result.findings))
         .sum();
     let in_code: usize = result.suppressions.iter().map(|s| s.findings.len()).sum();
+
+    // Baselines: write one from this run's findings (before any baseline is
+    // applied), then leave out the findings the given baseline accepts.
+    let generated_at = clock::now_rfc3339();
+    let mut written_extra = Vec::new();
+    if let Some(path) = &args.write_baseline {
+        let b = Baseline::from_findings(&result.findings, &generated_at);
+        if let Err(e) = std::fs::write(path, b.to_json()) {
+            return fail(format!("cannot write baseline {}: {e}", path.display()));
+        }
+        written_extra.push(path.clone());
+    }
+    let baseline_source: Option<(PathBuf, String)> = match &args.baseline {
+        Some(p) => Some((p.clone(), p.display().to_string())),
+        None => cfg.and_then(|c| c.baseline.clone()),
+    };
+    let mut applied = None;
+    if let Some((path, shown)) = &baseline_source {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) => return fail(format!("cannot read baseline {}: {e}", path.display())),
+        };
+        let b = match Baseline::parse(&text) {
+            Ok(b) => b,
+            Err(e) => return fail(format!("{}: {e}", path.display())),
+        };
+        applied = Some((shown.as_str(), b.apply(&mut result.findings)));
+    }
     if !args.quiet {
         for s in &result.suppressions {
             let at = format!("{}:{}", s.file, s.line);
@@ -209,7 +238,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     let root = args.root.display().to_string();
     let report = ScanReport {
         root: &root,
-        generated_at: clock::now_rfc3339(),
+        generated_at,
         files_scanned: result.files_scanned,
         files_skipped: result.files_skipped,
         files_ignored: result.files_ignored,
@@ -217,11 +246,15 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         gitignore: result.gitignore,
         config: cfg.map(|c| c.shown.as_str()),
         suppressions: &result.suppressions,
+        baseline: applied,
         duration_secs: result.duration.as_secs_f64(),
         findings: &result.findings,
     };
     let written = match output::write_scan(&report, &format, &out_dir, lang) {
-        Ok(w) => w,
+        Ok(mut w) => {
+            w.extend(written_extra);
+            w
+        }
         Err(e) => {
             return fail(format!(
                 "cannot write reports to {}: {e}",
@@ -246,6 +279,19 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
                 ]
             )
         );
+        if let Some((file, a)) = applied {
+            out!(
+                "{}",
+                fill(
+                    m.baseline_value,
+                    &[
+                        ("file", &file),
+                        ("known", &a.known),
+                        ("missing", &a.not_reported)
+                    ]
+                )
+            );
+        }
         print_written(&written, m);
     }
     exit_for(&result.findings, fail_on, all_contexts, m)

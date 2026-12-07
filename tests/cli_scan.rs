@@ -441,6 +441,64 @@ fn inline_suppressions_need_a_reason_and_expire() {
 }
 
 #[test]
+fn baseline_reports_only_new_findings() {
+    let t = Tree::new("baseline");
+    let base = t.root().join("pqc-baseline.json");
+    let base_arg = base.to_str().unwrap();
+    // Accept today's findings; the baseline file sits inside the root and
+    // must not produce findings itself.
+    assert_eq!(code(&t.scan(&["-q", "--write-baseline", base_arg])), 0);
+    let b: Value = serde_json::from_str(&std::fs::read_to_string(&base).unwrap()).unwrap();
+    assert_eq!(b["kind"], "scoras-pqc-baseline");
+    let accepted = b["entries"].as_array().unwrap().len();
+    assert!(accepted > 0);
+    let o = t.scan(&[
+        "--format",
+        "json,md",
+        "--baseline",
+        base_arg,
+        "--fail-on",
+        "low",
+    ]);
+    assert_eq!(
+        code(&o),
+        0,
+        "nothing new: {}",
+        String::from_utf8_lossy(&o.stdout)
+    );
+    let j = t.json();
+    assert_eq!(j["findings"].as_array().unwrap().len(), 0);
+    assert_eq!(j["summary"]["baseline"]["findings_known"], accepted);
+    assert_eq!(j["summary"]["baseline"]["entries_not_reported"], 0);
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    assert!(md.contains("| Baseline | `"), "{md}");
+    // A new finding fails the gate; a removed file shows as not reported.
+    std::fs::write(t.root().join("src/new.py"), "k = RSA.generate(2048)\n").unwrap();
+    std::fs::remove_file(t.root().join("legacy/old.py")).unwrap();
+    assert_eq!(
+        code(&t.scan(&["-q", "--baseline", base_arg, "--fail-on", "high"])),
+        1
+    );
+    let j = t.json();
+    let files: Vec<&str> = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["file"].as_str().unwrap())
+        .collect();
+    assert_eq!(files, ["src/new.py"]);
+    assert_eq!(j["summary"]["baseline"]["entries_not_reported"], 1);
+    // From the configuration file too; a missing baseline is an error.
+    write_config(&t, "[scan]\nbaseline = \"pqc-baseline.json\"\n");
+    assert_eq!(code(&t.scan(&["-q"])), 0);
+    assert_eq!(t.json()["summary"]["baseline"]["file"], "pqc-baseline.json");
+    assert_eq!(
+        code(&t.scan(&["-q", "--baseline", "/nonexistent/b.json"])),
+        2
+    );
+}
+
+#[test]
 fn quiet_prints_nothing_on_success() {
     let t = Tree::new("quiet");
     let o = t.scan(&["-q"]);

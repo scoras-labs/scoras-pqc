@@ -111,6 +111,9 @@ struct ScanSummary<'a> {
     config: Option<&'a str>,
     /// Findings suppressed by inline markers (see `suppressions`).
     findings_suppressed_in_code: usize,
+    /// Baseline in effect and what it left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    baseline: Option<JsonBaseline<'a>>,
     by_severity: BySeverity,
     /// Findings per context; only `production` counts for `--fail-on` by
     /// default.
@@ -152,6 +155,15 @@ struct ScanJson<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     suppressions: Vec<JsonSuppression<'a>>,
     disclaimer: &'static str,
+}
+
+#[derive(Serialize)]
+struct JsonBaseline<'a> {
+    file: &'a str,
+    /// Findings left out because the baseline accepts them.
+    findings_known: usize,
+    /// Baseline entries that no finding of this run matches.
+    entries_not_reported: usize,
 }
 
 #[derive(Serialize)]
@@ -201,6 +213,11 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             gitignore_applied: r.gitignore == crate::scan::Gitignore::Applied,
             config: r.config,
             findings_suppressed_in_code: r.suppressions.iter().map(|s| s.findings.len()).sum(),
+            baseline: r.baseline.map(|(file, a)| JsonBaseline {
+                file,
+                findings_known: a.known,
+                entries_not_reported: a.not_reported,
+            }),
             by_severity: by_severity(r.findings),
             by_context: by_context(r.findings),
             by_quantum_status: quantum_counts(r.findings),

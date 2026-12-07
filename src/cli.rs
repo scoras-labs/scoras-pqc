@@ -119,6 +119,15 @@ pub struct ScanArgs {
     #[arg(long)]
     pub no_config: bool,
 
+    /// Leave out the findings this baseline file accepts; --fail-on then
+    /// counts only new findings.
+    #[arg(long, value_name = "FILE")]
+    pub baseline: Option<PathBuf>,
+
+    /// Write a baseline file that accepts every finding of this run.
+    #[arg(long, value_name = "FILE")]
+    pub write_baseline: Option<PathBuf>,
+
     /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
     #[arg(long, value_name = "LANG")]
     pub lang: Option<Lang>,

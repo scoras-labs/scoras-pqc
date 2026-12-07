@@ -59,6 +59,7 @@ struct ScanToml {
     out: Option<String>,
     lang: Option<String>,
     ignore_file: Option<String>,
+    baseline: Option<String>,
     exclude: Option<Vec<String>>,
     gitignore: Option<bool>,
     contexts: Option<BTreeMap<String, Vec<String>>>,
@@ -78,6 +79,8 @@ pub struct Config {
     pub out: Option<PathBuf>,
     pub lang: Option<Lang>,
     pub ignore_file: Option<PathBuf>,
+    /// Baseline file to apply, and the value as written (for reports).
+    pub baseline: Option<(PathBuf, String)>,
     /// Extra ignore-file entries.
     pub exclude: Vec<String>,
     pub gitignore: Option<bool>,
@@ -153,6 +156,9 @@ pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
     }
     if let Some(v) = s.ignore_file {
         c.ignore_file = Some(project_path(dir, "ignore_file", &v)?);
+    }
+    if let Some(v) = s.baseline {
+        c.baseline = Some((project_path(dir, "baseline", &v)?, v));
     }
     if let Some(map) = s.contexts {
         for key in map.keys() {
@@ -244,6 +250,7 @@ format = ["md", "json", "csv"]
 out = "build/pqc"
 lang = "pt"
 ignore_file = "config/pqc.ignore"
+baseline = "pqc-baseline.json"
 exclude = ["legacy/", "rule:weak-hash docs/**"]
 gitignore = false
 
@@ -259,6 +266,10 @@ production = ["src/examples_runtime/**"]
         assert_eq!(c.out, Some(d.join("build/pqc")));
         assert_eq!(c.lang, Some(Lang::Pt));
         assert_eq!(c.ignore_file, Some(d.join("config/pqc.ignore")));
+        assert_eq!(
+            c.baseline,
+            Some((d.join("pqc-baseline.json"), "pqc-baseline.json".into()))
+        );
         assert_eq!(c.exclude, ["legacy/", "rule:weak-hash docs/**"]);
         assert_eq!(c.gitignore, Some(false));
         let order: Vec<Context> = c.contexts.iter().map(|(ctx, _)| *ctx).collect();
@@ -300,6 +311,7 @@ production = ["src/examples_runtime/**"]
             ("[scan]\nout = \"../x\"\n", "relative path"),
             ("[scan]\nout = \"a/../../x\"\n", "relative path"),
             ("[scan]\nignore_file = \"\"\n", "relative path"),
+            ("[scan]\nbaseline = \"../b.json\"\n", "relative path"),
         ];
         for (text, want) in cases {
             let e = parse(text, &d).unwrap_err();

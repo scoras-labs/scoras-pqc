@@ -88,6 +88,10 @@ scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
 
 # Barrar um pipeline de CI: código de saída 1 se houver achado de prioridade alta
 scoras-pqc scan --root . --fail-on high
+
+# Em base de código existente: aceitar os achados de hoje e barrar só os novos
+scoras-pqc scan --root . --write-baseline pqc-baseline.json
+scoras-pqc scan --root . --baseline pqc-baseline.json --fail-on high
 ```
 
 ## Como funciona

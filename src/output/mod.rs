@@ -84,6 +84,8 @@ pub struct ScanReport<'a> {
     pub config: Option<&'a str>,
     /// Inline markers and what the active ones suppressed.
     pub suppressions: &'a [crate::scan::suppress::Suppression],
+    /// Baseline in effect: the file as given, and what it did.
+    pub baseline: Option<(&'a str, crate::baseline::Applied)>,
     pub duration_secs: f64,
     pub findings: &'a [Finding],
 }

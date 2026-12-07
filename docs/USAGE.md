@@ -10,6 +10,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 - [Output files](#output-files)
 - [Ignoring findings (.pqcignore)](#ignoring-findings-pqcignore)
 - [Suppressing a finding in code](#suppressing-a-finding-in-code)
+- [Baselines](#baselines)
 - [Configuration file (.scoras-pqc.toml)](#configuration-file-scoras-pqctoml)
 - [Severity, priority and `--fail-on`](#severity-priority-and---fail-on)
 - [Language](#language)
@@ -34,7 +35,8 @@ help.
 ```text
 scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
                 [--fail-on-all-contexts] [--ignore FILE | --no-ignore]
-                [--no-gitignore] [--no-config] [--lang en|pt] [-q]
+                [--no-gitignore] [--no-config] [--baseline FILE]
+                [--write-baseline FILE] [--lang en|pt] [-q]
 ```
 
 | Option | Default | Description |
@@ -48,6 +50,8 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 | `--no-ignore` | off | Apply no ignore rules at all: no ignore file, no `exclude` entries from the configuration, no [inline suppressions](#suppressing-a-finding-in-code). |
 | `--no-gitignore` | off | Also scan files that `.gitignore` excludes (see [What is skipped](#what-is-skipped)). |
 | `--no-config` | off | Do not read `.scoras-pqc.toml` (see [Configuration file](#configuration-file-scoras-pqctoml)). |
+| `--baseline FILE` | none | Leave out the findings this baseline accepts; `--fail-on` then counts only new findings (see [Baselines](#baselines)). |
+| `--write-baseline FILE` | none | Write a baseline that accepts every finding of this run. |
 | `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
 | `-q`, `--quiet` | off | Print nothing on success; errors still go to stderr. |
 
@@ -78,6 +82,8 @@ which covers MCP and agent configuration such as `mcp.json`); whole-file rules
 - Lines longer than 2,000 bytes (minified code, embedded blobs).
 - Symbolic links are not followed.
 - Paths matched by ignore-file globs: counted as *excluded* and never read.
+- Baseline files (JSON whose `kind` is `scoras-pqc-baseline`): they name
+  rules and would match them.
 - Inside a Git repository, what `.gitignore` files exclude, at every level and
   in parent directories up to the repository root, as Git applies them.
   Global excludes (`core.excludesFile`) and `.git/info/exclude` are not used,
@@ -276,6 +282,34 @@ rules, reason, expiry, status, findings), and `findings.json` has a
 `suppressions` array with the suppressed findings (fingerprints included) and
 `summary.findings_suppressed_in_code`. `--no-ignore` applies no marker.
 
+## Baselines
+
+A baseline accepts the findings that exist today, so that a scan reports only
+what is new. It lets a team adopt `--fail-on` on an existing code base
+without failing on the first day, and then work the list down:
+
+```sh
+scoras-pqc scan --write-baseline pqc-baseline.json     # accept today's findings; commit the file
+scoras-pqc scan --baseline pqc-baseline.json --fail-on high   # in CI: fail only on new findings
+```
+
+- Matching uses only each finding's [fingerprint](#fingerprints): moving code
+  keeps a finding matched; changing the flagged text makes it new.
+- The file is JSON (`"kind": "scoras-pqc-baseline"`) with one entry per
+  finding: `fingerprint`, plus `rule`, `file` and `line` for people
+  reviewing it. Review changes to it like code.
+- `--write-baseline` accepts the findings left after the ignore file and
+  inline suppressions, before any `--baseline` is applied, so both flags can
+  be used in one run to refresh it.
+- The report says how many findings the baseline left out and how many of
+  its entries no finding matches any more (fixed, removed, suppressed or
+  changed); `summary.baseline` in JSON has `file`, `findings_known` and
+  `entries_not_reported`.
+- `baseline = "pqc-baseline.json"` in the
+  [configuration file](#configuration-file-scoras-pqctoml) applies one
+  without the flag. Writing a baseline is only ever done with the flag.
+- A missing or invalid baseline file is an error (exit code 2).
+
 ## Configuration file (.scoras-pqc.toml)
 
 `scan` reads `.scoras-pqc.toml` from the scan root or, inside a Git
@@ -293,6 +327,7 @@ format = ["md", "json", "csv"]   # --format
 out = "build/pqc-report"         # --out, relative to this file
 lang = "pt"                      # --lang
 ignore_file = "config/pqc.ignore" # --ignore, relative to this file
+baseline = "pqc-baseline.json"   # --baseline, relative to this file
 gitignore = true                 # false is --no-gitignore
 # Extra ignore-file entries, same syntax as .pqcignore
 exclude = ["legacy/", "rule:weak-hash docs/**"]
@@ -313,7 +348,7 @@ being scanned, so `scan` does not trust it:
   `targets`, `hosts` or `endpoints` key anywhere, is an error. Hosts for `tls`
   come only from command-line arguments, so a repository cannot make a CI job
   probe a network. `tls` does not read the file at all.
-- **Paths stay inside its directory.** `out` and `ignore_file` are relative to
+- **Paths stay inside its directory.** `out`, `ignore_file` and `baseline` are relative to
   the file; an absolute path, a `..` component or a symbolic link that leads
   outside is an error, so a repository cannot make a CI job write reports
   elsewhere.
@@ -449,9 +484,11 @@ incomplete run must never look like a clean policy result. `--help` and
 
 ## Continuous integration
 
-Run `scan` on every change and keep the reports as build artifacts. Start
-without `--fail-on` to see the baseline, add a reviewed `.pqcignore`, then turn
-on `--fail-on high`.
+Run `scan` on every change and keep the reports as build artifacts. On an
+existing code base, commit a [baseline](#baselines) and run with
+`--baseline pqc-baseline.json --fail-on high`, so only new findings fail the
+build; keep reviewed exceptions in `.pqcignore` or as
+[inline suppressions](#suppressing-a-finding-in-code).
 
 **GitHub Actions**
 

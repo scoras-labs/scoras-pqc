@@ -47,6 +47,12 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- Baselines: `scan --write-baseline FILE` accepts every finding of the run;
+  `scan --baseline FILE` (or `baseline` in `.scoras-pqc.toml`) leaves out
+  the findings it accepts, so `--fail-on` counts only new ones. Matching
+  uses fingerprints. The report and `summary.baseline` in JSON give the
+  findings left out and the entries no longer reported. Baseline files are
+  not scanned.
 - Inline suppressions: `scoras-pqc: ignore[rule,...] reason="..."
   until=YYYY-MM-DD` after a comment opener silences those rules on its line
   (or on the next line when the comment stands alone). The reason is
@@ -61,7 +67,8 @@ is removed or its meaning changes.
   extra `exclude` entries, `.gitignore` use and path globs per context. Found
   at the scan root or, inside a Git repository, in the nearest parent up to
   the repository root; arguments take precedence; `--no-config` skips it. It
-  cannot set network targets, its paths cannot leave its directory, and
+  cannot set network targets, its paths (`out`, `ignore_file`, `baseline`)
+  cannot leave its directory, and
   unknown keys are errors. The report names the file in effect
   (`summary.config` in JSON).
 - `.scoras-pqcignore` is accepted as a second name for `.pqcignore`; having

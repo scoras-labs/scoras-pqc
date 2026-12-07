@@ -88,6 +88,10 @@ scoras-pqc tls example.com example.org:8443 --out report
 
 # Gate a CI pipeline: exit 1 when a high-priority finding exists
 scoras-pqc scan --root . --fail-on high
+
+# On an existing code base: accept today's findings, then fail only on new ones
+scoras-pqc scan --root . --write-baseline pqc-baseline.json
+scoras-pqc scan --root . --baseline pqc-baseline.json --fail-on high
 ```
 
 Try it on the bundled demo project:

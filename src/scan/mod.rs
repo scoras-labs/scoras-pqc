@@ -151,6 +151,7 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(c) = candidates.get(i) else { break };
                     match std::fs::read(&c.path) {
+                        Ok(bytes) if crate::baseline::is_baseline(&bytes) => {}
                         Ok(bytes) if !is_binary(&bytes) => {
                             scanned.fetch_add(1, Ordering::Relaxed);
                             let text = String::from_utf8_lossy(&bytes);

@@ -340,7 +340,20 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
     }];
     let config = r.config.map_or_else(|| m.none.to_string(), code);
     let in_code: usize = r.suppressions.iter().map(|s| s.findings.len()).sum();
-    let rows: [(&str, String); 11] = [
+    let baseline = r.baseline.map_or_else(
+        || m.none.to_string(),
+        |(file, a)| {
+            fill(
+                m.baseline_value,
+                &[
+                    ("file", &code(file)),
+                    ("known", &a.known),
+                    ("missing", &a.not_reported),
+                ],
+            )
+        },
+    );
+    let rows: [(&str, String); 12] = [
         (m.target, code(r.root)),
         (m.generated, r.generated_at.clone()),
         (m.version, format!("{TOOL_NAME} {VERSION}")),
@@ -349,6 +362,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         (m.files_ignored, r.files_ignored.to_string()),
         (m.findings_ignored, r.findings_ignored.to_string()),
         (m.findings_suppressed_in_code, in_code.to_string()),
+        (m.baseline, baseline),
         (m.gitignore, gitignore.to_string()),
         (m.config, config),
         (m.duration, format!("{:.2} s", r.duration_secs)),
