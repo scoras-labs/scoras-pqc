@@ -212,7 +212,7 @@ Um arquivo cita um algoritmo pós-quântico, mas nunca o chama.
 - Severidade: Média · CWE: nenhum · Comando: `scan`
 - Família: `pqc.claim` · Confiança: Baixa
 - Fixtures: [`tests/fixtures/rules/fake-pqc/`](../../tests/fixtures/rules/fake-pqc/)
-- Correção: O arquivo cita ML-KEM, ML-DSA, SLH-DSA, FN-DSA ou seus antecessores, mas não tem chamada de encapsulamento, geração de chave, assinatura ou grupo híbrido. Confirme que o caminho pós-quântico realmente executa (vetores de teste oficiais, interoperabilidade com uma implementação independente) ou corrija a alegação.
+- Correção: O arquivo cita ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC ou seus antecessores, mas não tem chamada de encapsulamento, geração de chave, assinatura ou grupo híbrido. Confirme que o caminho pós-quântico realmente executa (vetores de teste oficiais, interoperabilidade com uma implementação independente) ou corrija a alegação.
 - Referências: [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
 
 

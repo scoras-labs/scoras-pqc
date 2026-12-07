@@ -53,6 +53,16 @@ title = "FIPS 205, Stateless Hash-Based Digital Signature Standard"
 url = "https://csrc.nist.gov/pubs/fips/205/final"
 consulted = "2026-12-06"
 
+[sources.nist-pqc]
+title = "NIST Post-Quantum Cryptography Standardization (project page; FIPS 206 for FN-DSA in development)"
+url = "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization"
+consulted = "2026-12-07"
+
+[sources.nist-hqc]
+title = "NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption (2025-03-11)"
+url = "https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption"
+consulted = "2026-12-07"
+
 [sources.fips186-5]
 title = "FIPS 186-5, Digital Signature Standard (DSS)"
 url = "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf"
@@ -278,6 +288,18 @@ quantum = "safe"
 classical = "acceptable"
 sources = ["fips203"]
 
+[[algorithm]]
+name = "HQC"
+primitive = "key-establishment"
+variants = [
+  { alias = "HQC-128", parameter = "HQC-128" },
+  { alias = "HQC-192", parameter = "HQC-192" },
+  { alias = "HQC-256", parameter = "HQC-256" },
+]
+quantum = "safe"
+sources = ["nist-hqc", "ir8547"]
+note = { en = "Selected by NIST in 2025 as a second post-quantum KEM, as a backup to ML-KEM; its standard (FIPS 207) was not final when consulted, so it is not yet approved.", pt = "Escolhido pelo NIST em 2025 como segundo KEM pós-quântico, reserva do ML-KEM; o padrão (FIPS 207) não estava final na consulta, então ainda não é aprovado." }
+
 # ---------------------------------------------------------------- signatures
 
 [[algorithm]]
@@ -388,9 +410,37 @@ sources = ["fips204"]
 [[algorithm]]
 name = "SLH-DSA"
 primitive = "signature"
+variants = [
+  { alias = "SLH-DSA-SHA2-128s", parameter = "SLH-DSA-SHA2-128s" },
+  { alias = "SLH-DSA-SHA2-128f", parameter = "SLH-DSA-SHA2-128f" },
+  { alias = "SLH-DSA-SHA2-192s", parameter = "SLH-DSA-SHA2-192s" },
+  { alias = "SLH-DSA-SHA2-192f", parameter = "SLH-DSA-SHA2-192f" },
+  { alias = "SLH-DSA-SHA2-256s", parameter = "SLH-DSA-SHA2-256s" },
+  { alias = "SLH-DSA-SHA2-256f", parameter = "SLH-DSA-SHA2-256f" },
+  { alias = "SLH-DSA-SHAKE-128s", parameter = "SLH-DSA-SHAKE-128s" },
+  { alias = "SLH-DSA-SHAKE-128f", parameter = "SLH-DSA-SHAKE-128f" },
+  { alias = "SLH-DSA-SHAKE-192s", parameter = "SLH-DSA-SHAKE-192s" },
+  { alias = "SLH-DSA-SHAKE-192f", parameter = "SLH-DSA-SHAKE-192f" },
+  { alias = "SLH-DSA-SHAKE-256s", parameter = "SLH-DSA-SHAKE-256s" },
+  { alias = "SLH-DSA-SHAKE-256f", parameter = "SLH-DSA-SHAKE-256f" },
+]
 quantum = "safe"
 classical = "acceptable"
 sources = ["fips205"]
+
+[[algorithm]]
+name = "FN-DSA"
+primitive = "signature"
+aliases = ["Falcon"]
+variants = [
+  { alias = "FN-DSA-512", parameter = "FN-DSA-512" },
+  { alias = "FN-DSA-1024", parameter = "FN-DSA-1024" },
+  { alias = "Falcon-512", parameter = "FN-DSA-512" },
+  { alias = "Falcon-1024", parameter = "FN-DSA-1024" },
+]
+quantum = "safe"
+sources = ["nist-pqc"]
+note = { en = "Falcon, to be published by NIST as FN-DSA in FIPS 206; the standard was in development when consulted, so it is not yet approved.", pt = "Falcon, que o NIST vai publicar como FN-DSA no FIPS 206; o padrão estava em desenvolvimento na consulta, então ainda não é aprovado." }
 
 # ---------------------------------------------------------------- ciphers
 

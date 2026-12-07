@@ -108,6 +108,41 @@ fn context_table(s: &mut String, findings: &[Finding], m: &Messages) {
     let _ = writeln!(s, "\n{}", fill(m.outside_note, &[("n", &outside)]));
 }
 
+/// The cryptographic inventory: one row per algorithm, post-quantum and
+/// hybrid first.
+fn inventory_section(s: &mut String, findings: &[Finding], m: &Messages) {
+    let rows = super::inventory(findings);
+    if rows.is_empty() {
+        return;
+    }
+    let _ = writeln!(s, "\n## {}\n\n{}\n", m.inventory_heading, m.inventory_note);
+    let _ = writeln!(
+        s,
+        "| {} | {} | {} | {} | {} | {} |\n|---|---|---|---|---:|---:|",
+        m.algorithm, m.primitive, m.quantum_status, m.parameters, m.findings, m.locations
+    );
+    for r in rows {
+        let status = r.quantum_status.map(|q| m.quantum_label(q)).unwrap_or("–");
+        let params = if r.parameters.is_empty() {
+            "–".to_string()
+        } else {
+            r.parameters
+                .iter()
+                .map(|p| cell(p))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = writeln!(
+            s,
+            "| {} | `{}` | {status} | {params} | {} | {} |",
+            cell(&r.algorithm),
+            r.primitive.as_str(),
+            r.findings,
+            r.locations
+        );
+    }
+}
+
 /// A findings table; outside production code it adds a context column.
 fn findings_table(
     s: &mut String,
@@ -281,6 +316,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         let _ = writeln!(s, "\n{}", m.no_findings);
     } else {
         let more_in = format!("`{}`, `{}`", files::SCAN_JSON, files::SCAN_CSV);
+        inventory_section(&mut s, r.findings, m);
         let (inside, outside): (Vec<&Finding>, Vec<&Finding>) =
             r.findings.iter().partition(|f| f.in_production());
         if !inside.is_empty() {

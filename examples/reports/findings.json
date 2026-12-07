@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T03:03:04Z",
+  "generated_at": "2026-12-07T03:12:41Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -29,7 +29,63 @@
       "test": 1,
       "vendor": 0
     },
-    "duration_seconds": 0.195
+    "by_quantum_status": {
+      "hybrid": 1,
+      "safe": 0,
+      "unknown": 0,
+      "vulnerable": 6,
+      "weakened": 1
+    },
+    "inventory": [
+      {
+        "algorithm": "X25519MLKEM768",
+        "primitive": "key-establishment",
+        "quantum_status": "hybrid",
+        "findings": 1,
+        "locations": 1
+      },
+      {
+        "algorithm": "ECDH",
+        "primitive": "key-establishment",
+        "quantum_status": "vulnerable",
+        "findings": 1,
+        "locations": 1
+      },
+      {
+        "algorithm": "RSA",
+        "primitive": "key-establishment",
+        "quantum_status": "vulnerable",
+        "findings": 1,
+        "locations": 1
+      },
+      {
+        "algorithm": "X25519",
+        "primitive": "key-establishment",
+        "quantum_status": "vulnerable",
+        "findings": 3,
+        "locations": 2
+      },
+      {
+        "algorithm": "MD5",
+        "primitive": "hash",
+        "quantum_status": "weakened",
+        "findings": 1,
+        "locations": 1
+      },
+      {
+        "algorithm": "ECB",
+        "primitive": "cipher-mode",
+        "findings": 1,
+        "locations": 1
+      },
+      {
+        "algorithm": "TLS 1.0",
+        "primitive": "protocol",
+        "findings": 1,
+        "locations": 1
+      }
+    ],
+    "duration_seconds": 0.213
   },
   "findings": [
     {
@@ -432,7 +488,7 @@
       "context": "production",
       "fingerprint": "6c4ba4cd533ef049077f3c4b4a531141",
       "title": "Post-quantum algorithm named but never used",
-      "remediation": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
+      "remediation": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
       "references": [
         {
           "name": "NIST FIPS 203 (ML-KEM)",
@@ -543,6 +599,12 @@
       "confidence": "medium",
       "detection": "pattern",
       "context": "production",
+      "asset": {
+        "primitive": "key-establishment",
+        "algorithm": "X25519MLKEM768"
+      },
+      "quantum_status": "hybrid",
+      "classical_status": "acceptable",
       "fingerprint": "f8c754848033a8d6534e291931e18d66",
       "title": "Post-quantum or hybrid algorithm in use",
       "remediation": "Informational. Check the parameter choice: NIST recommends ML-KEM-768 as the default ML-KEM parameter set (NIST IR 8547).",

@@ -16,7 +16,11 @@ pub mod svg;
 use std::path::{Path, PathBuf};
 
 use crate::i18n::Lang;
-use crate::model::{Finding, Severity};
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+
+use crate::model::{Finding, Primitive, QuantumStatus, Severity};
 use crate::tls::{CategoryRow, HostSummary, Measurement};
 
 /// Output format selectable with `--format`.
@@ -96,6 +100,108 @@ pub fn severity_counts(findings: &[Finding]) -> [(Severity, usize); 4] {
     Severity::ALL.map(|s| (s, findings.iter().filter(|f| f.severity == s).count()))
 }
 
+/// One algorithm the findings name, with how often and where.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InventoryRow {
+    pub algorithm: String,
+    pub primitive: Primitive,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quantum_status: Option<QuantumStatus>,
+    /// Distinct parameters seen (key size, curve, parameter set), sorted.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<String>,
+    pub findings: usize,
+    /// Distinct files (scan) or endpoints (tls).
+    pub locations: usize,
+}
+
+/// Inventory order: post-quantum and hybrid assets first, then the ones to
+/// migrate.
+fn quantum_rank(q: Option<QuantumStatus>) -> u8 {
+    match q {
+        Some(QuantumStatus::Safe) => 0,
+        Some(QuantumStatus::Hybrid) => 1,
+        Some(QuantumStatus::Vulnerable) => 2,
+        Some(QuantumStatus::Weakened) => 3,
+        Some(QuantumStatus::Unknown) | None => 4,
+    }
+}
+
+/// Every algorithm named by a finding, grouped by algorithm and primitive:
+/// the cryptographic inventory, post-quantum and hybrid first. Findings
+/// without a known algorithm (secrets, private-key files) are left out.
+pub fn inventory(findings: &[Finding]) -> Vec<InventoryRow> {
+    type Key = (u8, &'static str, String);
+    struct Acc {
+        primitive: Primitive,
+        quantum: Option<QuantumStatus>,
+        parameters: BTreeSet<String>,
+        findings: usize,
+        locations: BTreeSet<String>,
+    }
+    let mut groups: BTreeMap<Key, Acc> = BTreeMap::new();
+    for f in findings {
+        let Some(asset) = &f.asset else { continue };
+        let Some(algorithm) = &asset.algorithm else {
+            continue;
+        };
+        let key = (
+            quantum_rank(f.quantum_status),
+            asset.primitive.as_str(),
+            algorithm.clone(),
+        );
+        let acc = groups.entry(key).or_insert_with(|| Acc {
+            primitive: asset.primitive,
+            quantum: f.quantum_status,
+            parameters: BTreeSet::new(),
+            findings: 0,
+            locations: BTreeSet::new(),
+        });
+        acc.findings += 1;
+        if let Some(p) = &asset.parameter {
+            acc.parameters.insert(p.clone());
+        }
+        let location = match (&f.file, &f.host) {
+            (Some(file), _) => file.clone(),
+            (None, Some(host)) => format!("{host}:{}", f.port.unwrap_or(0)),
+            (None, None) => String::new(),
+        };
+        acc.locations.insert(location);
+    }
+    groups
+        .into_iter()
+        .map(|((_, _, algorithm), a)| InventoryRow {
+            algorithm,
+            primitive: a.primitive,
+            quantum_status: a.quantum,
+            parameters: a.parameters.into_iter().collect(),
+            findings: a.findings,
+            locations: a.locations.len(),
+        })
+        .collect()
+}
+
+/// Findings per quantum status, with every status present so the keys are
+/// stable. Findings without a status are not counted.
+pub fn quantum_counts(findings: &[Finding]) -> BTreeMap<&'static str, usize> {
+    [
+        QuantumStatus::Vulnerable,
+        QuantumStatus::Weakened,
+        QuantumStatus::Safe,
+        QuantumStatus::Hybrid,
+        QuantumStatus::Unknown,
+    ]
+    .into_iter()
+    .map(|q| {
+        let n = findings
+            .iter()
+            .filter(|f| f.quantum_status == Some(q))
+            .count();
+        (q.as_str(), n)
+    })
+    .collect()
+}
+
 fn write(out: &Path, name: &str, body: &str, written: &mut Vec<PathBuf>) -> std::io::Result<()> {
     let p = out.join(name);
     std::fs::write(&p, body)?;
@@ -161,4 +267,91 @@ fn dedup(formats: &[Format]) -> Vec<Format> {
         }
     }
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Category, CryptoAsset};
+
+    fn found(
+        file: &str,
+        primitive: Primitive,
+        alg: &str,
+        param: Option<&str>,
+        q: QuantumStatus,
+    ) -> Finding {
+        let mut f = Finding::new(
+            "r",
+            Category::QuantumVulnerable,
+            Severity::High,
+            String::new(),
+        );
+        f.file = Some(file.to_string());
+        f.asset = Some(CryptoAsset {
+            primitive,
+            algorithm: Some(alg.to_string()),
+            parameter: param.map(str::to_string),
+        });
+        f.quantum_status = Some(q);
+        f
+    }
+
+    #[test]
+    fn inventory_groups_and_orders_assets() {
+        use Primitive::*;
+        use QuantumStatus::*;
+        let mut secret = Finding::new("s", Category::Secret, Severity::High, String::new());
+        secret.asset = Some(CryptoAsset {
+            primitive: Credential,
+            algorithm: None,
+            parameter: None,
+        });
+        let findings = vec![
+            found(
+                "a.py",
+                KeyEstablishment,
+                "RSA",
+                Some("2048-bit"),
+                Vulnerable,
+            ),
+            found(
+                "b.py",
+                KeyEstablishment,
+                "RSA",
+                Some("1024-bit"),
+                Vulnerable,
+            ),
+            found(
+                "b.py",
+                KeyEstablishment,
+                "RSA",
+                Some("2048-bit"),
+                Vulnerable,
+            ),
+            found(
+                "nginx.conf",
+                KeyEstablishment,
+                "X25519MLKEM768",
+                None,
+                Hybrid,
+            ),
+            found("k.py", KeyEstablishment, "ML-KEM", Some("ML-KEM-768"), Safe),
+            found("h.py", Hash, "MD5", None, Weakened),
+            secret,
+        ];
+        let rows = inventory(&findings);
+        let names: Vec<&str> = rows.iter().map(|r| r.algorithm.as_str()).collect();
+        assert_eq!(names, ["ML-KEM", "X25519MLKEM768", "RSA", "MD5"]);
+        let rsa = &rows[2];
+        assert_eq!((rsa.findings, rsa.locations), (3, 2));
+        assert_eq!(rsa.parameters, ["1024-bit", "2048-bit"]);
+        assert_eq!(rows[1].quantum_status, Some(Hybrid));
+        let counts = quantum_counts(&findings);
+        assert_eq!(counts["vulnerable"], 3);
+        assert_eq!(counts["hybrid"], 1);
+        assert_eq!(counts["safe"], 1);
+        assert_eq!(counts["weakened"], 1);
+        assert_eq!(counts["unknown"], 0);
+    }
 }

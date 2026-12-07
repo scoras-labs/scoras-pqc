@@ -637,8 +637,8 @@ pub static RULES: &[RuleMeta] = &[
             pt: "Algoritmo pós-quântico citado, mas nunca usado",
         },
         remediation: Text {
-            en: "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
-            pt: "O arquivo cita ML-KEM, ML-DSA, SLH-DSA, FN-DSA ou seus antecessores, mas não tem chamada de encapsulamento, geração de chave, assinatura ou grupo híbrido. Confirme que o caminho pós-quântico realmente executa (vetores de teste oficiais, interoperabilidade com uma implementação independente) ou corrija a alegação.",
+            en: "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
+            pt: "O arquivo cita ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC ou seus antecessores, mas não tem chamada de encapsulamento, geração de chave, assinatura ou grupo híbrido. Confirme que o caminho pós-quântico realmente executa (vetores de teste oficiais, interoperabilidade com uma implementação independente) ou corrija a alegação.",
         },
         references: &[FIPS_203, FIPS_204, FIPS_205],
         family: "pqc.claim",

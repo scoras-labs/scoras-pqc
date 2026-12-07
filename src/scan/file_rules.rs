@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 static MENTIONS_PQC: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:\bml[-_]?kem(?:[-_]?\d{3,4})?\b|\bkyber\d*\b|\bml[-_]?dsa(?:[-_]?\d{2})?\b|\bdilithium\d*\b|\bfalcon\b|\bfn[-_]?dsa\b|\bsphincs\+?|\bslh[-_]?dsa\b)")
+    Regex::new(r"(?i)(?:\bml[-_]?kem(?:[-_]?\d{3,4})?\b|\bkyber\d*\b|\bml[-_]?dsa(?:[-_]?\d{2})?\b|\bdilithium\d*\b|\bfalcon[-_]?(?:512|1024)\b|\bfn[-_]?dsa\b|\bsphincs\+?|\bslh[-_]?dsa\b|\bhqc[-_]?(?:128|192|256)\b)")
         .expect("valid pattern")
 });
 
@@ -85,6 +85,15 @@ mod tests {
     fn fake_pqc_negative_c_style_calls() {
         let src = "#include \"ml_dsa.h\"\nint ok = MLDSA65_sign(sig, &siglen, msg, len, sk);\n";
         assert!(ids(src).is_empty());
+    }
+
+    #[test]
+    fn fake_pqc_names_with_parameters() {
+        // Falcon and HQC count with a parameter set; the bare word "falcon"
+        // is also a web framework.
+        assert_eq!(ids("# signed with Falcon-512\nx = 1\n"), vec!["fake-pqc"]);
+        assert_eq!(ids("# HQC-128 ready\nx = 1\n"), vec!["fake-pqc"]);
+        assert!(ids("import falcon\napp = falcon.App()\n").is_empty());
     }
 
     #[test]

@@ -19,6 +19,7 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 | mlkem768x25519-sha256 | hybrid | acceptable | – | – |
 | sntrup761x25519-sha512 | hybrid | acceptable | – | – |
 | ML-KEM | safe | acceptable | – | – |
+| HQC | safe | – | – | – |
 
 - **RSA**. Also matches: `rsaEncryption`, `RSAES-OAEP`, `RSAES-PKCS1-v1_5`, `PKCS1_OAEP`, `PKCS1_v1_5`, `RSACryptoServiceProvider`, `RsaPrivateKey`, `RsaPublicKey`, `genrsa`. Variants: `RSA-OAEP` (OAEP with SHA-1), `RSA-OAEP-256` (OAEP with SHA-256), `RSA1_5` (PKCS #1 v1.5). Classical strength depends on the key size; NIST requires at least 2048 bits (SP 800-131A Rev. 2). Sources: [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 7518](https://www.rfc-editor.org/info/rfc7518/), [NIST SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final).
 - **ECDH**. Also matches: `ECDHE`, `ECDiffieHellman`, `ECDiffieHellmanCng`, `createECDH`, `ECDH_compute_key`. Variants: `ECDH-ES` (ephemeral-static), `secp256r1` (P-256), `prime256v1` (P-256), `P-256`, `secp384r1` (P-384), `P-384`, `secp521r1` (P-521), `P-521`, `ecdh-sha2-nistp256` (P-256), `ecdh-sha2-nistp384` (P-384), `ecdh-sha2-nistp521` (P-521). Sources: [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 10024](https://datatracker.ietf.org/doc/html/rfc10024), [RFC 7518](https://www.rfc-editor.org/info/rfc7518/).
@@ -31,6 +32,7 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 - **mlkem768x25519-sha256**. SSH key exchange that combines ML-KEM-768 with X25519. Sources: [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
 - **sntrup761x25519-sha512**. Also matches: `sntrup761x25519-sha512@openssh.com`. SSH key exchange that combines Streamlined NTRU Prime with X25519. Its post-quantum part is not a NIST standard; mlkem768x25519-sha256 uses ML-KEM (FIPS 203). Sources: [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
 - **ML-KEM**. Variants: `ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`. Sources: [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
+- **HQC**. Variants: `HQC-128`, `HQC-192`, `HQC-256`. Selected by NIST in 2025 as a second post-quantum KEM, as a backup to ML-KEM; its standard (FIPS 207) was not final when consulted, so it is not yet approved. Sources: [NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption (2025-03-11)](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption), [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final).
 
 ## Signatures
 
@@ -42,13 +44,15 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 | DSA | vulnerable | deprecated | ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots | – |
 | ML-DSA | safe | acceptable | – | – |
 | SLH-DSA | safe | acceptable | – | – |
+| FN-DSA | safe | – | – | – |
 
 - **RSA**. Also matches: `ssh-rsa`, `RSASSA-PKCS1-v1_5`, `RSASSA-PSS`. Variants: `RS256` (PKCS #1 v1.5 with SHA-256), `RS384` (PKCS #1 v1.5 with SHA-384), `RS512` (PKCS #1 v1.5 with SHA-512), `PS256` (PSS with SHA-256), `PS384` (PSS with SHA-384), `PS512` (PSS with SHA-512), `RSA-PSS` (PSS), `SHA1withRSA` (PKCS #1 v1.5 with SHA-1), `SHA224withRSA` (PKCS #1 v1.5 with SHA-224), `SHA256withRSA` (PKCS #1 v1.5 with SHA-256), `SHA384withRSA` (PKCS #1 v1.5 with SHA-384), `SHA512withRSA` (PKCS #1 v1.5 with SHA-512), `RSA-SHA1` (PKCS #1 v1.5 with SHA-1), `RSA-SHA256` (PKCS #1 v1.5 with SHA-256), `RSA-SHA384` (PKCS #1 v1.5 with SHA-384), `RSA-SHA512` (PKCS #1 v1.5 with SHA-512). Classical strength depends on the key size; NIST requires at least 2048 bits (SP 800-131A Rev. 2). Sources: [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final), [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf), [RFC 7518](https://www.rfc-editor.org/info/rfc7518/), [NIST SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final).
 - **ECDSA**. Also matches: `EC`. Variants: `ES256` (P-256 with SHA-256), `ES384` (P-384 with SHA-384), `ES512` (P-521 with SHA-512), `secp256r1` (P-256), `prime256v1` (P-256), `P-256`, `ECDSA P-256` (P-256), `ecdsa-sha2-nistp256` (P-256), `secp384r1` (P-384), `P-384`, `ECDSA P-384` (P-384), `ecdsa-sha2-nistp384` (P-384), `secp521r1` (P-521), `P-521`, `ECDSA P-521` (P-521), `ecdsa-sha2-nistp521` (P-521), `secp256k1`, `SHA1withECDSA` (SHA-1), `SHA224withECDSA` (SHA-224), `SHA256withECDSA` (SHA-256), `SHA384withECDSA` (SHA-384), `SHA512withECDSA` (SHA-512), `ECDSA-SHA256` (SHA-256), `ECDSA-SHA384` (SHA-384), `ECDSA-SHA512` (SHA-512). Sources: [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final), [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf), [RFC 7518](https://www.rfc-editor.org/info/rfc7518/).
 - **EdDSA**. Variants: `Ed25519`, `ssh-ed25519` (Ed25519), `Ed448`. Sources: [RFC 8032](https://datatracker.ietf.org/doc/html/rfc8032), [RFC 8037](https://datatracker.ietf.org/doc/html/rfc8037), [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf), [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final).
 - **DSA**. Also matches: `ssh-dss`. Variants: `SHA1withDSA` (SHA-1), `SHA224withDSA` (SHA-224), `SHA256withDSA` (SHA-256). FIPS 186-5 no longer approves DSA for signature generation; it remains only to verify existing signatures. Sources: [FIPS 186-5](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf).
 - **ML-DSA**. Variants: `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`. Sources: [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
-- **SLH-DSA**. Sources: [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+- **SLH-DSA**. Variants: `SLH-DSA-SHA2-128s`, `SLH-DSA-SHA2-128f`, `SLH-DSA-SHA2-192s`, `SLH-DSA-SHA2-192f`, `SLH-DSA-SHA2-256s`, `SLH-DSA-SHA2-256f`, `SLH-DSA-SHAKE-128s`, `SLH-DSA-SHAKE-128f`, `SLH-DSA-SHAKE-192s`, `SLH-DSA-SHAKE-192f`, `SLH-DSA-SHAKE-256s`, `SLH-DSA-SHAKE-256f`. Sources: [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+- **FN-DSA**. Also matches: `Falcon`. Variants: `FN-DSA-512`, `FN-DSA-1024`, `Falcon-512` (FN-DSA-512), `Falcon-1024` (FN-DSA-1024). Falcon, to be published by NIST as FN-DSA in FIPS 206; the standard was in development when consulted, so it is not yet approved. Sources: [NIST Post-Quantum Cryptography Standardization (project page; FIPS 206 for FN-DSA in development)](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization).
 
 ## Ciphers
 
@@ -133,6 +137,8 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 | [FIPS 205, Stateless Hash-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/205/final) | 2026-12-06 |
 | [FIPS 46-3, Data Encryption Standard (withdrawn on 2005-05-19)](https://csrc.nist.gov/pubs/fips/46-3/final) | 2026-12-06 |
 | [NIST IR 8547, Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final) | 2026-12-06 |
+| [NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption (2025-03-11)](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption) | 2026-12-07 |
+| [NIST Post-Quantum Cryptography Standardization (project page; FIPS 206 for FN-DSA in development)](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization) | 2026-12-07 |
 | [RFC 10024, Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3](https://datatracker.ietf.org/doc/html/rfc10024) | 2026-12-06 |
 | [RFC 6150, MD4 to Historic Status](https://www.rfc-editor.org/rfc/rfc6150.html) | 2026-12-06 |
 | [RFC 6151, Updated Security Considerations for the MD5 Message-Digest and the HMAC-MD5 Algorithms](https://datatracker.ietf.org/doc/html/rfc6151) | 2026-12-06 |

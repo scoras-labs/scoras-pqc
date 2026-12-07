@@ -198,7 +198,7 @@ Pattern-based detection with false positives; not a certification or audit.
 
 | File | Command | Contents |
 |---|---|---|
-| `report.md` | `scan` | Summary by severity and category, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
+| `report.md` | `scan` | Summary by severity and category, cryptographic inventory, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
 | `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint,usage`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
@@ -304,6 +304,26 @@ finding is reported at **info** severity, so it never fails `--fail-on`; it
 stays in the inventory. HMAC (with any hash), Git object ids and digest values
 written down (`"sha1": "5178..."`) are not reported at all.
 
+### Cryptographic inventory
+
+Every algorithm a finding names is also an asset. `report.md` lists them in a
+**Cryptographic inventory** table, and `summary.inventory` in `findings.json`
+has one entry per algorithm and primitive, with its quantum status, the
+parameters seen, the number of findings and the number of files
+(`locations`). Post-quantum (`safe`) and hybrid algorithms come first: ML-KEM,
+ML-DSA, SLH-DSA, FN-DSA (Falcon), HQC and the hybrid groups
+(`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`,
+`mlkem768x25519-sha256`, `sntrup761x25519-sha512`) are reported by
+`pqc-adoption` at info severity, as assets, not problems. A hybrid keeps its
+own name and is never read as its classical component: a line that names a
+hybrid group does not also produce a classical key-establishment finding.
+`summary.by_quantum_status` counts findings per status. Findings without a
+known algorithm (secrets, private-key files) are not in the inventory.
+
+FN-DSA and HQC are selected by NIST but their standards (FIPS 206 and FIPS
+207) were not final when the catalog was last reviewed; the
+[algorithm reference](ALGORITHMS.md) says so.
+
 ### Fingerprints
 
 A fingerprint identifies the same finding from one run to the next, for
@@ -392,6 +412,15 @@ publish `readiness.svg` to track adoption over time.
     "findings": 27, "findings_suppressed": 4,
     "by_severity": { "high": 9, "medium": 14, "low": 1, "info": 3 },
     "by_context": { "docs": 0, "example": 2, "generated": 0, "production": 24, "test": 1, "vendor": 0 },
+    "by_quantum_status": { "hybrid": 1, "safe": 1, "unknown": 0, "vulnerable": 12, "weakened": 6 },
+    "inventory": [
+      { "algorithm": "ML-KEM", "primitive": "key-establishment", "quantum_status": "safe",
+        "parameters": ["ML-KEM-768"], "findings": 1, "locations": 1 },
+      { "algorithm": "X25519MLKEM768", "primitive": "key-establishment", "quantum_status": "hybrid",
+        "findings": 1, "locations": 1 },
+      { "algorithm": "RSA", "primitive": "key-establishment", "quantum_status": "vulnerable",
+        "parameters": ["2048-bit"], "findings": 7, "locations": 4 }
+    ],
     "duration_seconds": 0.41
   },
   "findings": [

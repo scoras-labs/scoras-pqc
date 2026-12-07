@@ -323,11 +323,13 @@ pub fn resolve(text: &str, primitive: Primitive) -> Option<Resolved> {
 
 /// [`resolve`] on a regex match within `line`, widened to whole tokens so
 /// that a match on `RSA-OAEP` inside `RSA-OAEP-256` sees the full name.
+/// Without a primitive (rules about post-quantum adoption, which cover key
+/// establishment and signatures), every primitive is tried in catalog order.
 pub fn resolve_match(
     line: &str,
     start: usize,
     end: usize,
-    primitive: Primitive,
+    primitive: Option<Primitive>,
 ) -> Option<Resolved> {
     let b = line.as_bytes();
     let (mut s, mut e) = (start, end);
@@ -338,7 +340,11 @@ pub fn resolve_match(
     while e < b.len() && is_token_byte(b[e]) {
         e += 1;
     }
-    resolve(&line[s..e], primitive)
+    let text = &line[s..e];
+    match primitive {
+        Some(p) => resolve(text, p),
+        None => ALGORITHM_PRIMITIVES.iter().find_map(|p| resolve(text, *p)),
+    }
 }
 
 #[cfg(test)]
@@ -467,10 +473,17 @@ mod tests {
             line,
             start,
             start + "RSA-OAEP".len(),
-            Primitive::KeyEstablishment,
+            Some(Primitive::KeyEstablishment),
         )
         .unwrap();
         assert_eq!(r.parameter, Some("OAEP with SHA-256"));
+        // Without a primitive, every primitive is tried.
+        let line = "sig = oqs.Signature('Falcon-1024')";
+        let start = line.find("Falcon").unwrap();
+        let r = resolve_match(line, start, start + 11, None).unwrap();
+        assert_eq!(r.algorithm.name, "FN-DSA");
+        assert_eq!(r.algorithm.primitive, Primitive::Signature);
+        assert_eq!(r.parameter, Some("FN-DSA-1024"));
     }
 
     #[test]

@@ -5,13 +5,13 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T03:03:04Z |
+| Generated | 2026-12-07T03:12:41Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
 | Files excluded by .pqcignore | 0 |
 | Findings suppressed by .pqcignore | 0 |
-| Duration | 0.20 s |
+| Duration | 0.21 s |
 
 ## Summary
 
@@ -41,6 +41,20 @@
 1 finding(s) sit in test, vendored, generated, documentation or example code. They are listed in their own section and do not count for --fail-on unless --fail-on-all-contexts is given.
 
 Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects how a finding was detected (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that --fail-on uses.
+
+## Cryptographic inventory
+
+Every algorithm the findings name, in all contexts, post-quantum and hybrid first. Post-quantum (safe) and hybrid algorithms are assets, reported at info severity, not problems. A hybrid is listed under its own name, never as its classical component.
+
+| Algorithm | Primitive | Quantum status | Parameters | Findings | Files |
+|---|---|---|---|---:|---:|
+| X25519MLKEM768 | `key-establishment` | hybrid | – | 1 | 1 |
+| ECDH | `key-establishment` | vulnerable | – | 1 | 1 |
+| RSA | `key-establishment` | vulnerable | – | 1 | 1 |
+| X25519 | `key-establishment` | vulnerable | – | 3 | 2 |
+| MD5 | `hash` | weakened | – | 1 | 1 |
+| ECB | `cipher-mode` | – | – | 1 | 1 |
+| TLS 1.0 | `protocol` | – | – | 1 | 1 |
 
 ## Findings, highest priority first
 
@@ -165,7 +179,7 @@ Severity is migration priority, not exploitability. Within each level, key estab
 
 **Family:** `pqc.claim` · **Confidence:** Low
 
-**Remediation:** The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.
+**Remediation:** The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.
 
 **References:** [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
 

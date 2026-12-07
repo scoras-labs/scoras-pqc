@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::{DISCLAIMER, SCHEMA_VERSION, ScanReport, TlsReport, severity_counts};
+use super::{
+    DISCLAIMER, InventoryRow, SCHEMA_VERSION, ScanReport, TlsReport, inventory, quantum_counts,
+    severity_counts,
+};
 use crate::catalog::{self, Reference};
 use crate::model::{Context, Finding};
 use crate::tls::{CategoryRow, HostSummary, Measurement};
@@ -104,6 +107,11 @@ struct ScanSummary {
     /// Findings per context; only `production` counts for `--fail-on` by
     /// default.
     by_context: BTreeMap<&'static str, usize>,
+    /// Findings per quantum status (vulnerable, weakened, safe, hybrid,
+    /// unknown).
+    by_quantum_status: BTreeMap<&'static str, usize>,
+    /// Every algorithm the findings name, post-quantum and hybrid first.
+    inventory: Vec<InventoryRow>,
     duration_seconds: f64,
 }
 
@@ -150,6 +158,8 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             findings_suppressed: r.findings_ignored,
             by_severity: by_severity(r.findings),
             by_context: by_context(r.findings),
+            by_quantum_status: quantum_counts(r.findings),
+            inventory: inventory(r.findings),
             duration_seconds: seconds(r.duration_secs),
         },
         findings: r.findings.iter().map(enrich).collect(),

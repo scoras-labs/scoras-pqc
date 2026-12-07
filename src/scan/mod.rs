@@ -244,9 +244,8 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
         };
         let mut f = meta.finding(evidence);
         if rule.names_algorithm
-            && let Some(p) = meta.primitive
             && let Some(m) = rule.re.find(line)
-            && let Some(a) = algorithms::resolve_match(line, m.start(), m.end(), p)
+            && let Some(a) = algorithms::resolve_match(line, m.start(), m.end(), meta.primitive)
         {
             a.apply(&mut f);
         }
@@ -470,6 +469,72 @@ mod tests {
         // Rules that do not classify usage leave it out.
         let f = run("src/kex.py", FileKind::Code, "k = ec.ECDH()\n");
         assert_eq!(f[0].usage, None);
+    }
+
+    #[test]
+    fn post_quantum_assets_are_positive_inventory() {
+        use crate::model::{Primitive, QuantumStatus};
+        let one = |rel: &str, text: &str| {
+            let f = run(rel, FileKind::Code, text);
+            assert_eq!(f.len(), 1, "{text}: {f:?}");
+            let a = f[0].asset.clone().unwrap();
+            (
+                f[0].rule.clone(),
+                f[0].severity,
+                a.primitive,
+                a.algorithm.unwrap_or_default(),
+                a.parameter,
+                f[0].quantum_status,
+            )
+        };
+        let (rule, sev, p, alg, param, q) =
+            one("src/kem.py", "kem = oqs.KeyEncapsulation('ML-KEM-768')\n");
+        assert_eq!((rule.as_str(), sev), ("pqc-adoption", Severity::Info));
+        assert_eq!(
+            (p, alg.as_str(), param.as_deref()),
+            (Primitive::KeyEstablishment, "ML-KEM", Some("ML-KEM-768"))
+        );
+        assert_eq!(q, Some(QuantumStatus::Safe));
+        let (_, _, p, alg, param, q) =
+            one("src/sign.py", "sig = slh.sign(msg, 'SLH-DSA-SHAKE-256f')\n");
+        assert_eq!(
+            (p, alg.as_str(), param.as_deref()),
+            (Primitive::Signature, "SLH-DSA", Some("SLH-DSA-SHAKE-256f"))
+        );
+        assert_eq!(q, Some(QuantumStatus::Safe));
+        // A hybrid is never read as its classical component: only the
+        // adoption finding, with hybrid status.
+        for (rel, text, name) in [
+            (
+                "nginx.conf",
+                "ssl_ecdh_curve X25519MLKEM768:X25519;\n",
+                "X25519MLKEM768",
+            ),
+            (
+                "src/tls.go",
+                "groups := []string{\"SecP256r1MLKEM768\"}\n",
+                "SecP256r1MLKEM768",
+            ),
+            (
+                "sshd_config",
+                "KexAlgorithms mlkem768x25519-sha256\n",
+                "mlkem768x25519-sha256",
+            ),
+        ] {
+            let kind = if rel.ends_with(".go") {
+                FileKind::Code
+            } else {
+                FileKind::Config
+            };
+            let f = run(rel, kind, text);
+            assert_eq!(f.len(), 1, "{text}: {f:?}");
+            assert_eq!(f[0].rule, "pqc-adoption");
+            assert_eq!(
+                f[0].asset.as_ref().unwrap().algorithm.as_deref(),
+                Some(name)
+            );
+            assert_eq!(f[0].quantum_status, Some(QuantumStatus::Hybrid));
+        }
     }
 
     #[test]

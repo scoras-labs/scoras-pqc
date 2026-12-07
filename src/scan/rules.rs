@@ -299,12 +299,13 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             re: re(concat!(
                 r"(?:\bX25519MLKEM768\b|\bSecP256r1MLKEM768\b|\bSecP384r1MLKEM1024\b|\bmlkem768x25519-sha256\b",
                 r"|\bsntrup761x25519-sha512\b|(?i:\bml[_-]?kem[_-]?(?:512|768|1024)\b)|(?i:\bml[_-]?dsa[_-]?(?:44|65|87)\b)",
-                r"|(?i:\bslh[_-]?dsa[_-]?(?:sha2|shake)))",
+                r"|(?i:\bslh[_-]?dsa[_-]?(?:sha2|shake))|(?i:\b(?:fn[_-]?dsa|falcon)[_-]?(?:512|1024)\b)",
+                r"|(?i:\bhqc[_-]?(?:128|192|256)\b))",
             )),
             unless: None,
             scope: Scope::Any,
             redact: false,
-            names_algorithm: false,
+            names_algorithm: true,
             classify_usage: false,
         },
     ]
@@ -710,8 +711,17 @@ mod tests {
                 "KexAlgorithms mlkem768x25519-sha256",
                 "sig = ML_DSA_65.sign(msg)",
                 "alg = 'SLH-DSA-SHA2-128s'",
+                "signer = FnDsa(\"FN-DSA-512\")",
+                "sig = oqs.Signature('Falcon-1024')",
+                "kem = hqc.Kem(\"HQC-192\")",
             ],
-            &["# we should look at ML-KEM someday", "let mlkem = 1;"],
+            &[
+                "# we should look at ML-KEM someday",
+                "let mlkem = 1;",
+                "import falcon  # web framework",
+                "app = falcon.App()",
+                "hqc_team = 'headquarters'",
+            ],
         );
     }
 }

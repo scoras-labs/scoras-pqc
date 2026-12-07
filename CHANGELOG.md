@@ -47,6 +47,15 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- Cryptographic inventory: `report.md` lists every algorithm the findings
+  name, post-quantum and hybrid first, with quantum status, parameters,
+  findings and files; `findings.json` gains `summary.inventory` and
+  `summary.by_quantum_status`.
+- `pqc-adoption` findings carry the algorithm, primitive, parameter and
+  quantum status (`safe` or `hybrid`) from the catalog, and the rule now also
+  recognizes FN-DSA (Falcon) and HQC parameter sets. The catalog adds HQC,
+  FN-DSA and the twelve SLH-DSA parameter sets; FN-DSA and HQC are marked as
+  selected but not yet final standards.
 - Proof that `scan` is offline, in `tests/offline.rs` and a new `offline` CI
   job: the modules on the scan path reference no network API, a system-call
   trace shows no IPv4 or IPv6 socket (with a TLS probe as positive control), and
@@ -60,6 +69,9 @@ is removed or its meaning changes.
   findings in test, vendored, generated, documentation and example code are
   reported but do not fail the run unless `--fail-on-all-contexts` is given.
   The run says on stderr how many were left out.
+- `fake-pqc` recognizes Falcon only with a parameter set (`Falcon-512`,
+  `Falcon-1024`), so a web framework of the same name no longer triggers it,
+  and now also recognizes HQC parameter sets.
 
 ### Fixed
 

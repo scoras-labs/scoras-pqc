@@ -13,4 +13,4 @@ medium,fake-pqc,fake-pqc,,src/pqc_ready.py,,,,"names a post-quantum algorithm bu
 medium,tls-config,tls-legacy-version,CWE-326,config/nginx.conf,3,,,ssl_protocols TLSv1 TLSv1.1 TLSv1.2;,medium,transport.version,production,protocol,TLS 1.0,,deprecated,0faeed22740c310c0330cea77cf7629c,
 medium,weak-randomness,weak-randomness,CWE-338,src/session.py,23,,,"session_token = """".join(random.choice(""abcdef0123456789"") for _ in range(32))",low,hygiene.random,production,random,,,broken,7328d0a4685d84dddd841f8c0e0892a2,
 low,secret-in-test,hardcoded-secret,CWE-798,tests/test_session.py,2,,,TEST_TOKEN = [REDACTED],medium,secret.credential,test,credential,,,,36fc9e2641bff8601d86b2323a905166,
-info,pqc-signal,pqc-adoption,,config/nginx-pq.conf,5,,,ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;,medium,pqc.adoption,production,,,,,f8c754848033a8d6534e291931e18d66,
+info,pqc-signal,pqc-adoption,,config/nginx-pq.conf,5,,,ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;,medium,pqc.adoption,production,key-establishment,X25519MLKEM768,hybrid,acceptable,f8c754848033a8d6534e291931e18d66,
