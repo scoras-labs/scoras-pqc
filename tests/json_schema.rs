@@ -352,6 +352,40 @@ fn scan_report_with_every_optional_field_matches() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
+/// The report of `cert` is a scan report: same schema.
+#[test]
+fn cert_report_matches() {
+    let fixtures = manifest().join("tests/fixtures/rules");
+    let out = std::env::temp_dir().join(format!("scoras-pqc-schema-cert-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .arg("cert")
+        .arg(fixtures.join("classical-certificate/positive.yaml"))
+        .arg(fixtures.join("classical-public-key/positive.jwks"))
+        .arg(fixtures.join("classical-public-key/negative.yaml"))
+        .arg("--out")
+        .arg(&out)
+        .args(["--format", "json", "-q"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let report = load(&out.join("findings.json"));
+    check("findings", &report, "cert report");
+    let findings = report["findings"].as_array().unwrap();
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["certificate"]["kind"] == "certificate")
+    );
+    assert!(findings.iter().any(|f| f["rule"] == "pqc-adoption"));
+    let _ = std::fs::remove_dir_all(&out);
+}
+
 /// A TLS report with a failed endpoint matches the schema (the sample has
 /// only successful handshakes).
 #[test]

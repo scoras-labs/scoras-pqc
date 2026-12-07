@@ -109,7 +109,7 @@ Passwords, tokens, API keys and private keys written in code or configuration. V
 
 #### `private-key-block`
 
-**Private key embedded in source**
+**Private key in source, configuration or a key file**
 
 - Severity: High · CWE: [CWE-321](https://cwe.mitre.org/data/definitions/321.html) · Command: `scan`
 - Family: `secret.private-key` · Confidence: Medium

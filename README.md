@@ -69,8 +69,8 @@ It is a scanner, not a cryptographic library: it never implements, changes or
 
 | | |
 |---|---|
-| **Read-only** | `scan` never modifies, moves or deletes a file in the target. |
-| **Offline** | `scan` never opens a network connection. CI proves it on every change: a syscall trace shows no network socket, and a run in a network namespace with no interfaces gives the same findings. |
+| **Read-only** | `scan` and `cert` never modify, move or delete a file they read. |
+| **Offline** | `scan` and `cert` never open a network connection. CI proves it on every change: a syscall trace shows no network socket, and a run in a network namespace with no interfaces gives the same findings. |
 | **Handshake only** | `tls` connects only to the hosts you give it, completes the TLS handshake and sends no application data. |
 | **No telemetry** | No command reports usage, checks for updates or contacts any server other than the `tls` targets you name. |
 | **Secrets redacted** | Reports show the file and line of a secret, never its value: not in Markdown, JSON, CSV or the terminal. |
@@ -89,6 +89,9 @@ scoras-pqc scan --root . --out report
 
 # Probe TLS endpoints like a browser (handshake only)
 scoras-pqc tls example.com example.org:8443 --out report
+
+# Describe certificate and key files: algorithm, size, signature, issuer, validity
+scoras-pqc cert server.crt jwks.json
 
 # Gate a CI pipeline: exit 1 when a high-priority finding exists
 scoras-pqc scan --root . --fail-on high

@@ -390,6 +390,27 @@ fn cbom_matches_the_official_schemas() {
             assert!(!components(&bom).is_empty());
             check(&bom, rule);
         }
+        // The `cert` command, on the same fixtures.
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rules");
+        let out = t.root.with_extension("cert");
+        let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+            .arg("cert")
+            .arg(fixtures.join("classical-certificate/positive.yaml"))
+            .arg(fixtures.join("classical-public-key/positive.jwks"))
+            .arg("--out")
+            .arg(&out)
+            .args(["--format", "cbom", "--cbom-spec", spec, "-q"])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(0), "{o:?}");
+        let bom = load(&out.join("cbom.cdx.json")).unwrap();
+        let _ = std::fs::remove_dir_all(&out);
+        assert!(
+            components(&bom)
+                .iter()
+                .any(|c| c["cryptoProperties"]["assetType"] == "certificate")
+        );
+        check(&bom, "cert");
         if spec == "1.6" {
             let sample =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/reports/cbom.cdx.json");

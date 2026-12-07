@@ -26,6 +26,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 |---|---|---|---|
 | `scoras-pqc scan` | Inventories a directory for quantum-vulnerable and weak cryptography, secrets and risky TLS/SSH configuration | Never | Only the report directory |
 | `scoras-pqc tls` | Performs browser-like TLS handshakes and reports whether each endpoint negotiates hybrid post-quantum key exchange | Handshake only, to the hosts given | Only the report directory |
+| `scoras-pqc cert` | Describes certificate and key files: algorithm, key size or curve, signature, subject, issuer and validity | Never | Only the report directory |
 | `scoras-pqc version` | Prints version, TLS backend and offered groups | Never | Nothing |
 
 `scoras-pqc help <command>` or `scoras-pqc <command> --help` prints the built-in
@@ -211,6 +212,66 @@ scoras-pqc tls --hosts fleet.csv --rounds 3 --concurrency 32 --pause 0 --fail-on
 Only probe endpoints you own or are authorised to test. The probe is a normal
 TLS handshake, the same a browser performs, but many organisations still expect
 to be asked first.
+
+## `cert`: describe certificate and key files
+
+```text
+scoras-pqc cert FILE... [--out DIR] [--format LIST] [--cbom-spec VERSION]
+                [--fail-on LEVEL] [--lang en|pt] [-q]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `FILE...` | | Files to read, whatever their name or extension. `-` reads standard input (once), reported as `stdin`. Directories are refused: `scan --root DIR` reads a tree. |
+| `--out DIR` | `report` | Where reports are written. |
+| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`, `sarif`, `cbom`. (`svg` is only for `tls`.) |
+| `--cbom-spec VERSION` | `1.6` | CycloneDX version of the CBOM: `1.6` or `1.7`. |
+| `--fail-on LEVEL` | none | Exit 1 when a finding at or above the level exists. Every finding counts, whatever the path says (the files were named one by one). |
+| `--lang en\|pt` | from locale | Language of `report.md` and the terminal. |
+| `-q`, `--quiet` | off | Print nothing on success. |
+
+`cert` reads each file whole (up to 2 MB), as DER when it looks like DER and
+as text otherwise, with the parsers `scan` uses for key files (see
+[Keys and certificates](#keys-and-certificates)): PEM blocks, certificates,
+certificate requests, public and private keys, JSON Web Keys and key sets,
+and OpenSSH public keys. It is read-only and offline, like `scan`, and
+`.gitignore` does not apply: a `*.pem` file that a scan skips is read when it
+is named.
+
+The terminal shows each key or certificate on its own; the reports hold the
+same findings as a scan, with the same rules, fingerprints and formats:
+
+```text
+$ scoras-pqc cert certs/server.crt keys/deploy.key
+Scoras PQC 0.1.0 · cert
+certs/server.crt:1  X.509 certificate (PEM)
+  subject      O=Example, CN=example.com
+  issuer       CN=Example Root CA
+  serial       3d:95:85:d9:f2:ea:0b:47
+  key          RSA-2048
+  signature    RSA-SHA256
+  validity     2026-01-01 to 2036-12-04 (expires in 3649 days)
+  deadline     valid after 2035, when NIST IR 8547 disallows the algorithm
+  medium       classical-certificate: Certificate or certificate request with a quantum-vulnerable key or signature
+keys/deploy.key:1  private key (PEM)
+  key          EC P-256
+  high         private-key-block: Private key in source, configuration or a key file
+2 file(s) read, 2 key(s) and certificate(s), 2 finding(s) in 0.01s
+```
+
+- Of a private key, only the type is shown, never the content.
+- A file with no key or certificate gets a warning on stderr; when no file
+  has one, `cert` exits with `2`.
+- A key of an algorithm that is not classified is listed with no finding.
+
+### Examples
+
+```sh
+scoras-pqc cert server.crt chain.pem              # certificates of any name
+scoras-pqc cert keys/*.pub --format json,cbom      # public keys, JSON and CBOM
+scoras-pqc cert jwks.json --fail-on medium         # fail on a classical signing key
+base64 -d secret.b64 | scoras-pqc cert -           # standard input
+```
 
 ## `version`
 
@@ -601,8 +662,8 @@ titles and remediations in JSON are always in English.
 |---|---|
 | `0` | Success. No finding at or above `--fail-on` (in production code, for `scan`), or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level (in production code, for `scan`, unless `--fail-on-all-contexts`). |
-| `2` | Execution failure: missing or unreadable root, ignore file, host list or `--ca`; reports could not be written; or no TLS endpoint could be reached (the reports are still written). |
-| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, `sarif` or `cbom` with `tls`, or `tls` without a target. |
+| `2` | Execution failure: missing or unreadable root, ignore file, host list, `--ca` or `cert` file (or one larger than 2 MB); reports could not be written; no TLS endpoint could be reached (the reports are still written); or no key or certificate in the files given to `cert`. |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan` or `cert`, `sarif` or `cbom` with `tls`, `tls` or `cert` without a target, a directory given to `cert`, or `-` given twice. |
 
 A run that both fails to execute and meets `--fail-on` exits with `2`: an
 incomplete run must never look like a clean policy result. `--help` and

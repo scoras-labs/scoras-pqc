@@ -56,6 +56,14 @@ is removed or its meaning changes.
   `certificate` component with its names and validity; with `--cbom-spec 1.7`
   it also gives the serial number and links the certificate to its key's
   algorithm.
+- `cert` command: describes certificate and key files of any name, or
+  standard input (`-`), with the parsers `scan` uses. The terminal shows each
+  certificate's subject, issuer, serial number, key, signature, validity with
+  the days left, and the NIST IR 8547 date it passes; of a private key, only
+  its type. The reports are the same as a scan's (`md`, `json`, `csv`,
+  `sarif`, `cbom`), with a report title of their own; `--fail-on` counts
+  every finding. Read-only and offline, like `scan`, and checked the same
+  way in CI.
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in
@@ -164,6 +172,8 @@ is removed or its meaning changes.
 
 ### Changed
 
+- The rule `private-key-block` is titled "Private key in source,
+  configuration or a key file", since it also covers key files.
 - `scan --fail-on` counts only findings in production code by default;
   findings in test, vendored, generated, documentation and example code are
   reported but do not fail the run unless `--fail-on-all-contexts` is given.

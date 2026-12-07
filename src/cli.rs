@@ -22,6 +22,10 @@ by Scoras Digital.
   tls   probes TLS endpoints like a browser and reports whether they negotiate
         the hybrid post-quantum key exchange X25519MLKEM768, plus the
         certificate key, signature and expiry (handshake only).
+  cert  reads certificate and key files (PEM, DER, JSON Web Keys, OpenSSH)
+        and reports each one's algorithm, key size or curve, signature,
+        subject, issuer and validity (read-only, offline; never the content
+        of a private key).
 
 Detection is pattern-based and has false positives. Results are not a
 certification or an audit.";
@@ -51,6 +55,8 @@ pub enum Command {
     Scan(ScanArgs),
     /// Probe TLS endpoints for the hybrid post-quantum key exchange (handshake only).
     Tls(TlsArgs),
+    /// Describe certificate and key files: algorithm, size, signature, issuer, validity (read-only, offline).
+    Cert(CertArgs),
     /// Print version and build information.
     Version,
 }
@@ -194,6 +200,44 @@ pub struct TlsArgs {
     pub pause: u64,
 
     /// Exit with code 1 when a finding at or above this severity remains.
+    #[arg(long, value_name = "LEVEL")]
+    pub fail_on: Option<FailOn>,
+
+    /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
+    #[arg(long, value_name = "LANG")]
+    pub lang: Option<Lang>,
+
+    /// Print only errors to the terminal.
+    #[arg(long, short)]
+    pub quiet: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct CertArgs {
+    /// Files to read, whatever their name: certificates, certificate
+    /// requests, public and private keys, JSON Web Keys, OpenSSH keys.
+    /// `-` reads standard input.
+    #[arg(value_name = "FILE", required = true)]
+    pub files: Vec<String>,
+
+    /// Directory where reports are written.
+    #[arg(long, value_name = "DIR", default_value = "report")]
+    pub out: PathBuf,
+
+    /// Comma-separated output formats: md, json, csv, sarif, cbom.
+    #[arg(
+        long,
+        value_name = "LIST",
+        value_delimiter = ',',
+        default_value = "md,json"
+    )]
+    pub format: Vec<Format>,
+
+    /// CycloneDX version of the CBOM (`--format cbom`) [default: 1.6].
+    #[arg(long, value_name = "VERSION")]
+    pub cbom_spec: Option<CbomSpec>,
+
+    /// Exit with code 1 when a finding at or above this severity is found.
     #[arg(long, value_name = "LEVEL")]
     pub fail_on: Option<FailOn>,
 

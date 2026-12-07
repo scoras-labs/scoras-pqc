@@ -330,7 +330,12 @@ fn categories_section(s: &mut String, findings: &[Finding], m: &Messages, lang: 
 pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
     let m = messages(lang);
     let mut s = String::new();
-    let _ = writeln!(s, "# {}\n", m.scan_title);
+    let title = if r.cert {
+        m.certcmd_title
+    } else {
+        m.scan_title
+    };
+    let _ = writeln!(s, "# {title}\n");
     let _ = writeln!(s, "> {}\n", m.disclaimer);
     let _ = writeln!(s, "| | |\n|---|---|");
     let gitignore = m.gitignore_states[match r.gitignore {
@@ -367,8 +372,19 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         (m.config, config),
         (m.duration, format!("{:.2} s", r.duration_secs)),
     ];
+    // `cert` reads the files given: no walk, ignore file, baseline or
+    // configuration to report.
+    let cert_rows = [
+        m.target,
+        m.generated,
+        m.version,
+        m.files_scanned,
+        m.duration,
+    ];
     for (k, v) in rows {
-        let _ = writeln!(s, "| {k} | {v} |");
+        if !r.cert || cert_rows.contains(&k) {
+            let _ = writeln!(s, "| {k} | {v} |");
+        }
     }
     let _ = writeln!(s, "\n## {}\n", m.summary);
     severity_table(&mut s, r.findings, m);

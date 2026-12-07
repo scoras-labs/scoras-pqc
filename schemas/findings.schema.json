@@ -19,7 +19,7 @@
     },
     "root": {
       "type": "string",
-      "description": "Scan root as given on the command line."
+      "description": "Scan root as given on the command line; for `cert`, the files given."
     },
     "summary": {
       "type": "object",

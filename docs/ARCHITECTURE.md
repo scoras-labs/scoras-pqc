@@ -40,11 +40,13 @@ flowchart TB
     main["main.rs<br/>entry point, exit codes, console"] --> cli["cli.rs<br/>clap definitions"]
     main --> scan
     main --> tls
+    main --> certcmd
     main --> ignore["ignore.rs<br/>.pqcignore"]
     main --> output
     subgraph lib["library crate scoras_pqc"]
         scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees) · keyfile.rs"]
         keys["keys/<br/>pem.rs · der.rs · jwk.rs<br/>ssh.rs · oid.rs"]
+        certcmd["cert.rs<br/>the cert command"]
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
         output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
         catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
@@ -58,6 +60,7 @@ flowchart TB
     scan --> catalog
     scan --> algorithms
     scan --> keys
+    certcmd --> scan
     tls --> keys
     tls --> model
     tls --> catalog
@@ -72,7 +75,7 @@ flowchart TB
 | Module | Responsibility |
 |---|---|
 | `cli.rs` | Command-line definition (clap derive): subcommands, flags, defaults, ranges, help text. |
-| `main.rs` | Wires a command end to end: loads the ignore file, runs the scan or the probe, writes reports, prints the console summary, maps the result to an exit code. |
+| `main.rs` | Wires a command end to end: loads the ignore file, runs the scan, the probe or `cert`, writes reports, prints the console summary, maps the result to an exit code. |
 | `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
 | `algorithms.rs` | The algorithm catalog: loads and validates `catalog/algorithms.toml` (compiled in), resolves names, aliases and JOSE identifiers to a canonical algorithm, and applies its classification to a finding. `docs/ALGORITHMS.md` is derived from it. |
 | `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order), `Confidence` (detection method), `CryptoAsset`, quantum and classical status, `Deadline`. |
@@ -86,6 +89,7 @@ flowchart TB
 | `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
 | `keys/` | Parsing of keys and certificates: PEM blocks wherever they sit (`pem.rs`), X.509, PKCS #10, SubjectPublicKeyInfo, PKCS #1, PKCS #8 and SEC 1 (`der.rs`, through x509-parser), JSON Web Keys (`jwk.rs`), OpenSSH keys (`ssh.rs`) and OID names (`oid.rs`). It gives the algorithm, size or curve, signature, subject and expiry; of a private key only the type. |
 | `scan/keyfile.rs` | Findings from parsed keys and certificates: key files read by the parsers only, keys written into code and configuration merged with the pattern findings of their lines. |
+| `cert.rs` | The `cert` command: reads the files given (any name, or standard input), parses them through `scan/keyfile.rs` and returns each key or certificate with its finding, fingerprinted as `scan` does. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
 | `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |

@@ -13,16 +13,17 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use cli::{Cli, Command, FailOn, ScanArgs, TlsArgs};
+use cli::{CertArgs, Cli, Command, FailOn, ScanArgs, TlsArgs};
 use scoras_pqc::baseline::Baseline;
 use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
+use scoras_pqc::keys::Form;
 use scoras_pqc::model::{Context, Finding, Severity};
 use scoras_pqc::output::{self, Format, ScanReport, TlsReport};
 use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::scan::{self, ScanOptions};
 use scoras_pqc::tls::{self, probe, targets};
-use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, clock};
+use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, catalog, cert, clock};
 
 /// Console output that never panics. `println!` panics when stdout is a
 /// closed pipe (`scoras-pqc scan ... | head`); a closed console is not an
@@ -75,6 +76,7 @@ fn main() -> ExitCode {
         }
         Command::Scan(args) => run_scan(&args),
         Command::Tls(args) => run_tls(&args),
+        Command::Cert(args) => run_cert(&args),
     }
 }
 
@@ -239,6 +241,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     let path_in_repository = scoras_pqc::scan::walk::path_in_repository(&args.root);
     let report = ScanReport {
         root: &root,
+        cert: false,
         path_in_repository: &path_in_repository,
         cbom_spec: args
             .cbom_spec
@@ -615,6 +618,193 @@ fn exit_for(
         fill(m.console_fail, &[("n", &n), ("level", &threshold.as_str())])
     );
     ExitCode::from(EXIT_FINDINGS)
+}
+
+fn run_cert(args: &CertArgs) -> ExitCode {
+    if args.format.contains(&Format::Svg) {
+        return usage(
+            "the svg format is available only for `tls`; use md, json, csv, sarif or cbom",
+        );
+    }
+    if args.files.iter().filter(|f| *f == cert::STDIN_ARG).count() > 1 {
+        return usage("standard input (-) can be read only once");
+    }
+    if let Some(dir) = args
+        .files
+        .iter()
+        .find(|f| *f != cert::STDIN_ARG && Path::new(f).is_dir())
+    {
+        return usage(format!(
+            "{dir} is a directory; `cert` reads files (`scan --root {dir}` reads a tree)"
+        ));
+    }
+    let lang = Lang::resolve(args.lang);
+    let m = messages(lang);
+    let result = match cert::inspect(&args.files, &mut std::io::stdin().lock()) {
+        Ok(r) => r,
+        Err(e) => return fail(e),
+    };
+    if result.items.is_empty() {
+        return fail(format!(
+            "{}: {}",
+            result.empty.join(", "),
+            m.certcmd_nothing
+        ));
+    }
+    if !args.quiet {
+        for file in &result.empty {
+            err!("scoras-pqc: {file}: {}", m.certcmd_nothing);
+        }
+    }
+
+    // Report paths are the files as given; SARIF prefixes them with the
+    // current directory's place in its repository when they are relative.
+    let names: Vec<String> = args.files.iter().map(|f| cert::shown_name(f)).collect();
+    let mut root = names
+        .iter()
+        .take(10)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if names.len() > 10 {
+        root.push_str(", ...");
+    }
+    let relative = args.files.iter().all(|f| {
+        let p = Path::new(f);
+        f == cert::STDIN_ARG
+            || (p.is_relative() && !p.components().any(|c| c == std::path::Component::ParentDir))
+    });
+    let path_in_repository = if relative {
+        scan::walk::path_in_repository(Path::new("."))
+    } else {
+        String::new()
+    };
+    let report = ScanReport {
+        root: &root,
+        cert: true,
+        path_in_repository: &path_in_repository,
+        cbom_spec: args.cbom_spec.unwrap_or_default(),
+        generated_at: clock::now_rfc3339(),
+        files_scanned: result.files_read,
+        files_skipped: 0,
+        files_ignored: 0,
+        findings_ignored: 0,
+        gitignore: scan::Gitignore::Disabled,
+        config: None,
+        suppressions: &[],
+        baseline: None,
+        duration_secs: result.duration.as_secs_f64(),
+        findings: &result.findings,
+    };
+    let written = match output::write_scan(&report, &args.format, &args.out, lang) {
+        Ok(w) => w,
+        Err(e) => {
+            return fail(format!(
+                "cannot write reports to {}: {e}",
+                args.out.display()
+            ));
+        }
+    };
+    if !args.quiet {
+        out!("{TOOL_NAME} {VERSION} · cert");
+        let now = clock::unix_now();
+        for item in &result.items {
+            print_item(item, m, lang, now);
+        }
+        out!(
+            "{}",
+            fill(
+                m.console_cert,
+                &[
+                    ("files", &result.files_read),
+                    ("items", &result.items.len()),
+                    ("findings", &result.findings.len()),
+                    ("secs", &format!("{:.2}", result.duration.as_secs_f64())),
+                ]
+            )
+        );
+        print_written(&written, m);
+    }
+    // The files were named one by one: every finding counts, whatever the
+    // context of its path.
+    exit_for(&result.findings, args.fail_on, true, m)
+}
+
+/// One key or certificate on the terminal: what it is, never what it holds.
+fn print_item(item: &cert::Item, m: &Messages, lang: Lang, now: i64) {
+    let k = &item.material;
+    let location = match k.line {
+        Some(l) => format!("{}:{l}", item.file),
+        None => item.file.clone(),
+    };
+    let kind = match k.form {
+        Form::Certificate => m.certcmd_certificate,
+        Form::Request => m.certcmd_request,
+        Form::PublicKey => m.certcmd_public_key,
+        Form::PrivateKey if k.encrypted => m.certcmd_encrypted_private_key,
+        Form::PrivateKey => m.certcmd_private_key,
+    };
+    out!("{location}  {kind} ({})", k.encoding.as_str());
+    let row = |label: &str, value: &str| out!("  {label:<12} {value}");
+    if let Some(s) = k.subject_name.as_deref().or(k.subject.as_deref()) {
+        row(m.certcmd_subject, s);
+    }
+    if let Some(s) = &k.issuer_name {
+        row(m.certcmd_issuer, s);
+    }
+    if let Some(s) = &k.serial {
+        row(m.certcmd_serial, s);
+    }
+    if let Some(key) = &k.key {
+        row(m.certcmd_key, &key.to_string());
+    }
+    if let Some(s) = &k.signature {
+        row(m.certcmd_signature, s);
+    }
+    if let Some(s) = &k.kid {
+        row(m.certcmd_kid, s);
+    }
+    if let (Some(from), Some(to)) = (k.not_before, k.not_after) {
+        let range = fill(
+            m.certcmd_range,
+            &[
+                ("from", &&clock::rfc3339(from)[..10]),
+                ("to", &&clock::rfc3339(to)[..10]),
+            ],
+        );
+        let state = if now < from {
+            m.certcmd_not_yet_valid.to_string()
+        } else if now > to {
+            fill(m.certcmd_expired, &[("days", &((now - to) / 86_400))])
+        } else {
+            fill(m.certcmd_expires_in, &[("days", &((to - now) / 86_400))])
+        };
+        row(m.certcmd_validity, &format!("{range} ({state})"));
+    }
+    let Some(f) = &item.finding else {
+        out!("  {}", m.certcmd_unclassified);
+        return;
+    };
+    if f.rule == "classical-certificate"
+        && let (Some(d), Some(to)) = (&f.deadline, k.not_after)
+    {
+        let year: u16 = clock::rfc3339(to)[..4].parse().unwrap_or(0);
+        let past = if year > d.disallowed_after {
+            Some((m.certcmd_past_disallowed, d.disallowed_after))
+        } else if year > d.deprecated_after {
+            Some((m.certcmd_past_deprecated, d.deprecated_after))
+        } else {
+            None
+        };
+        if let Some((text, after)) = past {
+            row(
+                m.certcmd_deadline,
+                &fill(text, &[("year", &after), ("source", &d.source)]),
+            );
+        }
+    }
+    let title = catalog::rule(&f.rule).map_or("", |r| r.title.get(lang));
+    out!("  {:<12} {}: {title}", f.severity.as_str(), f.rule);
 }
 
 /// When the output directory lies inside the scan root, return its path

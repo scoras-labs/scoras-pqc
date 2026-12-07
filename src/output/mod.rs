@@ -100,8 +100,10 @@ pub const MD_MAX_FINDINGS: usize = 500;
 /// Everything a scan report needs.
 #[derive(Debug)]
 pub struct ScanReport<'a> {
-    /// Scan root as the user gave it.
+    /// Scan root as the user gave it; for `cert`, the files given.
     pub root: &'a str,
+    /// The report comes from `cert` (files given), not from a scan.
+    pub cert: bool,
     /// Scan root relative to its repository root (`/` separators; empty at
     /// the repository root or outside a repository). Prefixes SARIF URIs.
     pub path_in_repository: &'a str,

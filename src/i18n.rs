@@ -184,6 +184,36 @@ pub struct Messages {
     pub console_tls_all_failed: &'static str,
     /// `{n}` endpoints, `{r}` rounds.
     pub console_tls_start: &'static str,
+    // The `cert` command
+    pub certcmd_title: &'static str,
+    pub certcmd_certificate: &'static str,
+    pub certcmd_request: &'static str,
+    pub certcmd_public_key: &'static str,
+    pub certcmd_private_key: &'static str,
+    pub certcmd_encrypted_private_key: &'static str,
+    pub certcmd_subject: &'static str,
+    pub certcmd_issuer: &'static str,
+    pub certcmd_serial: &'static str,
+    pub certcmd_key: &'static str,
+    pub certcmd_signature: &'static str,
+    pub certcmd_kid: &'static str,
+    pub certcmd_validity: &'static str,
+    /// `{from}`, `{to}`.
+    pub certcmd_range: &'static str,
+    /// `{days}`.
+    pub certcmd_expires_in: &'static str,
+    /// `{days}`.
+    pub certcmd_expired: &'static str,
+    pub certcmd_not_yet_valid: &'static str,
+    pub certcmd_deadline: &'static str,
+    /// `{year}`, `{source}`.
+    pub certcmd_past_deprecated: &'static str,
+    /// `{year}`, `{source}`.
+    pub certcmd_past_disallowed: &'static str,
+    pub certcmd_unclassified: &'static str,
+    pub certcmd_nothing: &'static str,
+    /// `{files}`, `{items}`, `{findings}`, `{secs}`.
+    pub console_cert: &'static str,
     pub disclaimer_short: &'static str,
 }
 
@@ -382,6 +412,29 @@ static EN: Messages = Messages {
     console_not_gated: "{n} more finding(s) at or above {level} sit outside production code and are not gated (--fail-on-all-contexts counts them)",
     console_tls_all_failed: "none of the {n} endpoint(s) could be reached: exiting with status 2",
     console_tls_start: "endpoints: {n} · rounds: {r}",
+    certcmd_title: "Scoras PQC certificate and key report",
+    certcmd_certificate: "X.509 certificate",
+    certcmd_request: "certificate request (PKCS #10)",
+    certcmd_public_key: "public key",
+    certcmd_private_key: "private key",
+    certcmd_encrypted_private_key: "encrypted private key",
+    certcmd_subject: "subject",
+    certcmd_issuer: "issuer",
+    certcmd_serial: "serial",
+    certcmd_key: "key",
+    certcmd_signature: "signature",
+    certcmd_kid: "key ID",
+    certcmd_validity: "validity",
+    certcmd_range: "{from} to {to}",
+    certcmd_expires_in: "expires in {days} days",
+    certcmd_expired: "expired {days} days ago",
+    certcmd_not_yet_valid: "not valid yet",
+    certcmd_deadline: "deadline",
+    certcmd_past_deprecated: "valid after {year}, when {source} deprecates the algorithm",
+    certcmd_past_disallowed: "valid after {year}, when {source} disallows the algorithm",
+    certcmd_unclassified: "algorithm not classified",
+    certcmd_nothing: "no key or certificate found",
+    console_cert: "{files} file(s) read, {items} key(s) and certificate(s), {findings} finding(s) in {secs}s",
     disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
 };
 
@@ -512,6 +565,29 @@ static PT: Messages = Messages {
     console_not_gated: "mais {n} achado(s) no nível {level} ou acima estão fora do código de produção e não contam para o gate (--fail-on-all-contexts os conta)",
     console_tls_all_failed: "nenhum dos {n} endpoint(s) pôde ser alcançado: saindo com status 2",
     console_tls_start: "endpoints: {n} · rodadas: {r}",
+    certcmd_title: "Relatório de certificados e chaves do Scoras PQC",
+    certcmd_certificate: "certificado X.509",
+    certcmd_request: "pedido de certificado (PKCS #10)",
+    certcmd_public_key: "chave pública",
+    certcmd_private_key: "chave privada",
+    certcmd_encrypted_private_key: "chave privada cifrada",
+    certcmd_subject: "titular",
+    certcmd_issuer: "emissor",
+    certcmd_serial: "série",
+    certcmd_key: "chave",
+    certcmd_signature: "assinatura",
+    certcmd_kid: "ID da chave",
+    certcmd_validity: "validade",
+    certcmd_range: "{from} a {to}",
+    certcmd_expires_in: "vence em {days} dias",
+    certcmd_expired: "venceu há {days} dias",
+    certcmd_not_yet_valid: "ainda não vale",
+    certcmd_deadline: "prazo",
+    certcmd_past_deprecated: "vale depois de {year}, quando a {source} descontinua o algoritmo",
+    certcmd_past_disallowed: "vale depois de {year}, quando a {source} proíbe o algoritmo",
+    certcmd_unclassified: "algoritmo não classificado",
+    certcmd_nothing: "nenhuma chave ou certificado encontrado",
+    console_cert: "{files} arquivo(s) lido(s), {items} chave(s) e certificado(s), {findings} achado(s) em {secs}s",
     disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",
 };
 
@@ -526,6 +602,29 @@ mod tests {
         assert_eq!(Lang::from_locale("en_US.UTF-8"), Lang::En);
         assert_eq!(Lang::from_locale("C"), Lang::En);
         assert_eq!(Lang::from_locale("C.UTF-8"), Lang::En);
+    }
+
+    #[test]
+    fn cert_messages_have_the_same_placeholders() {
+        fn names(t: &str) -> Vec<&str> {
+            let mut v: Vec<&str> = t
+                .split('{')
+                .skip(1)
+                .filter_map(|p| p.split_once('}').map(|(n, _)| n))
+                .collect();
+            v.sort_unstable();
+            v
+        }
+        for (en, pt) in [
+            (EN.certcmd_range, PT.certcmd_range),
+            (EN.certcmd_expires_in, PT.certcmd_expires_in),
+            (EN.certcmd_expired, PT.certcmd_expired),
+            (EN.certcmd_past_deprecated, PT.certcmd_past_deprecated),
+            (EN.certcmd_past_disallowed, PT.certcmd_past_disallowed),
+            (EN.console_cert, PT.console_cert),
+        ] {
+            assert_eq!(names(en), names(pt), "{en}");
+        }
     }
 
     #[test]

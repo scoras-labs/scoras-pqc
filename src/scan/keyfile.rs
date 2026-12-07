@@ -51,6 +51,35 @@ pub fn scan_key_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     }
 }
 
+/// Every key and certificate in one file given to `cert`, each with its
+/// finding (`None` when its algorithm is not classified). Bytes that look
+/// like DER are read as DER, and as text when they do not decode.
+pub fn inspect(rel: &str, context: Context, bytes: &[u8]) -> Vec<(Material, Option<Finding>)> {
+    let c = Candidate {
+        path: rel.into(),
+        rel: rel.to_string(),
+        kind: FileKind::Keys,
+        context,
+        context_fixed: true,
+    };
+    let der = if looks_like_der(bytes) {
+        keys::from_der(bytes)
+    } else {
+        None
+    };
+    let found = match der {
+        Some(m) => vec![m],
+        None => keys::from_text(&String::from_utf8_lossy(bytes)),
+    };
+    found
+        .into_iter()
+        .map(|m| {
+            let f = finding(&c, context, &m, None);
+            (m, f)
+        })
+        .collect()
+}
+
 /// Whether a code or configuration file may hold keys worth parsing.
 pub fn may_hold_keys(kind: FileKind, text: &str) -> bool {
     text.contains("-----BEGIN ")

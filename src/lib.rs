@@ -20,6 +20,7 @@
 pub mod algorithms;
 pub mod baseline;
 pub mod catalog;
+pub mod cert;
 pub mod clock;
 pub mod fingerprint;
 pub mod i18n;

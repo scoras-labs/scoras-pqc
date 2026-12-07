@@ -641,7 +641,7 @@
                 "level": "error"
               },
               "fullDescription": {
-                "text": "Private key embedded in source."
+                "text": "Private key in source, configuration or a key file."
               },
               "help": {
                 "markdown": "**Remediation.** Remove the key from the repository and rotate it: it remains in the version history and must be treated as compromised. Load keys at runtime from a secrets manager, KMS or HSM (NIST SP 800-57 Part 1).\n\n**References**\n\n- [NIST SP 800-57 Part 1 Rev. 5 (key management)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#private-key-block)",
@@ -661,7 +661,7 @@
                 ]
               },
               "shortDescription": {
-                "text": "Private key embedded in source"
+                "text": "Private key in source, configuration or a key file"
               }
             },
             {

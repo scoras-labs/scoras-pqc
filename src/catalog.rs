@@ -329,8 +329,8 @@ pub static RULES: &[RuleMeta] = &[
         severity: Severity::High,
         cwe: Some("CWE-321"),
         title: Text {
-            en: "Private key embedded in source",
-            pt: "Chave privada embutida no código",
+            en: "Private key in source, configuration or a key file",
+            pt: "Chave privada no código, na configuração ou em arquivo de chave",
         },
         remediation: Text {
             en: "Remove the key from the repository and rotate it: it remains in the version history and must be treated as compromised. Load keys at runtime from a secrets manager, KMS or HSM (NIST SP 800-57 Part 1).",

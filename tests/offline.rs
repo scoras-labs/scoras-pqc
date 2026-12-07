@@ -64,7 +64,15 @@ fn scan_path_modules_reference_no_network_api() {
     let src = repo().join("src");
     let mut files = rust_files(&src.join("scan"));
     files.extend(rust_files(&src.join("output")));
-    for name in ["ignore.rs", "model.rs", "catalog.rs", "i18n.rs", "clock.rs"] {
+    files.extend(rust_files(&src.join("keys")));
+    for name in [
+        "ignore.rs",
+        "model.rs",
+        "catalog.rs",
+        "i18n.rs",
+        "clock.rs",
+        "cert.rs",
+    ] {
         files.push(src.join(name));
     }
 
@@ -90,7 +98,9 @@ fn scan_path_modules_reference_no_network_api() {
 fn scanner_does_not_depend_on_the_tls_module() {
     let src = repo().join("src");
     let mut files = rust_files(&src.join("scan"));
+    files.extend(rust_files(&src.join("keys")));
     files.push(src.join("ignore.rs"));
+    files.push(src.join("cert.rs"));
     for file in &files {
         let text = std::fs::read_to_string(file).expect("read source file");
         assert!(
@@ -204,6 +214,28 @@ fn scan_opens_no_network_socket() {
     assert!(
         calls.is_empty(),
         "scan made network calls:\n{}",
+        calls.join("\n")
+    );
+
+    // And neither does cert.
+    let cert_log = dir.join("cert.trace");
+    let fixtures = repo().join("tests/fixtures/rules");
+    let status = Command::new("strace")
+        .args(["-f", "-qq", "-e", "trace=%network", "-o"])
+        .arg(&cert_log)
+        .arg(BIN)
+        .arg("cert")
+        .arg(fixtures.join("classical-certificate/positive.yaml"))
+        .arg(fixtures.join("classical-public-key/positive.jwks"))
+        .args(["-q", "--format", "json,sarif,cbom", "--out"])
+        .arg(dir.join("cert-out"))
+        .status()
+        .expect("run strace");
+    assert!(status.success(), "cert under strace failed: {status}");
+    let calls = inet_calls(&cert_log);
+    assert!(
+        calls.is_empty(),
+        "cert made network calls:\n{}",
         calls.join("\n")
     );
     let _ = std::fs::remove_dir_all(&dir);

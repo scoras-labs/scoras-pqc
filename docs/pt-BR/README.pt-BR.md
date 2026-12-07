@@ -69,8 +69,8 @@ com prioridade de migração, recomendação e a referência do NIST.
 
 | | |
 |---|---|
-| **Só leitura** | O `scan` nunca altera, move ou apaga arquivos do alvo. |
-| **Offline** | O `scan` nunca abre conexão de rede. O CI comprova isso a cada mudança: um trace de chamadas de sistema não mostra nenhum socket de rede, e uma execução num namespace de rede sem interfaces dá os mesmos achados. |
+| **Só leitura** | O `scan` e o `cert` nunca alteram, movem ou apagam os arquivos que leem. |
+| **Offline** | O `scan` e o `cert` nunca abrem conexão de rede. O CI comprova isso a cada mudança: um trace de chamadas de sistema não mostra nenhum socket de rede, e uma execução num namespace de rede sem interfaces dá os mesmos achados. |
 | **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. |
 | **Sem telemetria** | Nenhum comando relata uso, procura atualizações ou contata qualquer servidor além dos alvos que você passar ao `tls`. |
 | **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, nunca o valor. |
@@ -89,6 +89,9 @@ scoras-pqc scan --root . --out relatorio --lang pt
 
 # Testar endpoints TLS como um navegador (só handshake)
 scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
+
+# Descrever arquivos de certificado e de chave: algoritmo, tamanho, assinatura, emissor, validade
+scoras-pqc cert server.crt jwks.json --lang pt
 
 # Barrar um pipeline de CI: código de saída 1 se houver achado de prioridade alta
 scoras-pqc scan --root . --fail-on high

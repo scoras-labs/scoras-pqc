@@ -109,7 +109,7 @@ Senhas, tokens, chaves de API e chaves privadas escritos no código ou na config
 
 #### `private-key-block`
 
-**Chave privada embutida no código**
+**Chave privada no código, na configuração ou em arquivo de chave**
 
 - Severidade: Alta · CWE: [CWE-321](https://cwe.mitre.org/data/definitions/321.html) · Comando: `scan`
 - Família: `secret.private-key` · Confiança: Média

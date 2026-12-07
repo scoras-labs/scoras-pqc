@@ -341,6 +341,25 @@ fn sarif_matches_the_official_schema() {
         assert!(!sarif["runs"][0]["results"].as_array().unwrap().is_empty());
         check(&sarif, rule);
     }
+    // The `cert` command, on the same fixtures.
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rules");
+    let out = t.top.with_extension("cert");
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .arg("cert")
+        .arg(fixtures.join("classical-certificate/positive.yaml"))
+        .arg(fixtures.join("classical-public-key/positive.jwks"))
+        .arg("--out")
+        .arg(&out)
+        .args(["--format", "sarif", "-q"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    let sarif: Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("findings.sarif")).unwrap())
+            .unwrap();
+    let _ = std::fs::remove_dir_all(&out);
+    assert_eq!(sarif["runs"][0]["results"].as_array().unwrap().len(), 3);
+    check(&sarif, "cert");
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/reports/findings.sarif");
     let sample: Value = serde_json::from_str(&std::fs::read_to_string(sample).unwrap()).unwrap();
     check(&sample, "examples/reports/findings.sarif");
