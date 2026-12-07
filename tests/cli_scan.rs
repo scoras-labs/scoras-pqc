@@ -232,10 +232,19 @@ fn fail_on_sets_the_exit_code() {
     assert_eq!(code(&t.scan(&["--fail-on", "high", "-q"])), 1);
     assert_eq!(code(&t.scan(&["--fail-on", "low", "-q"])), 1);
     std::fs::write(t.root().join(".pqcignore"), "src/\nlegacy/\n").unwrap();
-    // Only the low-severity test secret is left.
+    // Only the low-severity test secret is left, and test code does not
+    // count unless --fail-on-all-contexts is given; stderr says so.
     assert_eq!(code(&t.scan(&["--fail-on", "high", "-q"])), 0);
     assert_eq!(code(&t.scan(&["--fail-on", "medium", "-q"])), 0);
-    assert_eq!(code(&t.scan(&["--fail-on", "low", "-q"])), 1);
+    let low = t.scan(&["--fail-on", "low", "-q"]);
+    assert_eq!(code(&low), 0);
+    assert!(String::from_utf8_lossy(&low.stderr).contains("not gated"));
+    let all = ["--fail-on", "low", "--fail-on-all-contexts", "-q"];
+    assert_eq!(code(&t.scan(&all)), 1);
+    assert_eq!(
+        code(&t.scan(&["--fail-on", "medium", "--fail-on-all-contexts", "-q"])),
+        0
+    );
     assert_eq!(code(&t.scan(&["-q"])), 0, "no --fail-on never fails");
 }
 
@@ -388,4 +397,30 @@ fn closed_stdout_is_not_a_crash() {
         assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
         assert_eq!(code(&out), expected, "{args:?}: {stderr}");
     }
+}
+
+#[test]
+fn findings_outside_production_have_their_own_section() {
+    let t = Tree::new("contexts");
+    assert_eq!(code(&t.scan(&["-q"])), 0);
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(t.out().join("findings.json")).unwrap())
+            .unwrap();
+    let by = &json["summary"]["by_context"];
+    assert_eq!(by["test"], 1, "{by}");
+    assert!(by["production"].as_u64().unwrap() >= 5, "{by}");
+    for k in ["vendor", "generated", "docs", "example"] {
+        assert_eq!(by[k], 0, "{k}");
+    }
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    let (main, outside) = md
+        .split_once("## Findings outside production code")
+        .expect("outside section");
+    assert!(outside.contains("tests/test_api.py"));
+    assert!(outside.contains("| Context |"));
+    assert!(
+        !main.contains("`tests/test_api.py"),
+        "test finding in the main table"
+    );
+    assert!(main.contains("do not count for --fail-on"));
 }

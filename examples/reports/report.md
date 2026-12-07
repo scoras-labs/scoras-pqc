@@ -5,13 +5,13 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T02:46:29Z |
+| Generated | 2026-12-07T02:57:05Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
 | Files excluded by .pqcignore | 0 |
 | Findings suppressed by .pqcignore | 0 |
-| Duration | 0.19 s |
+| Duration | 0.20 s |
 
 ## Summary
 
@@ -33,6 +33,13 @@
 | Secrets in test files | 1 |
 | Post-quantum signals | 1 |
 
+| Context | Findings |
+|---|---:|
+| production | 14 |
+| test | 1 |
+
+1 finding(s) sit in test, vendored, generated, documentation or example code. They are listed in their own section and do not count for --fail-on unless --fail-on-all-contexts is given.
+
 Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects how a finding was detected (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that --fail-on uses.
 
 ## Findings, highest priority first
@@ -52,8 +59,13 @@ Severity is migration priority, not exploitability. Within each level, key estab
 | Medium | Low | Unverified post-quantum claims | `fake-pqc` | `src/pqc_ready.py` | `names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call` |
 | Medium | Medium | TLS and SSH configuration | `tls-legacy-version` | `config/nginx.conf:3` | `ssl_protocols TLSv1 TLSv1.1 TLSv1.2;` |
 | Medium | Low | Weak randomness | `weak-randomness` | `src/session.py:23` | `session_token = "".join(random.choice("abcdef0123456789") for _ in range(32))` |
-| Low | Medium | Secrets in test files | `hardcoded-secret` | `tests/test_session.py:2` | `TEST_TOKEN = [REDACTED]` |
 | Info | Medium | Post-quantum signals | `pqc-adoption` | `config/nginx-pq.conf:5` | `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` |
+
+## Findings outside production code
+
+| Severity | Confidence | Category | Rule | Location | Evidence | Context |
+|---|---|---|---|---|---|---|
+| Low | Medium | Secrets in test files | `hardcoded-secret` | `tests/test_session.py:2` | `TEST_TOKEN = [REDACTED]` | test |
 
 ## What to do, per rule
 

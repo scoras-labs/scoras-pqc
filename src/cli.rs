@@ -95,9 +95,15 @@ pub struct ScanArgs {
     )]
     pub format: Vec<Format>,
 
-    /// Exit with code 1 when a finding at or above this severity remains.
+    /// Exit with code 1 when a finding at or above this severity remains in
+    /// production code.
     #[arg(long, value_name = "LEVEL")]
     pub fail_on: Option<FailOn>,
+
+    /// Let findings in test, vendored, generated, documentation and example
+    /// code count for --fail-on too.
+    #[arg(long, requires = "fail_on")]
+    pub fail_on_all_contexts: bool,
 
     /// Ignore file to apply [default: <root>/.pqcignore, when present].
     #[arg(long, value_name = "FILE", conflicts_with = "no_ignore")]

@@ -4,11 +4,13 @@
 //! Stable JSON (`schema_version` 1). Field names and enum values are part of
 //! the public interface; text fields from the rule catalog are in English.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use super::{DISCLAIMER, SCHEMA_VERSION, ScanReport, TlsReport, severity_counts};
 use crate::catalog::{self, Reference};
-use crate::model::Finding;
+use crate::model::{Context, Finding};
 use crate::tls::{CategoryRow, HostSummary, Measurement};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
@@ -99,7 +101,25 @@ struct ScanSummary {
     findings: usize,
     findings_suppressed: usize,
     by_severity: BySeverity,
+    /// Findings per context; only `production` counts for `--fail-on` by
+    /// default.
+    by_context: BTreeMap<&'static str, usize>,
     duration_seconds: f64,
+}
+
+/// Every context, with zero for those without findings, so the keys are
+/// stable.
+fn by_context(findings: &[Finding]) -> BTreeMap<&'static str, usize> {
+    Context::ALL
+        .iter()
+        .map(|c| {
+            let n = findings
+                .iter()
+                .filter(|f| f.context.unwrap_or(Context::Production) == *c)
+                .count();
+            (c.as_str(), n)
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -129,6 +149,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             findings: r.findings.len(),
             findings_suppressed: r.findings_ignored,
             by_severity: by_severity(r.findings),
+            by_context: by_context(r.findings),
             duration_seconds: seconds(r.duration_secs),
         },
         findings: r.findings.iter().map(enrich).collect(),

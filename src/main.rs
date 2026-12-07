@@ -159,7 +159,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         );
         print_written(&written, m);
     }
-    exit_for(&result.findings, args.fail_on, m)
+    exit_for(&result.findings, args.fail_on, args.fail_on_all_contexts, m)
 }
 
 /// The ignore file in effect: `--ignore FILE`, else `<root>/.pqcignore` when
@@ -294,7 +294,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
         );
         return ExitCode::from(EXIT_FAILURE);
     }
-    exit_for(&findings, args.fail_on, m)
+    exit_for(&findings, args.fail_on, true, m)
 }
 
 fn print_findings(findings: &[Finding], m: &Messages) {
@@ -330,15 +330,32 @@ fn print_written(written: &[PathBuf], m: &Messages) {
 }
 
 /// Exit 1 when any finding meets the `--fail-on` threshold. Info never fails.
-fn exit_for(findings: &[Finding], fail_on: Option<FailOn>, m: &Messages) -> ExitCode {
+/// Only production code counts unless `all_contexts` is set; findings left
+/// out that way are reported on stderr so a green run is not misleading.
+fn exit_for(
+    findings: &[Finding],
+    fail_on: Option<FailOn>,
+    all_contexts: bool,
+    m: &Messages,
+) -> ExitCode {
     let Some(level) = fail_on else {
         return ExitCode::SUCCESS;
     };
     let threshold = Severity::from(level);
-    let n = findings
+    let (gated, outside): (Vec<&Finding>, Vec<&Finding>) = findings
         .iter()
         .filter(|f| f.severity.meets(threshold))
-        .count();
+        .partition(|f| all_contexts || f.in_production());
+    if !outside.is_empty() {
+        err!(
+            "scoras-pqc: {}",
+            fill(
+                m.console_not_gated,
+                &[("n", &outside.len()), ("level", &threshold.as_str())]
+            )
+        );
+    }
+    let n = gated.len();
     if n == 0 {
         return ExitCode::SUCCESS;
     }

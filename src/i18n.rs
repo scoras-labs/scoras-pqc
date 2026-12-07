@@ -83,6 +83,12 @@ pub struct Messages {
     pub deadline: &'static str,
     /// `{deprecated}`, `{disallowed}`, `{source}`.
     pub deadline_text: &'static str,
+    pub context: &'static str,
+    /// Production, test, vendor, generated, docs, example.
+    pub context_levels: [&'static str; 6],
+    pub outside_heading: &'static str,
+    /// `{n}`.
+    pub outside_note: &'static str,
     pub categories_heading: &'static str,
     pub findings_heading: &'static str,
     /// `{n}`: findings not listed; `{files}`: where they are.
@@ -141,6 +147,8 @@ pub struct Messages {
     pub console_more: &'static str,
     /// `{n}`, `{level}`.
     pub console_fail: &'static str,
+    /// `{n}`, `{level}`.
+    pub console_not_gated: &'static str,
     /// `{n}` endpoints.
     pub console_tls_all_failed: &'static str,
     /// `{n}` endpoints, `{r}` rounds.
@@ -150,6 +158,14 @@ pub struct Messages {
 
 impl Messages {
     /// Localized confidence label.
+    pub fn context_label(&self, c: crate::model::Context) -> &'static str {
+        let i = crate::model::Context::ALL
+            .iter()
+            .position(|x| *x == c)
+            .unwrap_or(0);
+        self.context_levels[i]
+    }
+
     pub fn confidence_label(&self, c: crate::model::Confidence) -> &'static str {
         use crate::model::Confidence::*;
         let [h, m, l] = self.confidence_levels;
@@ -241,6 +257,17 @@ static EN: Messages = Messages {
     replacement: "Replace with",
     deadline: "Deadline",
     deadline_text: "deprecated after {deprecated}, disallowed after {disallowed} ({source})",
+    context: "Context",
+    context_levels: [
+        "production",
+        "test",
+        "vendored",
+        "generated",
+        "documentation",
+        "example",
+    ],
+    outside_heading: "Findings outside production code",
+    outside_note: "{n} finding(s) sit in test, vendored, generated, documentation or example code. They are listed in their own section and do not count for --fail-on unless --fail-on-all-contexts is given.",
     categories_heading: "What each category means",
     findings_heading: "Findings, highest priority first",
     truncated: "{n} more findings are not listed here; see {files}.",
@@ -293,6 +320,7 @@ static EN: Messages = Messages {
     console_written: "Reports written:",
     console_more: "... {n} more in the report",
     console_fail: "{n} finding(s) at or above {level} (--fail-on): exiting with status 1",
+    console_not_gated: "{n} more finding(s) at or above {level} sit outside production code and are not gated (--fail-on-all-contexts counts them)",
     console_tls_all_failed: "none of the {n} endpoint(s) could be reached: exiting with status 2",
     console_tls_start: "endpoints: {n} · rounds: {r}",
     disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
@@ -331,6 +359,17 @@ static PT: Messages = Messages {
     replacement: "Substituir por",
     deadline: "Prazo",
     deadline_text: "deprecated após {deprecated}, proibido após {disallowed} ({source})",
+    context: "Contexto",
+    context_levels: [
+        "produção",
+        "teste",
+        "terceiros",
+        "gerado",
+        "documentação",
+        "exemplo",
+    ],
+    outside_heading: "Achados fora do código de produção",
+    outside_note: "{n} achado(s) estão em código de teste, de terceiros, gerado, de documentação ou de exemplo. Eles aparecem numa seção própria e não contam para o --fail-on, a não ser com --fail-on-all-contexts.",
     categories_heading: "O que cada categoria significa",
     findings_heading: "Achados, maior prioridade primeiro",
     truncated: "Outros {n} achados não estão listados aqui; veja {files}.",
@@ -383,6 +422,7 @@ static PT: Messages = Messages {
     console_written: "Relatórios gravados:",
     console_more: "... mais {n} no relatório",
     console_fail: "{n} achado(s) no nível {level} ou acima (--fail-on): saindo com status 1",
+    console_not_gated: "mais {n} achado(s) no nível {level} ou acima estão fora do código de produção e não contam para o gate (--fail-on-all-contexts os conta)",
     console_tls_all_failed: "nenhum dos {n} endpoint(s) pôde ser alcançado: saindo com status 2",
     console_tls_start: "endpoints: {n} · rodadas: {r}",
     disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",

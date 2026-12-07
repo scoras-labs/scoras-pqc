@@ -10,11 +10,18 @@ is removed or its meaning changes.
 
 ### Added
 
+- Context for every `scan` finding: `production`, `test`, `vendor`
+  (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
+  items marked `#[cfg(test)]` are test code wherever they live, so secrets in
+  them are test secrets and whole-file heuristics skip them. `fixtures/` is a
+  test directory. `report.md` lists findings outside production code in their
+  own section; `findings.json` adds `summary.by_context`.
+- `--fail-on-all-contexts` for `scan`.
 - Every finding is classified from the rule catalog, in JSON, CSV and the
   Markdown report: `family` (`domain.topic`, for example
   `pqc.key-establishment`; rule ids are unchanged), `confidence` (`high` for a
   measured handshake, `medium` for a specific pattern, `low` for a heuristic),
-  `detection`, `context` (`production` or `test`), `asset` (primitive and, when
+  `detection`, `context`, `asset` (primitive and, when
   known, algorithm; for `tls`, the negotiated group or certificate key),
   `quantum_status`, `classical_status`, `replacement` and `deadline` (NIST IR
   8547 dates for quantum-vulnerable public-key cryptography). Fields are only
@@ -33,13 +40,19 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
-
 - Proof that `scan` is offline, in `tests/offline.rs` and a new `offline` CI
   job: the modules on the scan path reference no network API, a system-call
   trace shows no IPv4 or IPv6 socket (with a TLS probe as positive control), and
   a run inside a network namespace with no interfaces gives the same findings.
 - The zero-telemetry principle is written into `AGENTS.md` and the README
   guarantees.
+
+### Changed
+
+- `scan --fail-on` counts only findings in production code by default;
+  findings in test, vendored, generated, documentation and example code are
+  reported but do not fail the run unless `--fail-on-all-contexts` is given.
+  The run says on stderr how many were left out.
 
 ### Fixed
 

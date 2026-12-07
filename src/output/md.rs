@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 use super::{MD_MAX_FINDINGS, ScanReport, TlsReport, files, severity_counts};
 use crate::catalog::{self, category_text};
 use crate::i18n::{Lang, Messages, fill, messages};
-use crate::model::{Category, Finding};
+use crate::model::{Category, Context, Finding};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
 /// Escape text for a Markdown table cell.
@@ -90,17 +90,57 @@ fn category_table(s: &mut String, findings: &[Finding], m: &Messages, lang: Lang
     }
 }
 
-fn findings_table(s: &mut String, findings: &[Finding], m: &Messages, more_in: &str, lang: Lang) {
-    let _ = writeln!(s, "\n## {}\n", m.findings_heading);
+fn context_table(s: &mut String, findings: &[Finding], m: &Messages) {
+    let outside = findings.iter().filter(|f| !f.in_production()).count();
+    if outside == 0 {
+        return;
+    }
+    let _ = writeln!(s, "\n| {} | {} |\n|---|---:|", m.context, m.findings);
+    for c in Context::ALL {
+        let n = findings
+            .iter()
+            .filter(|f| f.context.unwrap_or(Context::Production) == c)
+            .count();
+        if n > 0 {
+            let _ = writeln!(s, "| {} | {n} |", m.context_label(c));
+        }
+    }
+    let _ = writeln!(s, "\n{}", fill(m.outside_note, &[("n", &outside)]));
+}
+
+/// A findings table; outside production code it adds a context column.
+fn findings_table(
+    s: &mut String,
+    heading: &str,
+    findings: &[&Finding],
+    m: &Messages,
+    more_in: &str,
+    lang: Lang,
+) {
+    let with_context = findings.iter().any(|f| !f.in_production());
+    let _ = writeln!(s, "\n## {heading}\n");
+    let (context_head, context_rule) = if with_context {
+        (format!(" {} |", m.context), "---|")
+    } else {
+        (String::new(), "")
+    };
     let _ = writeln!(
         s,
-        "| {} | {} | {} | {} | {} | {} |\n|---|---|---|---|---|---|",
+        "| {} | {} | {} | {} | {} | {} |{context_head}\n|---|---|---|---|---|---|{context_rule}",
         m.severity, m.confidence, m.category, m.rule, m.location, m.evidence
     );
     for f in findings.iter().take(MD_MAX_FINDINGS) {
+        let context_cell = if with_context {
+            format!(
+                " {} |",
+                m.context_label(f.context.unwrap_or(Context::Production))
+            )
+        } else {
+            String::new()
+        };
         let _ = writeln!(
             s,
-            "| {} | {} | {} | `{}` | {} | {} |",
+            "| {} | {} | {} | `{}` | {} | {} |{context_cell}",
             m.severity_label(f.severity),
             m.confidence_label(f.confidence),
             category_text(f.category).0.get(lang),
@@ -235,12 +275,20 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
     let _ = writeln!(s, "\n## {}\n", m.summary);
     severity_table(&mut s, r.findings, m);
     category_table(&mut s, r.findings, m, lang);
+    context_table(&mut s, r.findings, m);
     let _ = writeln!(s, "\n{}", m.severity_note);
     if r.findings.is_empty() {
         let _ = writeln!(s, "\n{}", m.no_findings);
     } else {
         let more_in = format!("`{}`, `{}`", files::SCAN_JSON, files::SCAN_CSV);
-        findings_table(&mut s, r.findings, m, &more_in, lang);
+        let (inside, outside): (Vec<&Finding>, Vec<&Finding>) =
+            r.findings.iter().partition(|f| f.in_production());
+        if !inside.is_empty() {
+            findings_table(&mut s, m.findings_heading, &inside, m, &more_in, lang);
+        }
+        if !outside.is_empty() {
+            findings_table(&mut s, m.outside_heading, &outside, m, &more_in, lang);
+        }
         rules_section(&mut s, r.findings, m, lang);
         categories_section(&mut s, r.findings, m, lang);
     }
@@ -362,7 +410,8 @@ pub fn tls(r: &TlsReport<'_>, lang: Lang) -> String {
     let _ = writeln!(s, "\n{}", m.severity_note);
     if !r.findings.is_empty() {
         let more_in = format!("`{}`", files::TLS_JSON);
-        findings_table(&mut s, r.findings, m, &more_in, lang);
+        let all: Vec<&Finding> = r.findings.iter().collect();
+        findings_table(&mut s, m.findings_heading, &all, m, &more_in, lang);
         rules_section(&mut s, r.findings, m, lang);
     }
     nist(&mut s, m);

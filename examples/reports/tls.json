@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T02:46:38Z",
+  "generated_at": "2026-12-07T02:57:05Z",
   "rounds": 2,
   "offered_groups": [
     "X25519MLKEM768",
@@ -25,7 +25,7 @@
       "low": 0,
       "info": 1
     },
-    "duration_seconds": 0.037
+    "duration_seconds": 0.038
   },
   "categories": [
     {
@@ -95,8 +95,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 34,
-      "measured_at": "2026-12-07T02:46:38Z"
+      "latency_ms": 35,
+      "measured_at": "2026-12-07T02:57:05Z"
     },
     {
       "round": 1,
@@ -113,8 +113,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 33,
-      "measured_at": "2026-12-07T02:46:38Z"
+      "latency_ms": 34,
+      "measured_at": "2026-12-07T02:57:05Z"
     },
     {
       "round": 2,
@@ -132,7 +132,7 @@
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
       "latency_ms": 2,
-      "measured_at": "2026-12-07T02:46:38Z"
+      "measured_at": "2026-12-07T02:57:05Z"
     },
     {
       "round": 2,
@@ -150,7 +150,7 @@
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
       "latency_ms": 1,
-      "measured_at": "2026-12-07T02:46:38Z"
+      "measured_at": "2026-12-07T02:57:05Z"
     }
   ],
   "findings": [

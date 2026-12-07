@@ -5,6 +5,7 @@
 //! whole-file rules and secret redaction. Read-only and offline: it never
 //! modifies the target and never opens a network connection.
 
+pub mod cfg_test;
 pub mod file_rules;
 pub mod redact;
 pub mod rules;
@@ -151,25 +152,60 @@ fn is_binary(bytes: &[u8]) -> bool {
 
 /// Apply every rule to one file's text.
 pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
+    // The path decides the context; a production file can still be generated
+    // (header comment) or hold Rust test items (`#[cfg(test)]`).
+    let mut context = c.context;
+    if context == Context::Production && walk::has_generated_header(text) {
+        context = Context::Generated;
+    }
+    let test_lines = if context == Context::Production && c.rel.ends_with(".rs") {
+        cfg_test::test_line_ranges(text)
+    } else {
+        Vec::new()
+    };
     for (n, line) in text.lines().enumerate() {
         if line.len() > MAX_LINE_BYTES {
             continue;
         }
-        scan_line(c, n + 1, line, out);
+        let line_no = n + 1;
+        let line_context = if cfg_test::contains(&test_lines, line_no) {
+            Context::Test
+        } else {
+            context
+        };
+        scan_line(c, line_context, line_no, line, out);
     }
-    // Whole-file heuristics are about claims in application code; test files
-    // routinely name algorithms without calling them, so they are skipped.
-    if c.kind == FileKind::Code && !c.is_test {
-        for (id, description) in file_rules::evaluate(text) {
+    // Whole-file heuristics are about claims in application code; test code
+    // routinely names algorithms without calling them, so it is left out.
+    if c.kind == FileKind::Code && context != Context::Test {
+        let without_tests: String;
+        let body = if test_lines.is_empty() {
+            text
+        } else {
+            without_tests = text
+                .lines()
+                .enumerate()
+                .map(|(n, l)| {
+                    if cfg_test::contains(&test_lines, n + 1) {
+                        ""
+                    } else {
+                        l
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            &without_tests
+        };
+        for (id, description) in file_rules::evaluate(body) {
             let mut f = catalog::expect(id).finding(description.to_string());
             f.file = Some(c.rel.clone());
-            f.context = Some(Context::Production);
+            f.context = Some(context);
             out.push(f);
         }
     }
 }
 
-fn scan_line(c: &Candidate, line_no: usize, line: &str, out: &mut Vec<Finding>) {
+fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &mut Vec<Finding>) {
     // Any secret on the line forces redacted evidence for every finding on it,
     // so a non-secret rule can never echo a secret that shares its line.
     let secret_span = LINE_RULES
@@ -192,7 +228,8 @@ fn scan_line(c: &Candidate, line_no: usize, line: &str, out: &mut Vec<Finding>) 
         }
         let meta = catalog::expect(rule.id);
         let (mut category, mut severity) = (meta.category, meta.severity);
-        if c.is_test && matches!(category, Category::Secret | Category::HardcodedKey) {
+        if context == Context::Test && matches!(category, Category::Secret | Category::HardcodedKey)
+        {
             category = Category::SecretInTest;
             severity = Severity::Low;
         }
@@ -216,11 +253,7 @@ fn scan_line(c: &Candidate, line_no: usize, line: &str, out: &mut Vec<Finding>) 
         f.severity = severity;
         f.file = Some(c.rel.clone());
         f.line = Some(line_no);
-        f.context = Some(if c.is_test {
-            Context::Test
-        } else {
-            Context::Production
-        });
+        f.context = Some(context);
         out.push(f);
     }
 }
@@ -259,7 +292,7 @@ mod tests {
             path: PathBuf::from(rel),
             rel: rel.to_string(),
             kind,
-            is_test: walk::is_test_path(rel),
+            context: walk::path_context(rel),
         }
     }
 
@@ -337,6 +370,67 @@ mod tests {
             r#"password = "S3cr3tValue99xyz""#,
         );
         assert!(f[0].asset.as_ref().unwrap().algorithm.is_none(), "{f:?}");
+    }
+
+    #[test]
+    fn rust_test_modules_are_test_code() {
+        let src = concat!(
+            "use rsa::RsaPrivateKey;\n",
+            "pub fn real() { let h = md5::compute(b\"x\"); }\n",
+            "#[cfg(test)]\n",
+            "mod tests {\n",
+            "    const KEY: &str = \"S3cr3tValue99xyzABC\";\n",
+            "    fn t() { let password = \"S3cr3tValue99xyzABC\"; let h = md5::compute(b\"y\"); }\n",
+            "}\n",
+        );
+        let f = run("src/lib.rs", FileKind::Code, src);
+        let at = |line: usize| -> Vec<(&str, Option<Context>, Severity)> {
+            f.iter()
+                .filter(|x| x.line == Some(line))
+                .map(|x| (x.rule.as_str(), x.context, x.severity))
+                .collect()
+        };
+        assert!(at(1).iter().all(|x| x.1 == Some(Context::Production)));
+        assert!(at(2).iter().all(|x| x.1 == Some(Context::Production)));
+        let t = at(6);
+        assert!(
+            !t.is_empty() && t.iter().all(|x| x.1 == Some(Context::Test)),
+            "{t:?}"
+        );
+        // A secret in a test module is a test secret: low severity.
+        assert!(
+            t.iter()
+                .any(|x| x.0 == "hardcoded-secret" && x.2 == Severity::Low)
+        );
+        // The same text outside Rust is production code.
+        let py = run("src/lib.py", FileKind::Code, "# #[cfg(test)]\nh = md5(x)\n");
+        assert_eq!(py[0].context, Some(Context::Production));
+    }
+
+    #[test]
+    fn generated_and_path_contexts() {
+        let g = run(
+            "src/pb/kex.pb.go",
+            FileKind::Code,
+            "// Code generated by protoc-gen-go. DO NOT EDIT.\nk := ecdh.P256()\n",
+        );
+        assert_eq!(g[0].context, Some(Context::Generated));
+        assert!(!g[0].in_production());
+        for (rel, c) in [
+            ("examples/kex.py", Context::Example),
+            ("docs/kex.py", Context::Docs),
+            ("third_party/kex.py", Context::Vendor),
+        ] {
+            let f = run(rel, FileKind::Code, "k = ec.ECDH()\n");
+            assert_eq!(f[0].context, Some(c), "{rel}");
+        }
+        // Secrets are only downgraded in test code.
+        let e = run(
+            "examples/app.py",
+            FileKind::Code,
+            r#"password = "S3cr3tValue99xyz""#,
+        );
+        assert_eq!(e[0].severity, Severity::High);
     }
 
     #[test]

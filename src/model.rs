@@ -162,15 +162,37 @@ impl Detection {
 pub enum Context {
     /// Application code and configuration.
     Production,
-    /// Test code, fixtures and specs (see `scan::walk::is_test_path`).
+    /// Test code, fixtures and specs (see `scan::walk::is_test_path`), and
+    /// Rust `#[cfg(test)]` items.
     Test,
+    /// Third-party code copied into the tree (`third_party/`).
+    Vendor,
+    /// Generated files, recognized by a header comment.
+    Generated,
+    /// Documentation (`docs/`, `doc/`).
+    Docs,
+    /// Examples and samples (`examples/`, `samples/`).
+    Example,
 }
 
 impl Context {
+    pub const ALL: [Context; 6] = [
+        Self::Production,
+        Self::Test,
+        Self::Vendor,
+        Self::Generated,
+        Self::Docs,
+        Self::Example,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Production => "production",
             Self::Test => "test",
+            Self::Vendor => "vendor",
+            Self::Generated => "generated",
+            Self::Docs => "docs",
+            Self::Example => "example",
         }
     }
 }
@@ -365,6 +387,13 @@ impl Finding {
         }
     }
 
+    /// True unless the finding sits in test, vendored, generated,
+    /// documentation or example code. Live findings have no context and
+    /// count as production.
+    pub fn in_production(&self) -> bool {
+        matches!(self.context, None | Some(Context::Production))
+    }
+
     /// Human-readable location: `path:line`, `path` or `host:port`.
     pub fn location(&self) -> String {
         match (&self.file, self.line, &self.host, self.port) {
@@ -401,7 +430,7 @@ mod tests {
         for d in [Detection::Pattern, Detection::Network] {
             same(d, d.as_str());
         }
-        for c in [Context::Production, Context::Test] {
+        for c in Context::ALL {
             same(c, c.as_str());
         }
         for p in [
