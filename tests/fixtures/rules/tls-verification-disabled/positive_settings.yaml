@@ -1,0 +1,9 @@
+scrape:
+  tls_config:
+    insecure_skip_verify: true
+output:
+  ssl:
+    verification_mode: none
+client:
+  url: https://api.example.com
+  verify_ssl: false

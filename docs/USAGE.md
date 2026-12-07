@@ -692,6 +692,8 @@ enabled:
 | Allows only classical key-exchange groups or methods | `ecdh-dh` and `pqc-blocked-by-config` |
 | Allows a hybrid or post-quantum group or method (`X25519MLKEM768`, `mlkem768x25519-sha256`) | `pqc-adoption` |
 | Turns on RC4, DES, 3DES or RC2 | `weak-cipher` |
+| Stops a proxy from verifying the server behind it (`proxy_ssl_verify off`, `SSLProxyVerify none`, `SSLProxyCheckPeerName off`, HAProxy `server ... verify none`) | `tls-verification-disabled`, from a pattern |
+| In any file, a setting that turns verification off by name (`verify_ssl: false`, `insecure_skip_verify: true`, `ssl.verification_mode: none`, `TrustServerCertificate=True`) | `tls-verification-disabled`, from a pattern |
 | Lists classical signature algorithms for host or user keys (OpenSSH) | `ecdsa-eddsa-dsa` |
 
 - **What each directive means.**
