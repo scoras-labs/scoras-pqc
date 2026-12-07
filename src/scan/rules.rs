@@ -9,8 +9,9 @@
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex::{Captures, Regex};
 
+use super::usage;
 use super::walk::FileKind;
 
 /// Which files a rule applies to.
@@ -49,10 +50,140 @@ pub struct LineRule {
     /// The algorithm is common outside security: classify the line with
     /// [`super::usage`]; a non-security use is reported at info severity.
     pub classify_usage: bool,
+    /// A test that one match of the pattern must pass, for what a pattern
+    /// cannot say (see [`key_material`]).
+    pub accept: Option<fn(&Captures<'_>) -> bool>,
+}
+
+impl LineRule {
+    /// True when the rule fires on the line.
+    pub fn fires(&self, line: &str) -> bool {
+        if self.unless.as_ref().is_some_and(|u| u.is_match(line)) {
+            return false;
+        }
+        match self.accept {
+            None => self.re.is_match(line),
+            Some(accept) => self.re.captures_iter(line).any(|c| accept(&c)),
+        }
+    }
 }
 
 fn re(p: &str) -> Regex {
     Regex::new(p).unwrap_or_else(|e| panic!("invalid built-in pattern {p}: {e}"))
+}
+
+/// A name that says key material: `key`, `iv`, `nonce`, `secret`, `seed` or
+/// `salt` at its start, or as a later word of a snake_case or camelCase name
+/// (`master_key`, `EXPORT_KEY_V2`, `staticIv`). A word that only contains
+/// one of them (`monkey`, `private`, `keyring`) is not such a name. For a
+/// pattern that starts with `(?i)`.
+const KEY_NAME: &str = concat!(
+    r"\b(?P<name>",
+    r"(?:key|chave|nonce|iv|secret|seed|salt)\w*",
+    r"|\w+?_(?:key|chave|nonce|iv|secret|seed|salt)s?(?:[_0-9]\w*)?",
+    r"|(?-i:[a-z][A-Za-z0-9]*?(?:Key|Chave|Nonce|Iv|IV|Secret|Seed|Salt)(?:[A-Z0-9_]\w*|s)?)",
+    r")",
+);
+
+/// A call that turns a hexadecimal literal into bytes, before the literal:
+/// `bytes.fromhex(`, `Buffer.from(`, `hex::decode(`, `hex.DecodeString(`.
+const HEX_DECODER: &str = r"(?:[\w.:]*(?:hex|decode|from)[\w.:!]*\(\s*)?";
+
+/// Words that make a name with `key` in it something other than key
+/// material: the key of a lookup (`cache_key`, `sort_key`), a public key,
+/// a fact about a key (`key_id`, `key_hash`, `key_path`), or the credential
+/// of a service (`api_key`, `client_secret`), which `hardcoded-secret`
+/// reports.
+const NOT_KEY_MATERIAL: &[&str] = &[
+    "api",
+    "ai",
+    "app",
+    "application",
+    "client",
+    "consumer",
+    "access",
+    "account",
+    "license",
+    "licence",
+    "product",
+    "serial",
+    "activation",
+    "subscription",
+    "instrumentation",
+    "telemetry",
+    "analytics",
+    "tracking",
+    "site",
+    "captcha",
+    "recaptcha",
+    "cache",
+    "cached",
+    "primary",
+    "foreign",
+    "sort",
+    "partition",
+    "routing",
+    "idempotency",
+    "dedup",
+    "dedupe",
+    "lookup",
+    "index",
+    "row",
+    "column",
+    "field",
+    "map",
+    "dict",
+    "json",
+    "object",
+    "registry",
+    "public",
+    "pub",
+    "verify",
+    "verifying",
+    "verification",
+    "id",
+    "ids",
+    "uuid",
+    "name",
+    "names",
+    "label",
+    "type",
+    "kind",
+    "usage",
+    "version",
+    "size",
+    "len",
+    "length",
+    "bits",
+    "path",
+    "file",
+    "filename",
+    "url",
+    "uri",
+    "hash",
+    "digest",
+    "checksum",
+    "fingerprint",
+    "thumbprint",
+];
+
+/// True for the name of a digest (`sha256`, `md5`, `blake2b`, `crc32`): a
+/// name that has one is the digest of something, not the thing.
+fn names_digest(word: &str) -> bool {
+    ["sha", "md", "blake", "crc", "ripemd"].iter().any(|d| {
+        word.strip_prefix(d)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
+/// True when the name captured as `name` says key material and no word of
+/// it says otherwise.
+fn key_material(c: &Captures<'_>) -> bool {
+    c.name("name").is_some_and(|name| {
+        !usage::words(name.as_str())
+            .iter()
+            .any(|w| NOT_KEY_MATERIAL.contains(&w.as_str()) || names_digest(w))
+    })
 }
 
 /// Common placeholder values that are not real secrets.
@@ -84,6 +215,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "aws-access-key-id",
@@ -93,6 +225,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "secret-in-config",
@@ -104,6 +237,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "hardcoded-secret",
@@ -115,29 +249,32 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         // ------------------------------------------------------------ fixed keys
         LineRule {
             id: "hardcoded-key-or-nonce",
-            re: re(
-                r#"(?i)\b(?:key|chave|nonce|iv|secret|seed|salt)\w*["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*(?:b?["'])?(?:0x)?[0-9a-f]{32,}"#,
-            ),
+            re: re(&format!(
+                r#"(?i){KEY_NAME}["']?\s*(?:[:=]|:[^=\n]{{1,30}}=|\s+[\w\[\]]{{1,20}}\s*=)\s*{HEX_DECODER}(?:b?["'])?(?:0x)?[0-9a-f]{{32,}}"#,
+            )),
             unless: None,
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: Some(key_material),
         },
         LineRule {
             id: "hardcoded-key-bytes",
-            re: re(
-                r"(?i)\b(?:key|chave|nonce|iv|secret|seed|salt)\w*\b[^\n]{0,40}?(?:(?:0x[0-9a-f]{2}\s*,\s*){15,}0x[0-9a-f]{2}|(?:\\x[0-9a-f]{2}){16,}|\[\s*0x[0-9a-f]{2}(?:u8)?\s*;\s*(?:1[6-9]|[2-9]\d|\d{3,})\s*\]|bytes\(\s*\[\s*0x[0-9a-f]{2}\s*\]\s*\)\s*\*\s*\d{2,})",
-            ),
+            re: re(&format!(
+                r"(?i){KEY_NAME}\b[^\n]{{0,40}}?(?:(?:0x[0-9a-f]{{2}}\s*,\s*){{15,}}0x[0-9a-f]{{2}}|(?:\\x[0-9a-f]{{2}}){{16,}}|\[\s*0x[0-9a-f]{{2}}(?:u8)?\s*;\s*(?:1[6-9]|[2-9]\d|\d{{3,}})\s*\]|bytes\(\s*\[\s*0x[0-9a-f]{{2}}\s*\]\s*\)\s*\*\s*\d{{2,}})",
+            )),
             unless: None,
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
             classify_usage: false,
+            accept: Some(key_material),
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -156,6 +293,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "ecdh-dh",
@@ -172,6 +310,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -196,6 +335,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         // ------------------------------------------------------------ weak algorithms
         LineRule {
@@ -210,6 +350,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "ecb-mode",
@@ -219,6 +360,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "weak-hash",
@@ -234,6 +376,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: true,
+            accept: None,
         },
         // ------------------------------------------------------------ tls / ssh config
         LineRule {
@@ -250,6 +393,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "curl-insecure",
@@ -259,6 +403,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         // The client accepts any host key: the option of OpenSSH (on a
         // command line, in `ssh_config`, in a library that takes the same
@@ -282,6 +427,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "tls-legacy-version",
@@ -297,6 +443,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
         LineRule {
             id: "pqc-blocked-by-config",
@@ -310,6 +457,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -324,6 +472,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
+            accept: None,
         },
         // ------------------------------------------------------------ signals
         LineRule {
@@ -339,6 +488,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
+            accept: None,
         },
     ]
 });
@@ -355,8 +505,7 @@ mod tests {
     }
 
     fn fires(id: &str, line: &str) -> bool {
-        let r = rule(id);
-        r.re.is_match(line) && !r.unless.as_ref().is_some_and(|u| u.is_match(line))
+        rule(id).fires(line)
     }
 
     fn check(id: &str, positive: &[&str], negative: &[&str]) {
@@ -479,6 +628,46 @@ mod tests {
                 r#"key = "short""#,
             ],
         );
+        // The word can come later in the name, in any of the usual styles,
+        // and the literal can go through a decoder.
+        check(
+            "hardcoded-key-or-nonce",
+            &[
+                r#"EXPORT_KEY = "00112233445566778899aabbccddeeff""#,
+                r#"private static final String EXPORT_KEY = "00112233445566778899aabbccddeeff";"#,
+                r#"master_key_v2 = "00112233445566778899aabbccddeeff""#,
+                r#"const masterKey = "00112233445566778899aabbccddeeff";"#,
+                r#"aesIv: "000102030405060708090a0b0c0d0e0f","#,
+                r#"encryption_key = 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"#,
+                r#"ARCHIVE_KEY = bytes.fromhex("000102030405060708090a0b0c0d0e0f")"#,
+                r#"const key = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");"#,
+                r#"let session_key = hex::decode("000102030405060708090a0b0c0d0e0f").unwrap();"#,
+                r#"password_salt = "000102030405060708090a0b0c0d0e0f""#,
+            ],
+            &[
+                // The key of a lookup, a public key, a fact about a key.
+                r#"sort_key = "00112233445566778899aabbccddeeff""#,
+                r#"idempotencyKey = "00112233445566778899aabbccddeeff""#,
+                r#"public_key = "00112233445566778899aabbccddeeff""#,
+                r#"verifyingKey: "00112233445566778899aabbccddeeff","#,
+                r#"key_id = "00112233445566778899aabbccddeeff""#,
+                r#"signing_key_fingerprint = "00112233445566778899aabbccddeeff""#,
+                r#"KEY_HASH = "00112233445566778899aabbccddeeff""#,
+                r#""shared_secret_sha256": "00112233445566778899aabbccddeeff","#,
+                r#"key_md5 = "00112233445566778899aabbccddeeff""#,
+                // The credential of a service: `hardcoded-secret` has it.
+                r#"API_KEY = "00112233445566778899aabbccddeeff""#,
+                r#"CLIENT_SECRET = "00112233445566778899aabbccddeeff""#,
+                r#""aiKey": "00112233445566778899aabbccddeeff","#,
+                // A word that only contains one of them.
+                r#"monkey = "00112233445566778899aabbccddeeff""#,
+                r#"private = "00112233445566778899aabbccddeeff""#,
+                r#"keyring_entry = load("00112233445566778899aabbccddeeff")"#,
+                r#"derived = "00112233445566778899aabbccddeeff""#,
+                // A digest that is compared, not a key.
+                r#"assert sha256(key) == "00112233445566778899aabbccddeeff""#,
+            ],
+        );
     }
 
     #[test]
@@ -495,6 +684,20 @@ mod tests {
                 "lookup = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f]",
                 "let key = [0u8; 32]; rng.fill(&mut key);",
                 "let nonce: [u8; 12] = [0xaa; 12];",
+            ],
+        );
+        check(
+            "hardcoded-key-bytes",
+            &[
+                "static const unsigned char pairing_key[16] = {0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c};",
+                "var masterKey = []byte{0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c}",
+                "private static final byte[] STATIC_IV = new byte[] {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};",
+                "const PAIRING_KEY: [u8; 32] = [0x42; 32];",
+            ],
+            &[
+                "static const uint8_t public_key[16] = {0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c};",
+                "const KEY_ID: [u8; 32] = [0x42; 32];",
+                "var monkey = []byte{0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c}",
             ],
         );
     }

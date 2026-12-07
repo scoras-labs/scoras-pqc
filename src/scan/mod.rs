@@ -356,10 +356,7 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
         if !rule.scope.applies(c.kind) {
             continue;
         }
-        if !rule.re.is_match(line) {
-            continue;
-        }
-        if rule.unless.as_ref().is_some_and(|u| u.is_match(line)) {
+        if !rule.fires(line) {
             continue;
         }
         let meta = catalog::expect(rule.id);
