@@ -286,6 +286,86 @@ fn gitignore_is_respected_unless_disabled() {
     assert_eq!(t.json()["summary"]["gitignore_applied"], false);
 }
 
+fn write_config(t: &Tree, text: &str) {
+    std::fs::write(t.root().join(".scoras-pqc.toml"), text).unwrap();
+}
+
+#[test]
+fn configuration_file_sets_scan_options() {
+    let t = Tree::new("config");
+    write_config(
+        &t,
+        "[scan]\nfail_on = \"high\"\nformat = [\"json\", \"md\"]\nexclude = [\"legacy/\"]\n\n[scan.contexts]\nexample = [\"src/nginx.conf\"]\n",
+    );
+    // fail_on from the file: the RSA key in src/crypto.py is high.
+    assert_eq!(code(&t.scan(&["-q"])), 1);
+    let j = t.json();
+    assert_eq!(j["summary"]["config"], ".scoras-pqc.toml");
+    assert_eq!(j["summary"]["files_ignored"], 1);
+    let nginx = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["file"] == "src/nginx.conf")
+        .unwrap();
+    assert_eq!(nginx["context"], "example");
+    let md = std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    assert!(md.contains("| Configuration file | `.scoras-pqc.toml` |"));
+    // Arguments win over the file; --no-config skips it.
+    assert_eq!(code(&t.scan(&["-q", "--format", "json", "--no-config"])), 0);
+    assert!(t.json()["summary"].get("config").is_none());
+    assert_eq!(t.json()["summary"]["files_ignored"], 0);
+    // --fail-on-all-contexts can lean on fail_on from the file.
+    assert_eq!(code(&t.scan(&["-q", "--fail-on-all-contexts"])), 1);
+}
+
+#[test]
+fn configuration_file_out_is_relative_to_it() {
+    let t = Tree::new("config-out");
+    write_config(&t, "[scan]\nout = \"pqc-out\"\nformat = [\"json\"]\n");
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .args(["scan", "-q", "--root"])
+        .arg(t.root())
+        .output()
+        .unwrap();
+    assert_eq!(code(&o), 0, "{}", String::from_utf8_lossy(&o.stderr));
+    let text = std::fs::read_to_string(t.root().join("pqc-out/findings.json")).unwrap();
+    let j: Value = serde_json::from_str(&text).unwrap();
+    // The output directory inside the root is not scanned.
+    assert!(
+        !j["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["file"].as_str().unwrap().starts_with("pqc-out/"))
+    );
+}
+
+#[test]
+fn configuration_file_cannot_set_network_targets_or_escape() {
+    let t = Tree::new("config-unsafe");
+    let cases = [
+        (
+            "[tls]\ntargets = [\"192.0.2.1:443\"]\n",
+            "network targets cannot be set",
+        ),
+        ("[scan]\nout = \"../elsewhere\"\n", "relative path"),
+        ("[scan]\nout = \"/tmp/elsewhere\"\n", "relative path"),
+        ("[scan]\nfail_on = \"never\"\n", "invalid value"),
+        ("[scan]\nfailon = \"high\"\n", "unknown field"),
+    ];
+    for (text, want) in cases {
+        write_config(&t, text);
+        let o = t.scan(&["-q"]);
+        assert_eq!(code(&o), 2, "{text}");
+        let stderr = String::from_utf8_lossy(&o.stderr);
+        assert!(stderr.contains(want), "{text}: {stderr}");
+        assert!(stderr.contains(".scoras-pqc.toml"), "{stderr}");
+    }
+    // --no-config still scans.
+    assert_eq!(code(&t.scan(&["-q", "--no-config"])), 0);
+}
+
 #[test]
 fn quiet_prints_nothing_on_success() {
     let t = Tree::new("quiet");

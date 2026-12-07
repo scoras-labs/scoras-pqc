@@ -117,6 +117,8 @@ pub struct Messages {
     pub gitignore: &'static str,
     /// Applied, no Git repository, turned off.
     pub gitignore_states: [&'static str; 3],
+    pub config: &'static str,
+    pub none: &'static str,
     pub no_findings: &'static str,
     // TLS report
     pub tls_title: &'static str,
@@ -310,6 +312,8 @@ static EN: Messages = Messages {
         "no Git repository, does not apply",
         "not applied (--no-gitignore)",
     ],
+    config: "Configuration file",
+    none: "none",
     no_findings: "No findings with the current patterns. This is not proof of absence.",
     tls_title: "Scoras PQC TLS report",
     endpoints: "Endpoints",
@@ -424,6 +428,8 @@ static PT: Messages = Messages {
         "sem repositório Git, não se aplica",
         "não aplicado (--no-gitignore)",
     ],
+    config: "Arquivo de configuração",
+    none: "nenhum",
     no_findings: "Nenhum achado com os padrões atuais. Isso não prova ausência.",
     tls_title: "Relatório TLS do Scoras PQC",
     endpoints: "Endpoints",

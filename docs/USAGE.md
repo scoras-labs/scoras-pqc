@@ -9,6 +9,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 - [`version`](#version)
 - [Output files](#output-files)
 - [Ignoring findings (.pqcignore)](#ignoring-findings-pqcignore)
+- [Configuration file (.scoras-pqc.toml)](#configuration-file-scoras-pqctoml)
 - [Severity, priority and `--fail-on`](#severity-priority-and---fail-on)
 - [Language](#language)
 - [Exit codes](#exit-codes)
@@ -32,7 +33,7 @@ help.
 ```text
 scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
                 [--fail-on-all-contexts] [--ignore FILE | --no-ignore]
-                [--no-gitignore] [--lang en|pt] [-q]
+                [--no-gitignore] [--no-config] [--lang en|pt] [-q]
 ```
 
 | Option | Default | Description |
@@ -45,6 +46,7 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 | `--ignore FILE` | `<root>/.pqcignore` or `<root>/.scoras-pqcignore` if present | Ignore file to apply. A missing explicit file is an error, and so is having both default names at the root. |
 | `--no-ignore` | off | Apply no ignore file at all. |
 | `--no-gitignore` | off | Also scan files that `.gitignore` excludes (see [What is skipped](#what-is-skipped)). |
+| `--no-config` | off | Do not read `.scoras-pqc.toml` (see [Configuration file](#configuration-file-scoras-pqctoml)). |
 | `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
 | `-q`, `--quiet` | off | Print nothing on success; errors still go to stderr. |
 
@@ -243,6 +245,50 @@ Paths are relative to the scan root and use `/` on every operating system.
 Suppressed counts are always printed and written to every report
 (`files_ignored`, `findings_suppressed` in JSON), so an ignore file cannot hide
 results silently. Review ignore-file changes like code.
+
+## Configuration file (.scoras-pqc.toml)
+
+`scan` reads `.scoras-pqc.toml` from the scan root or, inside a Git
+repository, from the nearest parent directory up to the repository root.
+Outside a Git repository only the scan root is checked. Command-line
+arguments take precedence over the file, and the file over the defaults;
+`--no-config` skips it. The report names the file in effect
+(`summary.config` in JSON). Every key is optional:
+
+```toml
+[scan]
+fail_on = "high"                 # high, medium or low (--fail-on)
+fail_on_all_contexts = false     # --fail-on-all-contexts
+format = ["md", "json", "csv"]   # --format
+out = "build/pqc-report"         # --out, relative to this file
+lang = "pt"                      # --lang
+ignore_file = "config/pqc.ignore" # --ignore, relative to this file
+gitignore = true                 # false is --no-gitignore
+# Extra ignore-file entries, same syntax as .pqcignore
+exclude = ["legacy/", "rule:weak-hash docs/**"]
+
+# Set the context of matching paths (globs as in .pqcignore). The first
+# match in the order vendor, test, example, docs, generated, production
+# wins, and content (generated headers, #[cfg(test)]) does not change it.
+[scan.contexts]
+test = ["qa/**"]
+vendor = ["external/**"]
+production = ["src/examples_runtime/**"]
+```
+
+`--no-ignore` also drops the `exclude` entries. The file comes with the code
+being scanned, so `scan` does not trust it:
+
+- **Network targets cannot be set in it.** A `tls` or `ssh` section, or a
+  `targets`, `hosts` or `endpoints` key anywhere, is an error. Hosts for `tls`
+  come only from command-line arguments, so a repository cannot make a CI job
+  probe a network. `tls` does not read the file at all.
+- **Paths stay inside its directory.** `out` and `ignore_file` are relative to
+  the file; an absolute path, a `..` component or a symbolic link that leads
+  outside is an error, so a repository cannot make a CI job write reports
+  elsewhere.
+- **Unknown keys and invalid values are errors** (exit code 2), never
+  silently ignored.
 
 ## Severity, priority and `--fail-on`
 

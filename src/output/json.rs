@@ -97,7 +97,7 @@ fn render<T: Serialize>(v: &T) -> String {
 }
 
 #[derive(Serialize)]
-struct ScanSummary {
+struct ScanSummary<'a> {
     files_scanned: usize,
     files_skipped: usize,
     files_ignored: usize,
@@ -105,6 +105,9 @@ struct ScanSummary {
     findings_suppressed: usize,
     /// `.gitignore` files were applied (inside a Git repository).
     gitignore_applied: bool,
+    /// Configuration file in effect, relative to the root.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    config: Option<&'a str>,
     by_severity: BySeverity,
     /// Findings per context; only `production` counts for `--fail-on` by
     /// default.
@@ -139,7 +142,7 @@ struct ScanJson<'a> {
     tool: Tool,
     generated_at: &'a str,
     root: &'a str,
-    summary: ScanSummary,
+    summary: ScanSummary<'a>,
     findings: Vec<JsonFinding<'a>>,
     disclaimer: &'static str,
 }
@@ -159,6 +162,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             findings: r.findings.len(),
             findings_suppressed: r.findings_ignored,
             gitignore_applied: r.gitignore == crate::scan::Gitignore::Applied,
+            config: r.config,
             by_severity: by_severity(r.findings),
             by_context: by_context(r.findings),
             by_quantum_status: quantum_counts(r.findings),

@@ -36,6 +36,9 @@ pub struct ScanOptions<'a> {
     pub threads: usize,
     /// Apply `.gitignore` files inside a Git repository (see `walk`).
     pub gitignore: bool,
+    /// Context set by the user for a relative path (configuration file);
+    /// `None` leaves it to the path and the content.
+    pub context_for: &'a (dyn Fn(&str) -> Option<Context> + Sync),
 }
 
 impl Default for ScanOptions<'_> {
@@ -45,6 +48,7 @@ impl Default for ScanOptions<'_> {
             keep_path: &|_| true,
             threads: 0,
             gitignore: true,
+            context_for: &|_| None,
         }
     }
 }
@@ -111,7 +115,13 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
         }
         k
     };
-    let (candidates, walk_skipped) = walk::collect(root, &opts.skip_rel, &keep, opts.gitignore);
+    let (candidates, walk_skipped) = walk::collect(
+        root,
+        &opts.skip_rel,
+        &keep,
+        opts.context_for,
+        opts.gitignore,
+    );
 
     let threads = match opts.threads {
         0 => std::thread::available_parallelism().map_or(4, |n| n.get()),
@@ -176,12 +186,14 @@ fn is_binary(bytes: &[u8]) -> bool {
 /// Apply every rule to one file's text.
 pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     // The path decides the context; a production file can still be generated
-    // (header comment) or hold Rust test items (`#[cfg(test)]`).
+    // (header comment) or hold Rust test items (`#[cfg(test)]`), unless the
+    // user fixed its context.
     let mut context = c.context;
-    if context == Context::Production && walk::has_generated_header(text) {
+    let refine = context == Context::Production && !c.context_fixed;
+    if refine && walk::has_generated_header(text) {
         context = Context::Generated;
     }
-    let test_lines = if context == Context::Production && c.rel.ends_with(".rs") {
+    let test_lines = if refine && context == Context::Production && c.rel.ends_with(".rs") {
         cfg_test::test_line_ranges(text)
     } else {
         Vec::new()
@@ -323,6 +335,7 @@ mod tests {
             rel: rel.to_string(),
             kind,
             context: walk::path_context(rel),
+            context_fixed: false,
         }
     }
 

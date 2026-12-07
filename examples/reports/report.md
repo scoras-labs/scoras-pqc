@@ -5,14 +5,15 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T03:19:39Z |
+| Generated | 2026-12-07T03:25:42Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
 | Files excluded by the ignore file | 0 |
 | Findings suppressed by the ignore file | 0 |
 | .gitignore | applied (Git repository) |
-| Duration | 0.18 s |
+| Configuration file | none |
+| Duration | 0.19 s |
 
 ## Summary
 

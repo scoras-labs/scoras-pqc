@@ -298,7 +298,7 @@ file can never hide results silently. Inside a Git repository, files that
 | Document | Contents |
 |---|---|
 | [INSTALL](docs/INSTALL.md) | Prebuilt binaries, building from source on Linux, macOS and Windows |
-| [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, output files, CI recipes |
+| [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
 | [RULES](docs/RULES.md) | All 24 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |

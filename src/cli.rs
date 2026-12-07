@@ -82,18 +82,14 @@ pub struct ScanArgs {
     #[arg(long, value_name = "DIR", default_value = ".")]
     pub root: PathBuf,
 
-    /// Directory where reports are written. Skipped by the scan.
-    #[arg(long, value_name = "DIR", default_value = "report")]
-    pub out: PathBuf,
+    /// Directory where reports are written. Skipped by the scan
+    /// [default: report].
+    #[arg(long, value_name = "DIR")]
+    pub out: Option<PathBuf>,
 
-    /// Comma-separated output formats: md, json, csv.
-    #[arg(
-        long,
-        value_name = "LIST",
-        value_delimiter = ',',
-        default_value = "md,json"
-    )]
-    pub format: Vec<Format>,
+    /// Comma-separated output formats: md, json, csv [default: md,json].
+    #[arg(long, value_name = "LIST", value_delimiter = ',')]
+    pub format: Option<Vec<Format>>,
 
     /// Exit with code 1 when a finding at or above this severity remains in
     /// production code.
@@ -102,7 +98,7 @@ pub struct ScanArgs {
 
     /// Let findings in test, vendored, generated, documentation and example
     /// code count for --fail-on too.
-    #[arg(long, requires = "fail_on")]
+    #[arg(long)]
     pub fail_on_all_contexts: bool,
 
     /// Ignore file to apply [default: <root>/.pqcignore or
@@ -117,6 +113,10 @@ pub struct ScanArgs {
     /// Also scan files that .gitignore excludes.
     #[arg(long)]
     pub no_gitignore: bool,
+
+    /// Do not read .scoras-pqc.toml.
+    #[arg(long)]
+    pub no_config: bool,
 
     /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
     #[arg(long, value_name = "LANG")]
@@ -204,7 +204,9 @@ mod tests {
             panic!("expected scan")
         };
         assert_eq!(a.root, PathBuf::from("."));
-        assert_eq!(a.format, vec![Format::Md, Format::Json]);
+        // Unset so the configuration file can supply them; the scan applies
+        // the defaults (md,json and report) last.
+        assert!(a.format.is_none() && a.out.is_none());
         assert!(a.fail_on.is_none());
     }
 
@@ -214,7 +216,7 @@ mod tests {
         let Command::Scan(a) = cli.command else {
             panic!("expected scan")
         };
-        assert_eq!(a.format, vec![Format::Md, Format::Json, Format::Csv]);
+        assert_eq!(a.format, Some(vec![Format::Md, Format::Json, Format::Csv]));
     }
 
     #[test]

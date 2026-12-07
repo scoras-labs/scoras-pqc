@@ -134,7 +134,7 @@ impl IgnoreSet {
 /// Translate a gitignore-style glob into an anchored regex over a
 /// `/`-separated relative path. A match on a directory also covers
 /// everything below it.
-fn glob_regex(glob: &str) -> Regex {
+pub fn glob_regex(glob: &str) -> Regex {
     let dir_only = glob.ends_with('/');
     let g = glob.trim_end_matches('/');
     let anchored = g.starts_with('/') || g.contains('/');

@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod cli;
+mod config;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -15,7 +16,7 @@ use clap::Parser;
 use cli::{Cli, Command, FailOn, ScanArgs, TlsArgs};
 use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
-use scoras_pqc::model::{Finding, Severity};
+use scoras_pqc::model::{Context, Finding, Severity};
 use scoras_pqc::output::{self, Format, ScanReport, TlsReport};
 use scoras_pqc::scan::{self, ScanOptions};
 use scoras_pqc::tls::{self, probe, targets};
@@ -88,38 +89,103 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 }
 
 fn run_scan(args: &ScanArgs) -> ExitCode {
-    if args.format.contains(&Format::Svg) {
+    // Configuration: arguments first, then .scoras-pqc.toml, then defaults.
+    let config = if args.no_config {
+        None
+    } else {
+        match config::discover(&args.root) {
+            Ok(c) => c,
+            Err(e) => return fail(e),
+        }
+    };
+    let cfg = config.as_ref();
+    let format = args
+        .format
+        .clone()
+        .or_else(|| cfg.and_then(|c| c.format.clone()))
+        .unwrap_or_else(|| vec![Format::Md, Format::Json]);
+    if format.contains(&Format::Svg) {
         return usage("the svg format is available only for `tls`; use md, json or csv");
     }
-    let lang = Lang::resolve(args.lang);
+    let out_dir = args
+        .out
+        .clone()
+        .or_else(|| cfg.and_then(|c| c.out.clone()))
+        .unwrap_or_else(|| PathBuf::from("report"));
+    let fail_on = args.fail_on.or(cfg.and_then(|c| c.fail_on));
+    let all_contexts =
+        args.fail_on_all_contexts || cfg.and_then(|c| c.fail_on_all_contexts).unwrap_or(false);
+    if all_contexts && fail_on.is_none() {
+        return usage(
+            "--fail-on-all-contexts needs --fail-on (or fail_on in the configuration file)",
+        );
+    }
+    let gitignore = !args.no_gitignore && cfg.and_then(|c| c.gitignore).unwrap_or(true);
+    let lang = Lang::resolve(args.lang.or(cfg.and_then(|c| c.lang)));
     let m = messages(lang);
 
-    let ignore = match load_ignore(args) {
-        Ok(i) => i,
-        Err(e) => return fail(e),
-    };
-    if let Some((path, set)) = &ignore
-        && !args.quiet
-    {
-        for w in &set.warnings {
-            err!("scoras-pqc: {}: {w}", path.display());
+    // Ignore rules: the ignore file, plus `exclude` entries from the
+    // configuration; `--no-ignore` drops both.
+    let mut ignores: Vec<(PathBuf, IgnoreSet)> = Vec::new();
+    if !args.no_ignore {
+        let explicit = args
+            .ignore
+            .clone()
+            .or_else(|| cfg.and_then(|c| c.ignore_file.clone()));
+        match load_ignore(&args.root, explicit) {
+            Ok(Some(i)) => ignores.push(i),
+            Ok(None) => {}
+            Err(e) => return fail(e),
+        }
+        if let Some(c) = cfg
+            && !c.exclude.is_empty()
+        {
+            let mut set = IgnoreSet::parse(&c.exclude.join("\n"));
+            for w in &mut set.warnings {
+                *w = w.replacen("line ", "exclude entry ", 1);
+            }
+            ignores.push((c.path.clone(), set));
         }
     }
-    let set = ignore.as_ref().map(|(_, s)| s);
-    let keep = |rel: &str| set.is_none_or(|s| !s.ignores_path(rel));
+    if !args.quiet {
+        for (path, set) in &ignores {
+            for w in &set.warnings {
+                err!("scoras-pqc: {}: {w}", path.display());
+            }
+        }
+    }
+    let keep = |rel: &str| !ignores.iter().any(|(_, s)| s.ignores_path(rel));
+    let context_rules: Vec<(regex::Regex, Context)> = cfg
+        .map(|c| {
+            c.contexts
+                .iter()
+                .flat_map(|(ctx, globs)| globs.iter().map(|g| (ignore::glob_regex(g), *ctx)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let context_for = |rel: &str| {
+        context_rules
+            .iter()
+            .find(|(re, _)| re.is_match(rel))
+            .map(|(_, ctx)| *ctx)
+    };
     let opts = ScanOptions {
-        skip_rel: out_dir_inside_root(&args.root, &args.out)
+        skip_rel: out_dir_inside_root(&args.root, &out_dir)
             .into_iter()
             .collect(),
         keep_path: &keep,
-        gitignore: !args.no_gitignore,
+        gitignore,
+        context_for: &context_for,
         ..ScanOptions::default()
     };
     let mut result = match scan::scan(&args.root, &opts) {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
-    let suppressed = set.map_or(0, |s| s.filter(&mut result.findings));
+    let suppressed: usize = ignores
+        .iter()
+        .map(|(_, s)| s.filter(&mut result.findings))
+        .sum();
 
     let root = args.root.display().to_string();
     let report = ScanReport {
@@ -130,15 +196,16 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         files_ignored: result.files_ignored,
         findings_ignored: suppressed,
         gitignore: result.gitignore,
+        config: cfg.map(|c| c.shown.as_str()),
         duration_secs: result.duration.as_secs_f64(),
         findings: &result.findings,
     };
-    let written = match output::write_scan(&report, &args.format, &args.out, lang) {
+    let written = match output::write_scan(&report, &format, &out_dir, lang) {
         Ok(w) => w,
         Err(e) => {
             return fail(format!(
                 "cannot write reports to {}: {e}",
-                args.out.display()
+                out_dir.display()
             ));
         }
     };
@@ -161,21 +228,22 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         );
         print_written(&written, m);
     }
-    exit_for(&result.findings, args.fail_on, args.fail_on_all_contexts, m)
+    exit_for(&result.findings, fail_on, all_contexts, m)
 }
 
-/// The ignore file in effect: `--ignore FILE`, else `<root>/.pqcignore` or
-/// `<root>/.scoras-pqcignore` when present (not both), unless `--no-ignore`.
-fn load_ignore(args: &ScanArgs) -> Result<Option<(PathBuf, IgnoreSet)>, String> {
-    if args.no_ignore {
-        return Ok(None);
-    }
-    let path = match &args.ignore {
-        Some(p) => p.clone(),
+/// The ignore file in effect: `explicit` (`--ignore FILE` or `ignore_file`
+/// in the configuration), else `<root>/.pqcignore` or
+/// `<root>/.scoras-pqcignore` when present (not both).
+fn load_ignore(
+    root: &Path,
+    explicit: Option<PathBuf>,
+) -> Result<Option<(PathBuf, IgnoreSet)>, String> {
+    let path = match explicit {
+        Some(p) => p,
         None => {
             let found: Vec<PathBuf> = ignore::FILE_NAMES
                 .iter()
-                .map(|n| args.root.join(n))
+                .map(|n| root.join(n))
                 .filter(|p| p.is_file())
                 .collect();
             match found.as_slice() {
@@ -186,7 +254,7 @@ fn load_ignore(args: &ScanArgs) -> Result<Option<(PathBuf, IgnoreSet)>, String> 
                         "both {} and {} are in {}; keep one",
                         ignore::FILE_NAMES[0],
                         ignore::FILE_NAMES[1],
-                        args.root.display()
+                        root.display()
                     ));
                 }
             }

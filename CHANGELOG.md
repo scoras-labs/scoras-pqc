@@ -47,6 +47,14 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- `.scoras-pqc.toml` configuration file for `scan`: policy (`fail_on`,
+  `fail_on_all_contexts`), formats, output directory, language, ignore file,
+  extra `exclude` entries, `.gitignore` use and path globs per context. Found
+  at the scan root or, inside a Git repository, in the nearest parent up to
+  the repository root; arguments take precedence; `--no-config` skips it. It
+  cannot set network targets, its paths cannot leave its directory, and
+  unknown keys are errors. The report names the file in effect
+  (`summary.config` in JSON).
 - `.scoras-pqcignore` is accepted as a second name for `.pqcignore`; having
   both at the scan root is an error.
 - `scan --no-gitignore`, to also scan files that `.gitignore` excludes; the
@@ -81,6 +89,9 @@ is removed or its meaning changes.
   use `--no-gitignore` for the previous behaviour. The directory walk moves
   from `walkdir` to `ignore`.
 - Report and terminal texts say "the ignore file" instead of `.pqcignore`.
+- `--fail-on-all-contexts` no longer requires `--fail-on` on the same command
+  line when the configuration file sets `fail_on`; without either it is still
+  a usage error.
 - `fake-pqc` recognizes Falcon only with a parameter set (`Falcon-512`,
   `Falcon-1024`), so a web framework of the same name no longer triggers it,
   and now also recognizes HQC parameter sets.

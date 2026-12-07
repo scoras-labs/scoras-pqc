@@ -198,6 +198,9 @@ pub struct Candidate {
     /// Context from the path alone (see [`path_context`]); the scanner may
     /// refine it from the content (generated headers, `#[cfg(test)]`).
     pub context: Context,
+    /// The context was set by the user (configuration file): the content
+    /// does not refine it.
+    pub context_fixed: bool,
 }
 
 /// Classify a file by name and extension. `None` means "not scanned".
@@ -311,11 +314,14 @@ pub fn in_git_repository(root: &Path) -> bool {
 /// `skip_rel` lists `/`-separated paths (relative to the root) that are
 /// pruned, such as the report output directory. `keep` decides, from the
 /// relative path, whether a file is scanned at all (ignore-file globs).
-/// `gitignore` applies `.gitignore` files inside a Git repository.
+/// `context_for` can set a file's context from its relative path, in place
+/// of [`path_context`]. `gitignore` applies `.gitignore` files inside a Git
+/// repository.
 pub fn collect(
     root: &Path,
     skip_rel: &[String],
     keep: &dyn Fn(&str) -> bool,
+    context_for: &dyn Fn(&str) -> Option<Context>,
     gitignore: bool,
 ) -> (Vec<Candidate>, usize) {
     let mut out = Vec::new();
@@ -368,9 +374,11 @@ pub fn collect(
                 continue;
             }
         }
+        let fixed = context_for(&rel);
         out.push(Candidate {
             path: path.to_path_buf(),
-            context: path_context(&rel),
+            context: fixed.unwrap_or_else(|| path_context(&rel)),
+            context_fixed: fixed.is_some(),
             rel,
             kind,
         });
@@ -414,7 +422,7 @@ mod tests {
     }
 
     fn walk(root: &Path, gitignore: bool) -> Vec<String> {
-        collect(root, &[], &|_| true, gitignore)
+        collect(root, &[], &|_| true, &|_| None, gitignore)
             .0
             .into_iter()
             .map(|c| c.rel)

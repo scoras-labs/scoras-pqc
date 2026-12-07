@@ -80,6 +80,8 @@ pub struct ScanReport<'a> {
     pub findings_ignored: usize,
     /// How `.gitignore` files took part in the scan.
     pub gitignore: crate::scan::Gitignore,
+    /// Configuration file in effect, relative to the root.
+    pub config: Option<&'a str>,
     pub duration_secs: f64,
     pub findings: &'a [Finding],
 }
