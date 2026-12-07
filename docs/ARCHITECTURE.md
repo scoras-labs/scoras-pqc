@@ -89,6 +89,7 @@ flowchart TB
 | `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
 | `keys/` | Parsing of keys and certificates: PEM blocks wherever they sit (`pem.rs`), X.509, PKCS #10, SubjectPublicKeyInfo, PKCS #1, PKCS #8 and SEC 1 (`der.rs`, through x509-parser), JSON Web Keys (`jwk.rs`), OpenSSH keys (`ssh.rs`) and OID names (`oid.rs`). It gives the algorithm, size or curve, signature, subject and expiry; of a private key only the type. |
 | `scan/keyfile.rs` | Findings from parsed keys and certificates: key files read by the parsers only, keys written into code and configuration merged with the pattern findings of their lines. |
+| `scan/ast/data.rs` | JSON, YAML and TOML: what a pattern match inside a comment or a value is, from the keys above the value. One table of node kinds per format (`JSON`, `YAML`, `TOML`); the reading of the text itself is shared with `literal.rs`. |
 | `scan/conf/` | Parsers for the TLS directives of server configuration: nginx (`nginx.rs`), Apache httpd (`apache.rs`) and HAProxy (`haproxy.rs`), with the OpenSSL syntax they share in `openssl.rs` (protocol names, group lists, cipher strings, `SSL_CONF` commands). Each directive says which protocol versions, groups and broken ciphers it leaves enabled, and takes over the pattern findings of the same subject on its lines. |
 | `cert.rs` | The `cert` command: reads the files given (any name, or standard input), parses them through `scan/keyfile.rs` and returns each key or certificate with its finding, fingerprinted as `scan` does. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
@@ -260,6 +261,15 @@ from `pattern` to `parsed`; it takes over that finding, and the pattern
 findings on the base64 lines of the block are dropped. Of a private key the
 parsers read only the algorithm identifier, the curve, and the size of the
 public modulus or prime; no key value is stored or printed.
+
+Data files (JSON, YAML, TOML) go through `scan/ast/data.rs` after the line
+rules, when a rule about code matched in them. The match is located in the
+tree: in a comment it is text; in a key it is left alone; in a value, the
+keys above it (pairs, and TOML table headers) decide, then the text of the
+value, read with the same functions as a string in code. The result is the
+same three roles, merged by the same function (`ast::merge`): text is
+dropped, a name becomes inventory, a use is kept. A match under a node that
+did not parse gets no role, so the finding stays.
 
 Server configuration (nginx, Apache httpd, HAProxy) goes through
 `scan/conf/` after the line rules. Each parser reads its format's structure
@@ -477,6 +487,7 @@ report apart from timestamps and durations.
 | `clap` | Command-line parsing with derive, help and validation. |
 | `regex` | The rule engine. Linear-time matching, no backtracking blow-ups on hostile input. |
 | `tree-sitter`, `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`, `tree-sitter-go` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
+| `tree-sitter-json`, `tree-sitter-yaml`, `tree-sitter-toml-ng` | The structure of data files with positions: the keys above a value, comments, blocks of text. A deserializer gives values without positions, and a template or a broken file would fail as a whole; the tree marks the part that does not parse and keeps the rest. |
 | `walkdir` | Portable directory walk with pruning. |
 | `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
 | `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |

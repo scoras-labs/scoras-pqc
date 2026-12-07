@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "id": 1,
+      "question": "How does X25519 compare with a lattice based key exchange in a handshake?",
+      "notes": "The answer should say that ECDH falls to a quantum computer and why that matters",
+      "pattern": "\\b(x25519|ecdh|diffie.hellman)\\b"
+    },
+    {
+      "id": 2,
+      "description": "A reader asks whether curve25519 is still a good default for new systems"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# TLSv1 and TLSv1.1 were removed from this service last year.
+service:
+  port: 443 # the old TLSv1 listener is gone
+  description: The gateway used to terminate TLSv1 for a few legacy clients
+  system_prompt: |
+    You review server settings.
+    Explain to the reader why SSLv3 and TLSv1 must stay off everywhere.

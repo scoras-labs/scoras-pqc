@@ -268,6 +268,27 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         ast::merge(text, &mut found, analysis);
         out.append(&mut found);
     }
+    // A data file (JSON, YAML, TOML): the keys above a value say whether an
+    // algorithm name in it is a setting or text. A long line (a paragraph
+    // of documentation in one value) is common in these files, so it does
+    // not rule out the tree, as it does for code.
+    if c.kind == FileKind::Config
+        && text.len() <= ast::MAX_AST_BYTES
+        && let Some(format) = ast::data::format_for(&c.rel)
+    {
+        let offsets = ast::pattern_offsets(text, &out[first..]);
+        if !offsets.is_empty()
+            && let Some(literals) = ast::data::roles(format, text, &offsets)
+        {
+            let mut found = out.split_off(first);
+            let analysis = ast::Analysis {
+                literals,
+                ..ast::Analysis::default()
+            };
+            ast::merge(text, &mut found, analysis);
+            out.append(&mut found);
+        }
+    }
     // Keys and certificates written into the file: parsed findings take
     // over the pattern findings on their lines.
     if keyfile::may_hold_keys(c.kind, text) {
@@ -503,6 +524,60 @@ mod tests {
         );
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].severity, Severity::High);
+    }
+
+    #[test]
+    fn data_files_are_read_by_key() {
+        use crate::model::Confidence;
+        // Text: a question, a description, a comment.
+        let f = run(
+            "evals/cases.json",
+            FileKind::Config,
+            "{\n  \"question\": \"How does X25519 compare with a lattice key exchange today?\",\n  \"keywords\": [\"X25519\", \"lattice\"]\n}\n",
+        );
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert_eq!((f[0].line, f[0].severity), (Some(3), Severity::Info));
+        assert_eq!(f[0].confidence, Confidence::Low);
+        let f = run(
+            "deploy/values.yaml",
+            FileKind::Config,
+            "# TLSv1 was removed\nnotes: The old listener spoke TLSv1 to a few legacy clients\n",
+        );
+        assert!(f.is_empty(), "{f:?}");
+        // Settings, commands and keys stay.
+        let f = run(
+            "deploy/values.yaml",
+            FileKind::Config,
+            "tls:\n  min: TLSv1\nsteps:\n  - run: openssl dgst -md5 release.tar\nSSLv3: true\n",
+        );
+        assert_eq!(
+            rules(&f),
+            [
+                ("tls-legacy-version", 2, crate::model::Detection::Pattern),
+                ("weak-hash", 4, crate::model::Detection::Pattern),
+                ("tls-legacy-version", 5, crate::model::Detection::Pattern),
+            ]
+        );
+        assert!(f.iter().all(|f| f.severity != Severity::Info));
+    }
+
+    #[test]
+    fn data_files_keep_secrets_and_what_does_not_parse() {
+        let f = run(
+            "config/app.yaml",
+            FileKind::Config,
+            "description: The password of the service is rotated every single day\npassword: \"q81JmVb20pLx7Rk4TsWz\"\n",
+        );
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert_eq!(f[0].rule, "hardcoded-secret");
+        // A template: the value is in a part of the file that does not parse.
+        let f = run(
+            "templates/app.json",
+            FileKind::Config,
+            "{\"note\": {{ text | default(\"the server speaks TLSv1 to the old clients\") }} }\n",
+        );
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert_eq!(f[0].severity, Severity::Medium);
     }
 
     #[test]

@@ -1,0 +1,4 @@
+steps:
+  - name: Ed25519 rotation
+    uses: ./actions/rotate
+topics: [ECDSA, lattices]

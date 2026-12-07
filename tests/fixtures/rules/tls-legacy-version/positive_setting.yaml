@@ -1,0 +1,11 @@
+server:
+  ssl_protocols: TLSv1 TLSv1.1 TLSv1.2
+containers:
+  - name: gateway
+    env:
+      - name: SSL_PROTOCOLS
+        value: "TLSv1 TLSv1.2"
+data:
+  site.conf: |
+    listen 443 ssl;
+    ssl_protocols TLSv1.1 TLSv1.2;
