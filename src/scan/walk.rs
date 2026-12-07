@@ -159,6 +159,24 @@ const CONFIG_NAMES: &[&str] = &[
     "ssh_config",
 ];
 
+/// Key and certificate extensions, read by the key parsers (see
+/// [`crate::keys`]) instead of the line rules.
+const KEY_EXTS: &[&str] = &[
+    "pem", "crt", "cer", "der", "key", "pub", "csr", "p8", "jwk", "jwks",
+];
+
+/// Key files recognized by name (compared lowercase): OpenSSH defaults.
+const KEY_NAMES: &[&str] = &[
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ecdsa_sk",
+    "id_ed25519",
+    "id_ed25519_sk",
+    "authorized_keys",
+    "authorized_keys2",
+];
+
 /// Directory names that mark a test path.
 const TEST_DIRS: &[&str] = &[
     "test",
@@ -186,6 +204,8 @@ const DOCS_DIRS: &[&str] = &["docs", "doc", "documentation"];
 pub enum FileKind {
     Code,
     Config,
+    /// Keys and certificates (PEM, DER, JSON Web Keys, OpenSSH).
+    Keys,
 }
 
 /// A file selected for scanning.
@@ -212,11 +232,16 @@ pub fn classify(path: &Path) -> Option<FileKind> {
     if CONFIG_NAMES.contains(&name.as_str()) || name.starts_with(".env.") {
         return Some(FileKind::Config);
     }
+    if KEY_NAMES.contains(&name.as_str()) {
+        return Some(FileKind::Keys);
+    }
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     if CODE_EXTS.contains(&ext.as_str()) {
         Some(FileKind::Code)
     } else if CONFIG_EXTS.contains(&ext.as_str()) {
         Some(FileKind::Config)
+    } else if KEY_EXTS.contains(&ext.as_str()) {
+        Some(FileKind::Keys)
     } else {
         None
     }
@@ -489,6 +514,17 @@ mod tests {
         assert_eq!(classify(Path::new("a/Dockerfile")), Some(FileKind::Code));
         assert_eq!(classify(Path::new("nginx.conf")), Some(FileKind::Config));
         assert_eq!(classify(Path::new(".env")), Some(FileKind::Config));
+        assert_eq!(classify(Path::new("certs/ca.PEM")), Some(FileKind::Keys));
+        assert_eq!(classify(Path::new("keys/jwks.jwks")), Some(FileKind::Keys));
+        assert_eq!(
+            classify(Path::new("home/.ssh/id_ed25519")),
+            Some(FileKind::Keys)
+        );
+        assert_eq!(
+            classify(Path::new(".ssh/authorized_keys")),
+            Some(FileKind::Keys)
+        );
+        assert_eq!(classify(Path::new("id_rsa_backup")), None);
         assert_eq!(
             classify(Path::new(".env.production")),
             Some(FileKind::Config)

@@ -59,7 +59,7 @@ fn problem_severity(s: Severity) -> &'static str {
 pub fn scan_rules() -> impl Iterator<Item = &'static RuleMeta> {
     catalog::RULES
         .iter()
-        .filter(|r| r.detection == Detection::Pattern)
+        .filter(|r| r.detection != Detection::Network)
 }
 
 /// Link to the rule's section in docs/RULES.md.

@@ -30,9 +30,9 @@ certification or audit. `metadata.properties` carries that disclaimer.
 
 | Findings | Asset type | One component per |
 |---|---|---|
-| A known algorithm: the catalog name (`asset.algorithm`) is set (rules `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption`, `pqc-blocked-by-config`) | `algorithm` | Algorithm, primitive and parameter |
+| A known algorithm: the catalog name (`asset.algorithm`) is set (rules `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `classical-certificate`, `classical-public-key`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption`, `pqc-blocked-by-config`). A parsed certificate or public key counts as the algorithm of its key, with its size or curve | `algorithm` | Algorithm, primitive and parameter |
 | A protocol version from the catalog (`tls-legacy-version`) | `protocol` | Version |
-| An embedded private key (`private-key-block`) | `related-crypto-material` | Finding |
+| A private key (`private-key-block`), in a key file or written into code or configuration | `related-crypto-material` | Finding |
 | A fixed key, IV, nonce, salt or seed (`hardcoded-key-or-nonce`, `hardcoded-key-bytes`) | `related-crypto-material` | Finding |
 
 The CBOM leaves out the following findings, because they are not
@@ -136,7 +136,7 @@ either.
 |---|---|
 | `bom-ref` | `crypto/related-crypto-material/<type>-<fingerprint>` |
 | `name` | `private key`, `key`, `initialization vector`, `nonce`, `salt` or `seed` |
-| `relatedCryptoMaterialProperties.type` | `private-key` (with `format` `PEM`) for `private-key-block`. For fixed material, the type comes from the words of the flagged identifier: `initialization-vector` (iv), `nonce`, `salt`, `seed`, otherwise `key`. |
+| `relatedCryptoMaterialProperties.type` | `private-key` for `private-key-block`, with `format` `PEM`, or `DER`, `JWK` or `OpenSSH` for a parsed key file. For fixed material, the type comes from the words of the flagged identifier: `initialization-vector` (iv), `nonce`, `salt`, `seed`, otherwise `key`. |
 | `properties` | `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint` |
 
 ## 1.6 and 1.7

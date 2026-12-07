@@ -1,0 +1,13 @@
+# Token verification settings with the public key written inline (RSA-2048).
+jwt:
+  issuer: https://auth.example.com
+  public_pem: |
+    -----BEGIN PUBLIC KEY-----
+    MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzxzO+tmvarULFB/dUfYF
+    8bz8bMOkAPLxGRhqy0NhM7nqUm7LQfl7+OAJkP1J4uSsmmxOmB9zuWwPB2ICAdgh
+    ejKWGQP67QiGaKUlmWoIZt27bRU+jGQImtO6Voi5fd6arF01DCOkbSMoYD8afZ/k
+    QIFOvTCtbMi0LuHbJu/EKHfzbhdOVJKt09pkEc4OAxI4P+OvNye0o5U5xPRIugQB
+    DcCEK3lxsJI/2TLKRaUpbledibRC6cwTHFsvF7z89q9VyP7DD2IxcC06wxQ+7g+y
+    MSnql2LZjzVYmyXIaui1B9thL20LmNnYrioh3xJCJ2Ng4r2xLAEa2rAOHJwgADUb
+    RQIDAQAB
+    -----END PUBLIC KEY-----

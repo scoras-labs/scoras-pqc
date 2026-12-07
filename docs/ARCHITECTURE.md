@@ -43,7 +43,8 @@ flowchart TB
     main --> ignore["ignore.rs<br/>.pqcignore"]
     main --> output
     subgraph lib["library crate scoras_pqc"]
-        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees)"]
+        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees) · keyfile.rs"]
+        keys["keys/<br/>pem.rs · der.rs · jwk.rs<br/>ssh.rs · oid.rs"]
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
         output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
         catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
@@ -56,6 +57,8 @@ flowchart TB
     scan --> model
     scan --> catalog
     scan --> algorithms
+    scan --> keys
+    tls --> keys
     tls --> model
     tls --> catalog
     tls --> algorithms
@@ -73,7 +76,7 @@ flowchart TB
 | `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
 | `algorithms.rs` | The algorithm catalog: loads and validates `catalog/algorithms.toml` (compiled in), resolves names, aliases and JOSE identifiers to a canonical algorithm, and applies its classification to a finding. `docs/ALGORITHMS.md` is derived from it. |
 | `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order), `Confidence` (detection method), `CryptoAsset`, quantum and classical status, `Deadline`. |
-| `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration), test-path detection, size limit, stable ordering. |
+| `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration / keys and certificates), test-path detection, size limit, stable ordering. |
 | `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |
 | `scan/file_rules.rs` | Whole-file rules: `fake-pqc` and `cbc-ctr-without-mac`. |
 | `scan/redact.rs` | Keeps the name, drops the value: `API_KEY = [REDACTED]`. |
@@ -81,10 +84,12 @@ flowchart TB
 | `scan/ast/python.rs` | Python: imports to module paths, calls to `cryptography`, `pycryptodome` and `hashlib` mapped to catalog rules and algorithms, literal parameters. Its tree-sitter queries are in `queries/python.scm`. |
 | `scan/ast/go.rs` | Go: import paths (renamed imports included), `crypto/*` and `golang.org/x/crypto` calls mapped to catalog rules and algorithms (`SPECS`), key size, curve, OAEP hash. Queries in `queries/go.scm`. |
 | `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
+| `keys/` | Parsing of keys and certificates: PEM blocks wherever they sit (`pem.rs`), X.509, PKCS #10, SubjectPublicKeyInfo, PKCS #1, PKCS #8 and SEC 1 (`der.rs`, through x509-parser), JSON Web Keys (`jwk.rs`), OpenSSH keys (`ssh.rs`) and OID names (`oid.rs`). It gives the algorithm, size or curve, signature, subject and expiry; of a private key only the type. |
+| `scan/keyfile.rs` | Findings from parsed keys and certificates: key files read by the parsers only, keys written into code and configuration merged with the pattern findings of their lines. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
 | `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |
-| `tls/cert.rs` | Read-only description of the leaf certificate (x509-parser). |
+| `tls/cert.rs` | Read-only description of the leaf certificate (x509-parser; OID names from `keys/oid.rs`). |
 | `tls/mod.rs` | Measurements, per-endpoint summaries, category table, TLS findings. |
 | `ignore.rs` | `.pqcignore` parsing and matching. |
 | `output/*` | Markdown (localized), JSON (typed, `schema_version` 1), CSV (formula-safe), SVG (brand colors). |
@@ -102,7 +107,7 @@ flowchart TD
     C --> D[Walk the tree<br/>no symlinks followed]
     D --> E{directory in skip list<br/>or the report directory?}
     E -->|yes| D
-    E -->|no| F{file type known?<br/>code or configuration}
+    E -->|no| F{file type known?<br/>code, configuration,<br/>keys and certificates}
     F -->|no| D
     F -->|yes| G{matches a .pqcignore glob?}
     G -->|yes| G1[count as excluded<br/>never read] --> D
@@ -110,14 +115,20 @@ flowchart TD
     H -->|yes| H1[count as skipped] --> D
     H -->|no| I[Candidate list<br/>sorted by path]
     I --> J[Worker threads<br/>one per CPU]
-    J --> K{binary?<br/>NUL in first 8 KiB}
+    J --> J1{key or certificate file?}
+    J1 -->|DER| J2[Parse DER<br/>see Keys and certificates] --> P
+    J1 -->|text| J3[Parse PEM, JWK, OpenSSH<br/>see Keys and certificates] --> P
+    J1 -->|no| K{binary?<br/>NUL in first 8 KiB}
     K -->|yes| H1
     K -->|no| L[Decode as UTF-8, lossy]
     L --> M[Evaluate every line<br/>see next diagram]
     M --> M1{syntax detector for<br/>the language, and worth parsing?}
     M1 -->|yes| M2[Parse; merge the tree findings<br/>see Syntax trees]
-    M1 -->|no| P
-    M2 --> P
+    M1 -->|no| M3
+    M2 --> M3{PEM block, OpenSSH key<br/>or JSON Web Key?}
+    M3 -->|yes| M4[Parse; merge the key findings<br/>see Keys and certificates]
+    M3 -->|no| P
+    M4 --> P
     L --> N{code file and<br/>not a test path?}
     N -->|yes| O[Whole-file rules<br/>fake-pqc, cbc-ctr-without-mac]
     N -->|no| P
@@ -196,6 +207,41 @@ map from resolved calls to rules is in each language module (`SPECS` in
 `scan/ast/python.rs` and `scan/ast/go.rs`, `classify` in
 `scan/ast/javascript.rs`); tests check that
 the algorithms it names are in the catalog.
+
+## Keys and certificates
+
+Keys and certificates are parsed by format, never matched as text. Key and
+certificate files (`.pem`, `.crt`, `.der`, `.jwk`, `id_rsa`, `authorized_keys`
+and the like) are read by the parsers only, since the line rules would read
+base64 as words. In code and configuration, the parsers run after the line
+rules and the syntax tree, when the text holds a PEM marker, an OpenSSH key
+type or (configuration only) a `"kty"` member.
+
+```mermaid
+flowchart TD
+    A[Text or DER bytes] --> B{format}
+    B -->|PEM block| C[Label decides the parser:<br/>certificate · request · public key ·<br/>private key · OpenSSH private key]
+    B -->|DER| D[Try certificate, request,<br/>public key, PKCS #8]
+    B -->|JSON with kty| E[JSON Web Keys,<br/>at any depth]
+    B -->|key type + base64| F[OpenSSH public key line]
+    C --> G[Material: form, algorithm,<br/>size or curve, signature,<br/>subject, notAfter]
+    D --> G
+    E --> G
+    F --> G
+    G --> H{form and algorithm}
+    H -->|certificate with a classical<br/>key or signature| I[classical-certificate<br/>evidence gives notAfter and<br/>the NIST IR 8547 date it passes]
+    H -->|classical public key| J[classical-public-key]
+    H -->|private key| K[private-key-block<br/>type only]
+    H -->|post-quantum| L[pqc-adoption]
+    H -->|unknown algorithm| M[not reported]
+```
+
+A parsed private key in code or configuration keeps the evidence the pattern
+rule gives its line, so its fingerprint does not change when the finding moves
+from `pattern` to `parsed`; it takes over that finding, and the pattern
+findings on the base64 lines of the block are dropped. Of a private key the
+parsers read only the algorithm identifier, the curve, and the size of the
+public modulus or prime; no key value is stored or printed.
 
 ## The `tls` pipeline
 
@@ -408,7 +454,8 @@ report apart from timestamps and durations.
 | `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
 | `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |
 | `webpki-roots` | Mozilla root store compiled into the binary, so verification does not depend on the host. |
-| `x509-parser` | Read-only certificate parsing. |
+| `x509-parser` | Read-only parsing of certificates and certificate requests, and the DER reader used for the other key containers. |
+| `data-encoding` | Base64 for PEM blocks, JSON Web Keys and OpenSSH keys. Already in the tree through `x509-parser`. |
 | `csv` | Correct CSV reading (host lists) and writing (reports). |
 | `serde`, `serde_json` | Typed, ordered JSON output. |
 | `rcgen` (tests only) | Generates throwaway certificates for the local TLS servers. |

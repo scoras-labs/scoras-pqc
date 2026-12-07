@@ -175,6 +175,7 @@
       "enum": [
         "pattern",
         "ast",
+        "parsed",
         "network"
       ]
     },

@@ -373,10 +373,28 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
     })
 }
 
+/// The encoding of a private key: what a parsed key file names at the end
+/// of its evidence (`private key RSA-2048 (DER)`); a PEM block otherwise.
+fn private_key_format(evidence: &str) -> &'static str {
+    if evidence.ends_with("(DER)") {
+        "DER"
+    } else if evidence.contains("(JWK") {
+        "JWK"
+    } else if evidence.ends_with("(OpenSSH)") {
+        "OpenSSH"
+    } else {
+        "PEM"
+    }
+}
+
 fn material_component(f: &Finding) -> Value {
     let (kind, name, format) =
         if f.asset.as_ref().map(|a| a.primitive) == Some(Primitive::PrivateKey) {
-            ("private-key", "private key", Some("PEM"))
+            (
+                "private-key",
+                "private key",
+                Some(private_key_format(&f.evidence)),
+            )
         } else {
             let (k, n) = material_type(&f.evidence);
             (k, n, None)
@@ -514,6 +532,21 @@ pub fn scan(r: &ScanReport<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_key_formats() {
+        assert_eq!(private_key_format("PEM = [REDACTED]"), "PEM");
+        assert_eq!(private_key_format("private key RSA-2048 (PEM)"), "PEM");
+        assert_eq!(private_key_format("private key Ed25519 (DER)"), "DER");
+        assert_eq!(
+            private_key_format("private key EC P-256 (JWK, kid a)"),
+            "JWK"
+        );
+        assert_eq!(
+            private_key_format("private key Ed25519 (OpenSSH)"),
+            "OpenSSH"
+        );
+    }
 
     #[test]
     fn every_catalog_algorithm_has_a_primitive() {

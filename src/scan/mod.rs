@@ -8,6 +8,7 @@
 pub mod ast;
 pub mod cfg_test;
 pub mod file_rules;
+pub mod keyfile;
 pub mod redact;
 pub mod rules;
 pub mod suppress;
@@ -153,6 +154,12 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
                     let Some(c) = candidates.get(i) else { break };
                     match std::fs::read(&c.path) {
                         Ok(bytes) if crate::baseline::is_baseline(&bytes) => {}
+                        Ok(bytes)
+                            if c.kind == FileKind::Keys && keyfile::looks_like_der(&bytes) =>
+                        {
+                            scanned.fetch_add(1, Ordering::Relaxed);
+                            keyfile::scan_der(c, &bytes, &mut local);
+                        }
                         Ok(bytes) if !is_binary(&bytes) => {
                             scanned.fetch_add(1, Ordering::Relaxed);
                             let text = String::from_utf8_lossy(&bytes);
@@ -209,6 +216,10 @@ fn is_binary(bytes: &[u8]) -> bool {
 
 /// Apply every rule to one file's text.
 pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
+    if c.kind == FileKind::Keys {
+        keyfile::scan_key_text(c, text, out);
+        return;
+    }
     // The path decides the context; a production file can still be generated
     // (header comment) or hold Rust test items (`#[cfg(test)]`), unless the
     // user fixed its context.
@@ -249,6 +260,13 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     {
         let mut found = out.split_off(first);
         ast::merge(text, &mut found, analysis);
+        out.append(&mut found);
+    }
+    // Keys and certificates written into the file: parsed findings take
+    // over the pattern findings on their lines.
+    if keyfile::may_hold_keys(c.kind, text) {
+        let mut found = out.split_off(first);
+        keyfile::merge_embedded(c, text, context, &mut found);
         out.append(&mut found);
     }
     // Whole-file heuristics are about claims in application code; test code

@@ -61,7 +61,7 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--cbom-spec 1.6|1.7]
 
 ### What is scanned
 
-Text files are classified by extension or name:
+Files are classified by extension or name:
 
 - **Code**: `py pyi js mjs cjs ts mts cts tsx jsx vue svelte rs go java kt kts
   scala groovy gradle rb php c h cc cpp cxx hpp hh cs vb fs swift m mm dart lua
@@ -71,6 +71,11 @@ Text files are classified by extension or name:
   xml plist tf tfvars hcl`, plus `.env`, `.env.*`, `.npmrc`, `.yarnrc`,
   `.pypirc`, `.netrc`, `.gitconfig`, `.curlrc`, `.wgetrc`, `sshd_config`,
   `ssh_config`.
+- **Keys and certificates**: `pem crt cer der key pub csr p8 jwk jwks`, plus
+  `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ecdsa_sk`, `id_ed25519`,
+  `id_ed25519_sk`, `authorized_keys`, `authorized_keys2`. They are read by the
+  key parsers instead of the line rules, binary DER included (see
+  [Keys and certificates](#keys-and-certificates)).
 
 Some rules apply only to configuration files (for example `secret-in-config`,
 which covers MCP and agent configuration such as `mcp.json`); whole-file rules
@@ -81,8 +86,9 @@ which covers MCP and agent configuration such as `mcp.json`); whole-file rules
 - Directories: `.git .hg .svn node_modules bower_components target venv .venv
   __pycache__ .mypy_cache .pytest_cache .ruff_cache .tox dist build .next .nuxt
   .cargo .gradle .terraform vendor site-packages Pods coverage .idea .vscode`.
-- Files larger than 2 MB, binary files (a NUL byte in the first 8 KiB) and
-  unreadable files: counted as *skipped* in the report.
+- Files larger than 2 MB, binary files (a NUL byte in the first 8 KiB) other
+  than DER keys and certificates, and unreadable files: counted as *skipped*
+  in the report.
 - Lines longer than 2,000 bytes (minified code, embedded blobs).
 - Symbolic links are not followed.
 - Paths matched by ignore-file globs: counted as *excluded* and never read.
@@ -367,7 +373,7 @@ being scanned, so `scan` does not trust it:
 | Severity | Meaning | Examples |
 |---|---|---|
 | `high` | Migrate or fix first | Classic key exchange (`ecdh-dh`, `rsa`, `tls-no-hybrid-kex`), secrets, disabled certificate verification, DES/RC4/ECB |
-| `medium` | Plan the migration | Classic signatures, SHA-1/MD5 in security use, legacy TLS versions, pinned classic groups |
+| `medium` | Plan the migration | Classic signatures, certificates and public keys, SHA-1/MD5 in security use, legacy TLS versions, pinned classic groups |
 | `low` | Confirm | Secrets in test files |
 | `info` | No action; context | Post-quantum adoption signals, hybrid endpoints, unreachable endpoints |
 
@@ -387,6 +393,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 |---|---|---|
 | `high` | Measured: a live TLS handshake | `tls-*` |
 | `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption` in Python, JavaScript, TypeScript and Go |
+| `high` | A key or certificate parsed from its file (see [Keys and certificates](#keys-and-certificates)) | `classical-certificate`, `classical-public-key`, and `private-key-block` and `pqc-adoption` for parsed keys |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
 
@@ -446,6 +453,57 @@ into a syntax tree, and the two levels are combined per file:
   A file is parsed only when it names one of these libraries or has a pattern
   finding a comment could explain.
 
+### Keys and certificates
+
+Keys and certificates are parsed, not matched as text.
+
+- **Key and certificate files** (see [What is scanned](#what-is-scanned)) are
+  read by the key parsers only:
+  - PEM blocks: certificates, certificate requests, public keys
+    (SubjectPublicKeyInfo, PKCS #1) and private keys (PKCS #8, PKCS #1,
+    SEC 1, DSA, OpenSSH);
+  - DER files: certificates, requests, public keys and PKCS #8 private keys;
+  - JSON Web Keys and key sets;
+  - OpenSSH public keys, one per line (`.pub`, `authorized_keys`).
+- **In code and configuration**, PEM blocks are parsed too, wherever they
+  sit: an indented YAML value, a string literal with `\n` escapes, the lines of
+  a string concatenation. So are OpenSSH public key lines (cloud-init user
+  data, provisioning scripts) and, in configuration files, JSON Web Keys.
+  - A parsed private key takes over the `private-key-block` pattern finding
+    on its line, with the same evidence and fingerprint.
+  - Pattern findings on the base64 lines of a decoded block are dropped.
+
+Each one is reported with confidence `high` and detection `parsed`:
+
+| Found | Rule | Evidence |
+|---|---|---|
+| Certificate or request whose key or signature is RSA, elliptic-curve or DSA | `classical-certificate` | `X.509 certificate CN=example.com: key RSA-2048, signature RSA-SHA256, notAfter 2036-12-04 (after 2035, when NIST IR 8547 disallows it)` |
+| RSA, elliptic-curve, DSA or Diffie-Hellman public key | `classical-public-key` | `public key EC P-256 (JWK, kid signing-2026)` |
+| Private key | `private-key-block` | `private key RSA-2048 (PEM)`: the type only, never the content |
+| ML-KEM, ML-DSA or SLH-DSA key or certificate | `pqc-adoption` | `public key ML-KEM-768 (PEM)` |
+
+- `asset` gives the algorithm with its size or curve: `RSA` with `RSA-2048`,
+  `ECDSA` with `P-256`, `EdDSA` with `Ed25519`.
+  - A certificate's asset is its key, or its signature when only the
+    signature is classical (an ML-DSA key signed with RSA).
+  - A JSON Web Key declared for encryption (`use: enc`, an `RSA-OAEP` or
+    `ECDH-ES` algorithm) is key establishment; other keys count as signature
+    keys.
+- **Deadlines.** A certificate valid past a NIST IR 8547 date says so in its
+  evidence: after 2030 (deprecated) or after 2035 (disallowed). The date comes
+  from the certificate, so the evidence and the fingerprint change when the
+  certificate is renewed.
+- **Nothing is verified or decrypted.**
+  - An encrypted private key is reported as `encrypted private key`, with its
+    algorithm when the format shows it (legacy PEM encryption, OpenSSH).
+  - A private key block that does not decode (a header alone, a PGP key) is
+    reported from its label at confidence `medium`, as the pattern rule does.
+- **Not reported:** symmetric JSON Web Keys (`oct`), and keys of an algorithm
+  not listed here.
+- **Ignored files.** Key files that a `.gitignore` excludes are skipped like
+  any other ignored file. A `*.pem` rule is common; `--no-gitignore` reads
+  them.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists
@@ -456,8 +514,8 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 
 | Field | Meaning |
 |---|---|
-| `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
-| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees)) or `network` (TLS handshake). |
+| `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.certificate`, `pqc.public-key`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
+| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees)), `parsed` (key or certificate, see [Keys and certificates](#keys-and-certificates)) or `network` (TLS handshake). |
 | `context` | `production`, `test`, `vendor`, `generated`, `docs` or `example` (see [Contexts](#contexts)); `scan` findings only. |
 | `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm` (the catalog's canonical name, such as `ECDSA` for `ES256`) and `parameter` (such as `P-256 with SHA-256`). For `tls`, the algorithm is the negotiated group or the certificate key. |
 | `quantum_status` | `vulnerable` (Shor), `weakened` (Grover), `safe`, `hybrid` or `unknown`. Omitted when it does not apply or varies within the rule. |

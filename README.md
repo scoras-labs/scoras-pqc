@@ -47,6 +47,9 @@ CDNs and TLS libraries.
 - weak or legacy ciphers, modes and hashes: DES and 3DES, RC4, ECB, MD5, SHA-1,
   and CBC or CTR encryption without a MAC;
 - hard-coded secrets, private keys, cloud access keys, keys and nonces;
+- certificates and keys stored in files or written into code and
+  configuration (PEM, DER, JSON Web Keys, OpenSSH), with their real algorithm,
+  key size or curve, and when a certificate outlives the NIST deadlines;
 - insecure TLS settings: certificate verification turned off, legacy protocol
   versions, and configuration that rules out the hybrid key exchange;
 - weak randomness, and post-quantum claims with no real implementation behind
@@ -163,7 +166,7 @@ The complete pipelines, module map and data model are in
 
 | Category | Rules | Highest severity |
 |---|---|---|
-| Quantum-vulnerable cryptography | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `tls-no-hybrid-kex` | High |
+| Quantum-vulnerable cryptography | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `classical-certificate`, `classical-public-key`, `tls-no-hybrid-kex` | High |
 | Secrets (always redacted) | `private-key-block`, `aws-access-key-id`, `secret-in-config`, `hardcoded-secret` | High |
 | Hard-coded keys and nonces | `hardcoded-key-or-nonce`, `hardcoded-key-bytes` | High |
 | Weak or legacy algorithms | `weak-cipher`, `ecb-mode`, `weak-hash` | High |
@@ -292,10 +295,10 @@ repository, files that
 
 - Detection is pattern-based. In Python, JavaScript, TypeScript and Go, calls
   to the main cryptographic libraries are also resolved from the syntax tree,
-  and names in comments are ignored. It finds what is written, not what runs: it does not follow data
+  and names in comments are ignored; keys and certificates are parsed. It finds what is written, not what runs: it does not follow data
   flow, and it reports false positives. Pair it with a semantic (data-flow)
   analysis tool for depth.
-- `scan` reads source and configuration files; it does not analyse compiled
+- `scan` reads source, configuration, key and certificate files; it does not analyse compiled
   binaries, container images or mobile packages.
 - `tls` reports what an endpoint negotiates with a browser-like client. A server
   may support more than it negotiates, and results can vary across a fleet
@@ -309,7 +312,7 @@ repository, files that
 |---|---|
 | [INSTALL](docs/INSTALL.md) | Prebuilt binaries, building from source on Linux, macOS and Windows |
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
-| [RULES](docs/RULES.md) | All 24 rules with severity, CWE, remediation and references |
+| [RULES](docs/RULES.md) | All 26 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |

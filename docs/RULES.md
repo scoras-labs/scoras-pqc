@@ -2,9 +2,9 @@
 
 <!-- Generated from `src/catalog.rs` by `tests/docs_sync.rs`; do not edit by hand. After changing the catalog run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-Scoras PQC ships **24 rules**: 20 for `scan` (static, offline) and 4 for `tls` (live probe).
+Scoras PQC ships **26 rules**: 22 for `scan` (static, offline) and 4 for `tls` (live probe).
 
-Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. A finding whose matched text names an algorithm in the [algorithm catalog](ALGORITHMS.md) carries that algorithm's classification instead. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.
+Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake, call resolved from a syntax tree, or key or certificate parsed from its file; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. A finding whose matched text names an algorithm in the [algorithm catalog](ALGORITHMS.md) carries that algorithm's classification instead. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.
 
 ## Index
 
@@ -13,6 +13,8 @@ Severity is migration priority, not exploitability. Within each level, key estab
 | [`rsa`](#rsa) | Quantum-vulnerable cryptography | High | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`ecdh-dh`](#ecdh-dh) | Quantum-vulnerable cryptography | High | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`ecdsa-eddsa-dsa`](#ecdsa-eddsa-dsa) | Quantum-vulnerable cryptography | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
+| [`classical-certificate`](#classical-certificate) | Quantum-vulnerable cryptography | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
+| [`classical-public-key`](#classical-public-key) | Quantum-vulnerable cryptography | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`tls-no-hybrid-kex`](#tls-no-hybrid-kex) | Quantum-vulnerable cryptography | High | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `tls` |
 | [`private-key-block`](#private-key-block) | Secrets | High | [CWE-321](https://cwe.mitre.org/data/definitions/321.html) | `scan` |
 | [`aws-access-key-id`](#aws-access-key-id) | Secrets | High | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
@@ -70,6 +72,26 @@ RSA, elliptic-curve and Diffie-Hellman cryptography that a cryptographically rel
 - Fixtures: [`tests/fixtures/rules/ecdsa-eddsa-dsa/`](../tests/fixtures/rules/ecdsa-eddsa-dsa/)
 - Remediation: Quantum-vulnerable signatures can be forged once a cryptographically relevant quantum computer exists. Past signatures are not exposed retroactively, so this ranks below key establishment. NIST IR 8547 deprecates ECDSA, EdDSA and RSA signatures after 2030 and disallows them after 2035; DSA signature generation is already disallowed. Plan ML-DSA (FIPS 204) as the general-purpose replacement, SLH-DSA (FIPS 205) for conservative long-lived roots, and LMS/XMSS (SP 800-208) for firmware signing.
 - References: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final) · [NIST SP 800-208 (LMS/XMSS)](https://csrc.nist.gov/pubs/sp/800/208/final)
+
+#### `classical-certificate`
+
+**Certificate or certificate request with a quantum-vulnerable key or signature**
+
+- Severity: Medium · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Command: `scan`
+- Family: `pqc.certificate` · Confidence: High · Quantum status: vulnerable · Replace with: ML-DSA-65 certificate (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots · Deadline: deprecated after 2030, disallowed after 2035 (NIST IR 8547)
+- Fixtures: [`tests/fixtures/rules/classical-certificate/`](../tests/fixtures/rules/classical-certificate/)
+- Remediation: The certificate's key or the signature on it uses RSA, elliptic curves or DSA, which a cryptographically relevant quantum computer breaks: certificates could then be forged. NIST IR 8547 deprecates these algorithms after 2030 and disallows them after 2035, so a certificate valid beyond those dates has to be replaced before it expires; the finding gives its expiry date. Find where the certificate is used, keep validity periods short, and plan reissue with ML-DSA (FIPS 204) as the clients and the certificate authority add support.
+- References: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
+
+#### `classical-public-key`
+
+**Quantum-vulnerable public key in a file**
+
+- Severity: Medium · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Command: `scan`
+- Family: `pqc.public-key` · Confidence: High · Quantum status: vulnerable · Replace with: ML-DSA-65 (FIPS 204) for signatures; ML-KEM-768 (FIPS 203) for key establishment · Deadline: deprecated after 2030, disallowed after 2035 (NIST IR 8547)
+- Fixtures: [`tests/fixtures/rules/classical-public-key/`](../tests/fixtures/rules/classical-public-key/)
+- Remediation: The file holds an RSA, elliptic-curve, DSA or Diffie-Hellman public key (PEM, DER, JSON Web Key or OpenSSH). A cryptographically relevant quantum computer could derive the private key from it, then forge signatures or, for a key used in key establishment, decrypt recorded traffic. NIST IR 8547 deprecates these algorithms after 2030 and disallows them after 2035. Find what the key protects and plan its replacement: ML-DSA (FIPS 204) for signatures, ML-KEM (FIPS 203) for key establishment.
+- References: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)
 
 #### `tls-no-hybrid-kex`
 

@@ -35,6 +35,20 @@ is removed or its meaning changes.
   `golang.org/x/crypto` (`curve25519`, `ed25519`, `md4`, `blowfish`), resolved
   through imports and renamed imports, with key size, curve and OAEP hash;
   `crypto/mlkem` is `pqc-adoption`. Names in comments are no longer reported.
+- Keys and certificates are parsed by format. Key and certificate files
+  (`.pem`, `.crt`, `.cer`, `.der`, `.key`, `.pub`, `.csr`, `.p8`, `.jwk`,
+  `.jwks`, `id_rsa` and the other OpenSSH defaults, `authorized_keys`) are now
+  scanned, binary DER included, and PEM blocks, OpenSSH public key lines and
+  JSON Web Keys written into code and configuration are parsed too. Two new
+  rules: `classical-certificate` (a certificate or certificate request whose
+  key or signature is RSA, elliptic-curve or DSA; the evidence gives its
+  expiry and the NIST IR 8547 date it passes) and `classical-public-key`.
+  Parsed private keys are `private-key-block` with their type in `asset`,
+  never their content; post-quantum keys and certificates are `pqc-adoption`.
+  These findings have confidence `high` and the new `detection` value
+  `parsed`, which the JSON Schemas list. Pattern findings on the base64 lines
+  of a decoded PEM block are no longer reported. The TLS probe names more
+  certificate algorithms (DSA, ECDSA with SHA-1, ML-KEM).
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in

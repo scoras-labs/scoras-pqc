@@ -146,17 +146,21 @@ pub enum Detection {
     /// A call to a known cryptographic API, found in the syntax tree of a
     /// supported language and resolved through the file's imports.
     Ast,
+    /// A key or certificate read by a parser for its format (X.509,
+    /// PKCS #8, JSON Web Key, OpenSSH).
+    Parsed,
     /// A live TLS handshake.
     Network,
 }
 
 impl Detection {
-    pub const ALL: [Detection; 3] = [Self::Pattern, Self::Ast, Self::Network];
+    pub const ALL: [Detection; 4] = [Self::Pattern, Self::Ast, Self::Parsed, Self::Network];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Pattern => "pattern",
             Self::Ast => "ast",
+            Self::Parsed => "parsed",
             Self::Network => "network",
         }
     }
@@ -220,7 +224,7 @@ pub enum Primitive {
     /// Transport protocol settings (TLS versions, certificate verification).
     Protocol,
     Certificate,
-    /// A private key embedded as a PEM block.
+    /// A private key: a PEM block in a file, or a key file.
     PrivateKey,
     /// Passwords, tokens and API keys.
     Credential,

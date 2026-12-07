@@ -46,6 +46,10 @@ CDNs e bibliotecas TLS.
   cifragem CBC ou CTR sem MAC;
 - segredos, chaves privadas, chaves de acesso a nuvem, chaves e nonces fixos no
   código;
+- certificados e chaves guardados em arquivos ou escritos no código e na
+  configuração (PEM, DER, JSON Web Keys, OpenSSH), com o algoritmo real, o
+  tamanho da chave ou a curva, e quando um certificado vale além dos prazos
+  do NIST;
 - TLS inseguro: verificação de certificado desligada, versões antigas do
   protocolo e configuração que impede a troca de chaves híbrida;
 - aleatoriedade fraca e alegações de criptografia pós-quântica sem
@@ -127,7 +131,7 @@ Os fluxogramas completos estão em [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 | Categoria | Regras | Severidade máxima |
 |---|---|---|
-| Criptografia vulnerável ao quântico | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `tls-no-hybrid-kex` | Alta |
+| Criptografia vulnerável ao quântico | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `classical-certificate`, `classical-public-key`, `tls-no-hybrid-kex` | Alta |
 | Segredos (sempre ocultados) | `private-key-block`, `aws-access-key-id`, `secret-in-config`, `hardcoded-secret` | Alta |
 | Chaves e nonces fixos | `hardcoded-key-or-nonce`, `hardcoded-key-bytes` | Alta |
 | Algoritmos fracos ou legados | `weak-cipher`, `ecb-mode`, `weak-hash` | Alta |
@@ -215,9 +219,9 @@ um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
 
 - A detecção é por padrões. Em Python, JavaScript, TypeScript e Go, as
   chamadas às principais bibliotecas de criptografia também são resolvidas
-  pela árvore sintática, e nomes em comentários são ignorados. Encontra o que está escrito, não o que executa, e
+  pela árvore sintática, e nomes em comentários são ignorados; chaves e certificados são lidos pelo formato. Encontra o que está escrito, não o que executa, e
   tem falsos positivos.
-- O `scan` lê código-fonte e configuração; não analisa binários, imagens de
+- O `scan` lê código-fonte, configuração, chaves e certificados; não analisa binários, imagens de
   container nem pacotes móveis.
 - O `tls` mostra o que o endpoint negocia com um cliente igual a um navegador;
   o resultado pode variar entre os servidores atrás de um mesmo nome.

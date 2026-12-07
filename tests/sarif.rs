@@ -318,6 +318,29 @@ fn sarif_matches_the_official_schema() {
             .unwrap();
     let _ = std::fs::remove_dir_all(&out);
     check(&demo_sarif, "scan of the demo project");
+    // Keys and certificates parsed from files and from configuration.
+    for rule in ["classical-certificate", "classical-public-key"] {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/rules")
+            .join(rule);
+        let out = t.top.with_extension(rule);
+        let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+            .arg("scan")
+            .arg("--root")
+            .arg(&dir)
+            .arg("--out")
+            .arg(&out)
+            .args(["--format", "sarif", "-q"])
+            .output()
+            .unwrap();
+        assert!(matches!(o.status.code(), Some(0 | 1)), "{o:?}");
+        let sarif: Value =
+            serde_json::from_str(&std::fs::read_to_string(out.join("findings.sarif")).unwrap())
+                .unwrap();
+        let _ = std::fs::remove_dir_all(&out);
+        assert!(!sarif["runs"][0]["results"].as_array().unwrap().is_empty());
+        check(&sarif, rule);
+    }
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/reports/findings.sarif");
     let sample: Value = serde_json::from_str(&std::fs::read_to_string(sample).unwrap()).unwrap();
     check(&sample, "examples/reports/findings.sarif");

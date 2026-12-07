@@ -1067,6 +1067,7 @@ dependencies = [
  "aws-lc-rs",
  "clap",
  "csv",
+ "data-encoding",
  "ignore",
  "jsonschema",
  "rcgen",

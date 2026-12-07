@@ -268,6 +268,60 @@ pub static RULES: &[RuleMeta] = &[
         }),
         deadline: Some(IR_8547_DATES),
     },
+    RuleMeta {
+        id: "classical-certificate",
+        category: Category::QuantumVulnerable,
+        severity: Severity::Medium,
+        cwe: Some("CWE-327"),
+        title: Text {
+            en: "Certificate or certificate request with a quantum-vulnerable key or signature",
+            pt: "Certificado ou pedido de certificado com chave ou assinatura vulnerável ao quântico",
+        },
+        remediation: Text {
+            en: "The certificate's key or the signature on it uses RSA, elliptic curves or DSA, which a cryptographically relevant quantum computer breaks: certificates could then be forged. NIST IR 8547 deprecates these algorithms after 2030 and disallows them after 2035, so a certificate valid beyond those dates has to be replaced before it expires; the finding gives its expiry date. Find where the certificate is used, keep validity periods short, and plan reissue with ML-DSA (FIPS 204) as the clients and the certificate authority add support.",
+            pt: "A chave do certificado ou a assinatura sobre ele usa RSA, curvas elípticas ou DSA, que um computador quântico criptograficamente relevante quebra: certificados poderiam então ser forjados. O NIST IR 8547 torna esses algoritmos deprecated após 2030 e proibidos após 2035, então um certificado válido além dessas datas precisa ser trocado antes de expirar; o achado informa a data de expiração. Descubra onde o certificado é usado, mantenha prazos de validade curtos e planeje a reemissão com ML-DSA (FIPS 204) conforme os clientes e a autoridade certificadora ganharem suporte.",
+        },
+        references: &[IR_8547, FIPS_204, FIPS_205],
+        family: "pqc.certificate",
+        confidence: Confidence::High,
+        detection: Detection::Parsed,
+        primitive: Some(Primitive::Signature),
+        algorithm: None,
+        quantum: Some(QuantumStatus::Vulnerable),
+        classical: None,
+        replacement: Some(Text {
+            en: "ML-DSA-65 certificate (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots",
+            pt: "Certificado ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração",
+        }),
+        deadline: Some(IR_8547_DATES),
+    },
+    RuleMeta {
+        id: "classical-public-key",
+        category: Category::QuantumVulnerable,
+        severity: Severity::Medium,
+        cwe: Some("CWE-327"),
+        title: Text {
+            en: "Quantum-vulnerable public key in a file",
+            pt: "Chave pública vulnerável ao quântico em arquivo",
+        },
+        remediation: Text {
+            en: "The file holds an RSA, elliptic-curve, DSA or Diffie-Hellman public key (PEM, DER, JSON Web Key or OpenSSH). A cryptographically relevant quantum computer could derive the private key from it, then forge signatures or, for a key used in key establishment, decrypt recorded traffic. NIST IR 8547 deprecates these algorithms after 2030 and disallows them after 2035. Find what the key protects and plan its replacement: ML-DSA (FIPS 204) for signatures, ML-KEM (FIPS 203) for key establishment.",
+            pt: "O arquivo contém uma chave pública RSA, de curva elíptica, DSA ou Diffie-Hellman (PEM, DER, JSON Web Key ou OpenSSH). Um computador quântico criptograficamente relevante poderia derivar dela a chave privada e então forjar assinaturas ou, se a chave serve ao estabelecimento de chaves, decifrar tráfego gravado. O NIST IR 8547 torna esses algoritmos deprecated após 2030 e proibidos após 2035. Descubra o que a chave protege e planeje a troca: ML-DSA (FIPS 204) para assinaturas, ML-KEM (FIPS 203) para estabelecimento de chaves.",
+        },
+        references: &[IR_8547, FIPS_203, FIPS_204],
+        family: "pqc.public-key",
+        confidence: Confidence::High,
+        detection: Detection::Parsed,
+        primitive: Some(Primitive::Signature),
+        algorithm: None,
+        quantum: Some(QuantumStatus::Vulnerable),
+        classical: None,
+        replacement: Some(Text {
+            en: "ML-DSA-65 (FIPS 204) for signatures; ML-KEM-768 (FIPS 203) for key establishment",
+            pt: "ML-DSA-65 (FIPS 204) para assinaturas; ML-KEM-768 (FIPS 203) para estabelecimento de chaves",
+        }),
+        deadline: Some(IR_8547_DATES),
+    },
     // ---------------------------------------------------------------- secrets
     RuleMeta {
         id: "private-key-block",
@@ -1015,6 +1069,10 @@ mod tests {
                 // A syntax-tree finding reuses a pattern rule and raises its
                 // confidence per finding; no rule is defined as `ast`.
                 Detection::Ast => panic!("{}: no catalog rule is `ast`", r.id),
+                // A parsed key or certificate is read, not guessed.
+                Detection::Parsed => {
+                    assert_eq!(r.confidence, Confidence::High, "{}", r.id);
+                }
             }
         }
     }

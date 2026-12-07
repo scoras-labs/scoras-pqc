@@ -2,9 +2,9 @@
 
 <!-- Gerado a partir de `src/catalog.rs` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar o catálogo, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-O Scoras PQC traz **24 regras**: 20 para `scan` (estática, offline) e 4 para `tls` (sonda ao vivo).
+O Scoras PQC traz **26 regras**: 22 para `scan` (estática, offline) e 4 para `tls` (sonda ao vivo).
 
-Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. Um achado cujo trecho encontrado cita um algoritmo do [catálogo de algoritmos](ALGORITMOS.md) recebe a classificação desse algoritmo. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.
+Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido, chamada resolvida pela árvore sintática, ou chave ou certificado lido do próprio arquivo; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. Um achado cujo trecho encontrado cita um algoritmo do [catálogo de algoritmos](ALGORITMOS.md) recebe a classificação desse algoritmo. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.
 
 ## Índice
 
@@ -13,6 +13,8 @@ Severidade indica prioridade de migração, não explorabilidade. Em cada nível
 | [`rsa`](#rsa) | Criptografia vulnerável ao quântico | Alta | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`ecdh-dh`](#ecdh-dh) | Criptografia vulnerável ao quântico | Alta | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`ecdsa-eddsa-dsa`](#ecdsa-eddsa-dsa) | Criptografia vulnerável ao quântico | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
+| [`classical-certificate`](#classical-certificate) | Criptografia vulnerável ao quântico | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
+| [`classical-public-key`](#classical-public-key) | Criptografia vulnerável ao quântico | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`tls-no-hybrid-kex`](#tls-no-hybrid-kex) | Criptografia vulnerável ao quântico | Alta | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `tls` |
 | [`private-key-block`](#private-key-block) | Segredos | Alta | [CWE-321](https://cwe.mitre.org/data/definitions/321.html) | `scan` |
 | [`aws-access-key-id`](#aws-access-key-id) | Segredos | Alta | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
@@ -70,6 +72,26 @@ Criptografia RSA, de curvas elípticas e Diffie-Hellman que um computador quânt
 - Fixtures: [`tests/fixtures/rules/ecdsa-eddsa-dsa/`](../../tests/fixtures/rules/ecdsa-eddsa-dsa/)
 - Correção: Assinaturas vulneráveis ao quântico podem ser forjadas quando existir um computador quântico criptograficamente relevante. Assinaturas passadas não ficam expostas retroativamente, por isso a prioridade é menor que a do estabelecimento de chaves. O NIST IR 8547 torna ECDSA, EdDSA e assinaturas RSA deprecated após 2030 e proibidos após 2035; a geração de assinaturas DSA já é proibida. Planeje ML-DSA (FIPS 204) como substituto geral, SLH-DSA (FIPS 205) para raízes de longa duração e LMS/XMSS (SP 800-208) para assinatura de firmware.
 - Referências: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final) · [NIST SP 800-208 (LMS/XMSS)](https://csrc.nist.gov/pubs/sp/800/208/final)
+
+#### `classical-certificate`
+
+**Certificado ou pedido de certificado com chave ou assinatura vulnerável ao quântico**
+
+- Severidade: Média · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Comando: `scan`
+- Família: `pqc.certificate` · Confiança: Alta · Situação quântica: vulnerável · Substituir por: Certificado ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração · Prazo: deprecated após 2030, proibido após 2035 (NIST IR 8547)
+- Fixtures: [`tests/fixtures/rules/classical-certificate/`](../../tests/fixtures/rules/classical-certificate/)
+- Correção: A chave do certificado ou a assinatura sobre ele usa RSA, curvas elípticas ou DSA, que um computador quântico criptograficamente relevante quebra: certificados poderiam então ser forjados. O NIST IR 8547 torna esses algoritmos deprecated após 2030 e proibidos após 2035, então um certificado válido além dessas datas precisa ser trocado antes de expirar; o achado informa a data de expiração. Descubra onde o certificado é usado, mantenha prazos de validade curtos e planeje a reemissão com ML-DSA (FIPS 204) conforme os clientes e a autoridade certificadora ganharem suporte.
+- Referências: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
+
+#### `classical-public-key`
+
+**Chave pública vulnerável ao quântico em arquivo**
+
+- Severidade: Média · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Comando: `scan`
+- Família: `pqc.public-key` · Confiança: Alta · Situação quântica: vulnerável · Substituir por: ML-DSA-65 (FIPS 204) para assinaturas; ML-KEM-768 (FIPS 203) para estabelecimento de chaves · Prazo: deprecated após 2030, proibido após 2035 (NIST IR 8547)
+- Fixtures: [`tests/fixtures/rules/classical-public-key/`](../../tests/fixtures/rules/classical-public-key/)
+- Correção: O arquivo contém uma chave pública RSA, de curva elíptica, DSA ou Diffie-Hellman (PEM, DER, JSON Web Key ou OpenSSH). Um computador quântico criptograficamente relevante poderia derivar dela a chave privada e então forjar assinaturas ou, se a chave serve ao estabelecimento de chaves, decifrar tráfego gravado. O NIST IR 8547 torna esses algoritmos deprecated após 2030 e proibidos após 2035. Descubra o que a chave protege e planeje a troca: ML-DSA (FIPS 204) para assinaturas, ML-KEM (FIPS 203) para estabelecimento de chaves.
+- Referências: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final)
 
 #### `tls-no-hybrid-kex`
 

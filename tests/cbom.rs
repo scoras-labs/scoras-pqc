@@ -369,6 +369,27 @@ fn cbom_matches_the_official_schemas() {
         let demo_bom = load(&out.join("cbom.cdx.json")).unwrap();
         let _ = std::fs::remove_dir_all(&out);
         check(&demo_bom, "scan of the demo project");
+        // Keys and certificates parsed from files and from configuration.
+        for rule in ["classical-certificate", "classical-public-key"] {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/rules")
+                .join(rule);
+            let out = t.root.with_extension(rule);
+            let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+                .arg("scan")
+                .arg("--root")
+                .arg(&dir)
+                .arg("--out")
+                .arg(&out)
+                .args(["--format", "cbom", "--cbom-spec", spec, "-q"])
+                .output()
+                .unwrap();
+            assert!(matches!(o.status.code(), Some(0 | 1)), "{o:?}");
+            let bom = load(&out.join("cbom.cdx.json")).unwrap();
+            let _ = std::fs::remove_dir_all(&out);
+            assert!(!components(&bom).is_empty());
+            check(&bom, rule);
+        }
         if spec == "1.6" {
             let sample =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/reports/cbom.cdx.json");
