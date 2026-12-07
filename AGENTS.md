@@ -50,8 +50,10 @@ release notes. In all of them:
 
 Technical vocabulary is not a mention: names of standards and the bodies that
 publish them (NIST, IETF, ISO, public regulators), protocols, algorithms
-(including those named after people), file formats, and the platforms and tools
-Scoras PQC runs on, depends on or integrates with.
+(including those named after people), file formats, the software that findings
+and remediations refer to (libraries, runtimes, servers, with the versions that
+matter), and the platforms and tools Scoras PQC runs on, depends on or
+integrates with.
 
 ## How to work
 
