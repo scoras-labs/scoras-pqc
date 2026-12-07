@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Scoras Tecnologia Digital LTDA
+
+//! The JSON reports and the baseline file match the published schemas in
+//! `schemas/`, and the schemas list the same enum values as the code.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use scoras_pqc::model::{
+    Category, ClassicalStatus, Confidence, Context, Detection, Primitive, QuantumStatus, Severity,
+    Usage,
+};
+use scoras_pqc::output::{TlsReport, json};
+use scoras_pqc::scan::suppress::SuppressionStatus;
+use scoras_pqc::tls::{self, Measurement, Status};
+use serde_json::Value;
+
+const SCHEMAS: &[&str] = &["findings", "tls", "baseline"];
+
+fn manifest() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn load(path: &Path) -> Value {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn schema(name: &str) -> Value {
+    load(&manifest().join(format!("schemas/{name}.schema.json")))
+}
+
+/// The schema with unknown fields forbidden in every object. The published
+/// schemas allow unknown fields, so that a consumer validating with an older
+/// schema keeps working after a minor release adds one; the tests use this
+/// strict form, so every field the reports write must be declared.
+fn strict(mut v: Value) -> Value {
+    fn close(v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                if map.contains_key("properties") {
+                    map.insert("additionalProperties".into(), Value::Bool(false));
+                }
+                map.values_mut().for_each(close);
+            }
+            Value::Array(items) => items.iter_mut().for_each(close),
+            _ => {}
+        }
+    }
+    close(&mut v);
+    v
+}
+
+/// Errors from validating `instance` against `schema`, formats included.
+fn errors(schema: &Value, instance: &Value) -> Vec<String> {
+    let validator = jsonschema::options()
+        .should_validate_formats(true)
+        .build(schema)
+        .expect("schema compiles");
+    validator
+        .iter_errors(instance)
+        .map(|e| format!("  {} at `{}`", e, e.instance_path()))
+        .collect()
+}
+
+/// Validate `instance` against the strict form of `schemas/<name>.schema.json`.
+fn check(name: &str, instance: &Value, what: &str) {
+    let errors = errors(&strict(schema(name)), instance);
+    assert!(
+        errors.is_empty(),
+        "{what} does not match schemas/{name}.schema.json:\n{}",
+        errors.join("\n")
+    );
+}
+
+#[test]
+fn schemas_are_valid_and_identified() {
+    for name in SCHEMAS {
+        let s = schema(name);
+        jsonschema::meta::validate(&s)
+            .unwrap_or_else(|e| panic!("{name}.schema.json is not a valid schema: {e}"));
+        assert_eq!(
+            s["$schema"], "https://json-schema.org/draft/2020-12/schema",
+            "{name}"
+        );
+        let id = s["$id"].as_str().unwrap();
+        assert!(
+            id.ends_with(&format!("/schemas/{name}.schema.json")),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn sample_reports_match() {
+    let reports = manifest().join("examples/reports");
+    check(
+        "findings",
+        &load(&reports.join("findings.json")),
+        "examples/reports/findings.json",
+    );
+    check(
+        "tls",
+        &load(&reports.join("tls.json")),
+        "examples/reports/tls.json",
+    );
+}
+
+#[test]
+fn schemas_reject_what_they_should() {
+    let sample = load(&manifest().join("examples/reports/findings.json"));
+    let published = schema("findings");
+    let mutate = |f: &dyn Fn(&mut Value)| {
+        let mut v = sample.clone();
+        f(&mut v);
+        v
+    };
+    // An unknown field passes the published schema and fails the strict one.
+    let extra = mutate(&|v| v["findings"][0]["new_field"] = Value::Bool(true));
+    assert!(errors(&published, &extra).is_empty());
+    assert!(!errors(&strict(published.clone()), &extra).is_empty());
+    for (what, bad) in [
+        (
+            "unknown severity",
+            mutate(&|v| v["findings"][0]["severity"] = "critical".into()),
+        ),
+        (
+            "short fingerprint",
+            mutate(&|v| v["findings"][0]["fingerprint"] = "abc".into()),
+        ),
+        (
+            "missing rule",
+            mutate(&|v| {
+                v["findings"][0].as_object_mut().unwrap().remove("rule");
+            }),
+        ),
+        (
+            "other schema_version",
+            mutate(&|v| v["schema_version"] = 2.into()),
+        ),
+        ("line 0", mutate(&|v| v["findings"][0]["line"] = 0.into())),
+        (
+            "not a URI",
+            mutate(&|v| v["tool"]["url"] = "not a uri".into()),
+        ),
+    ] {
+        assert!(!errors(&published, &bad).is_empty(), "{what} was accepted");
+    }
+}
+
+fn enum_values(s: &Value, def: &str) -> BTreeSet<String> {
+    s["$defs"][def]["enum"]
+        .as_array()
+        .unwrap_or_else(|| panic!("$defs/{def} has no enum"))
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect()
+}
+
+fn ids<T: Copy>(all: &[T], as_str: fn(T) -> &'static str) -> BTreeSet<String> {
+    all.iter().map(|v| as_str(*v).to_string()).collect()
+}
+
+fn keys(v: &Value) -> BTreeSet<String> {
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+#[test]
+fn schema_enums_match_the_code() {
+    let s = schema("findings");
+    let pairs = [
+        ("severity", ids(&Severity::ALL, Severity::as_str)),
+        ("category", ids(&Category::ALL, Category::as_str)),
+        ("confidence", ids(&Confidence::ALL, Confidence::as_str)),
+        ("detection", ids(&Detection::ALL, Detection::as_str)),
+        ("context", ids(&Context::ALL, Context::as_str)),
+        ("primitive", ids(&Primitive::ALL, Primitive::as_str)),
+        (
+            "quantum_status",
+            ids(&QuantumStatus::ALL, QuantumStatus::as_str),
+        ),
+        (
+            "classical_status",
+            ids(&ClassicalStatus::ALL, ClassicalStatus::as_str),
+        ),
+        ("usage", ids(&Usage::ALL, Usage::as_str)),
+    ];
+    for (def, code) in &pairs {
+        assert_eq!(&enum_values(&s, def), code, "$defs/{def}");
+    }
+    let summary = &s["properties"]["summary"]["properties"];
+    assert_eq!(
+        keys(&summary["by_context"]["properties"]),
+        ids(&Context::ALL, Context::as_str)
+    );
+    assert_eq!(
+        keys(&summary["by_quantum_status"]["properties"]),
+        ids(&QuantumStatus::ALL, QuantumStatus::as_str)
+    );
+    let status: BTreeSet<String> = s["$defs"]["suppression"]["properties"]["status"]["enum"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        status,
+        ids(
+            &[
+                SuppressionStatus::Active,
+                SuppressionStatus::Expired,
+                SuppressionStatus::Rejected
+            ],
+            SuppressionStatus::as_str
+        )
+    );
+    // The definitions both reports share are the same in both files.
+    let t = schema("tls");
+    for def in keys(&t["$defs"]) {
+        if let Some(own) = s["$defs"].get(&def) {
+            assert_eq!(
+                own, &t["$defs"][&def],
+                "$defs/{def} differs between schemas"
+            );
+        }
+    }
+    assert_eq!(
+        schema("baseline")["$defs"]["fingerprint"],
+        s["$defs"]["fingerprint"]
+    );
+}
+
+fn scan(root: &Path, out: &Path, extra: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .arg("scan")
+        .arg("--root")
+        .arg(root)
+        .arg("--out")
+        .arg(out)
+        .args(["--format", "json", "-q"])
+        .args(extra)
+        .env("LANG", "C")
+        .output()
+        .unwrap()
+}
+
+fn write(root: &Path, rel: &str, body: &str) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, body).unwrap();
+}
+
+/// A scan report that uses every optional field matches the schema.
+#[test]
+fn scan_report_with_every_optional_field_matches() {
+    let root: PathBuf =
+        std::env::temp_dir().join(format!("scoras-pqc-schema-{}", std::process::id()));
+    let out = root.with_extension("out");
+    let _ = std::fs::remove_dir_all(&root);
+    // Built at run time so this source file holds no marker itself.
+    let mark = format!("{}-pqc: ignore[weak-hash]", "scoras");
+    write(
+        &root,
+        "src/app.py",
+        &format!(
+            "key = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n\
+             etag = hashlib.md5(body).hexdigest()\n\
+             pw = hashlib.md5(password.encode()).hexdigest()\n\
+             a = hashlib.md5(x).hexdigest()  # {mark} reason=\"interop, tracked\" until=2999-12-31\n\
+             # {mark} reason=\"old exception\" until=2001-01-01\n\
+             b = hashlib.sha1(y).hexdigest()\n\
+             c = hashlib.md5(z).hexdigest()  # {mark}\n"
+        ),
+    );
+    write(
+        &root,
+        "conf/nginx.conf",
+        "ssl_ecdh_curve X25519MLKEM768:X25519;\n",
+    );
+    write(
+        &root,
+        "tests/test_app.py",
+        "TOKEN = \"Zx81JmVb20pLx7Rk4TsW\"\n",
+    );
+    let base = root.join("pqc-baseline.json");
+    let o = scan(&root, &out, &["--write-baseline", base.to_str().unwrap()]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let first = load(&out.join("findings.json"));
+    check("findings", &first, "first scan");
+    check("baseline", &load(&base), "written baseline");
+    // The run really exercised the optional fields.
+    let findings = first["findings"].as_array().unwrap();
+    assert!(findings.iter().any(|f| f["usage"] == "non-security"));
+    assert!(findings.iter().any(|f| f["context"] == "test"));
+    let statuses: BTreeSet<&str> = first["suppressions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(statuses, BTreeSet::from(["active", "expired", "rejected"]));
+    assert!(!first["summary"]["inventory"].as_array().unwrap().is_empty());
+
+    // Second run: configuration file with the baseline, and one new finding.
+    write(
+        &root,
+        ".scoras-pqc.toml",
+        "[scan]\nbaseline = \"pqc-baseline.json\"\n",
+    );
+    write(&root, "src/new.py", "cipher = AES.new(k, AES.MODE_ECB)\n");
+    let o = scan(&root, &out, &[]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let second = load(&out.join("findings.json"));
+    check("findings", &second, "scan with configuration and baseline");
+    assert_eq!(second["summary"]["config"], ".scoras-pqc.toml");
+    assert!(
+        second["summary"]["baseline"]["findings_known"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    assert!(!second["findings"].as_array().unwrap().is_empty());
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+/// A TLS report with a failed endpoint matches the schema (the sample has
+/// only successful handshakes).
+#[test]
+fn tls_report_with_a_failed_endpoint_matches() {
+    let ok = Measurement {
+        round: 1,
+        host: "example.com".into(),
+        port: 443,
+        category: "default".into(),
+        status: Status::Ok,
+        tls_version: "TLS 1.3".into(),
+        cipher_suite: "TLS13_AES_128_GCM_SHA256".into(),
+        key_exchange: "X25519".into(),
+        cert_key: "ECDSA P-256".into(),
+        cert_signature: "ECDSA-SHA256".into(),
+        cert_days_to_expiry: Some(20),
+        cert_issuer: "Example CA".into(),
+        latency_ms: 12,
+        measured_at: "2026-12-07T00:00:00Z".into(),
+        ..Default::default()
+    };
+    let failed = Measurement {
+        round: 1,
+        host: "example.org".into(),
+        port: 8443,
+        category: "default".into(),
+        status: Status::Error,
+        error: Some("connection refused".into()),
+        measured_at: "2026-12-07T00:00:00Z".into(),
+        ..Default::default()
+    };
+    let measurements = [ok, failed];
+    let summaries = tls::summarize(&measurements);
+    let mut findings = tls::findings(&summaries);
+    scoras_pqc::fingerprint::assign(&mut findings);
+    let report = TlsReport {
+        generated_at: "2026-12-07T00:00:00Z".into(),
+        rounds: 1,
+        offered_groups: &["X25519MLKEM768", "X25519"],
+        summaries: &summaries,
+        categories: tls::category_rows(&summaries),
+        measurements: &measurements,
+        findings: &findings,
+        duration_secs: 0.5,
+    };
+    let value: Value = serde_json::from_str(&json::tls(&report)).unwrap();
+    assert!(value["endpoints"][1]["error"].is_string(), "{value}");
+    check("tls", &value, "TLS report with a failed endpoint");
+}

@@ -196,10 +196,10 @@ Details, dates and the rule-by-rule mapping: [docs/NIST.md](docs/NIST.md).
 | Command | File | Format | Use |
 |---|---|---|---|
 | `scan` | `report.md` | Markdown, English or Portuguese | People |
-| `scan` | `findings.json` | JSON, `schema_version` 1 | Automation, dashboards |
+| `scan` | `findings.json` | JSON, `schema_version` 1 ([schema](schemas/findings.schema.json)) | Automation, dashboards |
 | `scan` | `findings.csv` | CSV (formula-safe) | Spreadsheets |
 | `tls` | `tls-report.md` | Markdown | People |
-| `tls` | `tls.json` | JSON, every round and endpoint | Automation |
+| `tls` | `tls.json` | JSON, every round and endpoint ([schema](schemas/tls.schema.json)) | Automation |
 | `tls` | `tls-measurements.csv` | CSV, one row per handshake | Spreadsheets |
 | `tls` | `readiness.svg` | SVG chart per category | Slides, reports |
 

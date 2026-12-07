@@ -148,6 +148,8 @@ pub enum Detection {
 }
 
 impl Detection {
+    pub const ALL: [Detection; 2] = [Self::Pattern, Self::Network];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Pattern => "pattern",
@@ -223,6 +225,20 @@ pub enum Primitive {
 }
 
 impl Primitive {
+    pub const ALL: [Primitive; 11] = [
+        Self::KeyEstablishment,
+        Self::Signature,
+        Self::Cipher,
+        Self::CipherMode,
+        Self::Hash,
+        Self::Random,
+        Self::Protocol,
+        Self::Certificate,
+        Self::PrivateKey,
+        Self::Credential,
+        Self::KeyMaterial,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::KeyEstablishment => "key-establishment",
@@ -256,6 +272,14 @@ pub enum QuantumStatus {
 }
 
 impl QuantumStatus {
+    pub const ALL: [QuantumStatus; 5] = [
+        Self::Vulnerable,
+        Self::Weakened,
+        Self::Safe,
+        Self::Hybrid,
+        Self::Unknown,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Vulnerable => "vulnerable",
@@ -283,6 +307,8 @@ pub enum Usage {
 }
 
 impl Usage {
+    pub const ALL: [Usage; 3] = [Self::Security, Self::NonSecurity, Self::Unknown];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Security => "security",
@@ -305,6 +331,13 @@ pub enum ClassicalStatus {
 }
 
 impl ClassicalStatus {
+    pub const ALL: [ClassicalStatus; 4] = [
+        Self::Acceptable,
+        Self::Deprecated,
+        Self::Broken,
+        Self::Unknown,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Acceptable => "acceptable",
@@ -456,45 +489,22 @@ mod tests {
         for c in Confidence::ALL {
             same(c, c.as_str());
         }
-        for d in [Detection::Pattern, Detection::Network] {
+        for d in Detection::ALL {
             same(d, d.as_str());
         }
         for c in Context::ALL {
             same(c, c.as_str());
         }
-        for u in [Usage::Security, Usage::NonSecurity, Usage::Unknown] {
+        for u in Usage::ALL {
             same(u, u.as_str());
         }
-        for p in [
-            Primitive::KeyEstablishment,
-            Primitive::Signature,
-            Primitive::Cipher,
-            Primitive::CipherMode,
-            Primitive::Hash,
-            Primitive::Random,
-            Primitive::Protocol,
-            Primitive::Certificate,
-            Primitive::PrivateKey,
-            Primitive::Credential,
-            Primitive::KeyMaterial,
-        ] {
+        for p in Primitive::ALL {
             same(p, p.as_str());
         }
-        for q in [
-            QuantumStatus::Vulnerable,
-            QuantumStatus::Weakened,
-            QuantumStatus::Safe,
-            QuantumStatus::Hybrid,
-            QuantumStatus::Unknown,
-        ] {
+        for q in QuantumStatus::ALL {
             same(q, q.as_str());
         }
-        for c in [
-            ClassicalStatus::Acceptable,
-            ClassicalStatus::Deprecated,
-            ClassicalStatus::Broken,
-            ClassicalStatus::Unknown,
-        ] {
+        for c in ClassicalStatus::ALL {
             same(c, c.as_str());
         }
     }

@@ -192,22 +192,16 @@ pub fn inventory(findings: &[Finding]) -> Vec<InventoryRow> {
 /// Findings per quantum status, with every status present so the keys are
 /// stable. Findings without a status are not counted.
 pub fn quantum_counts(findings: &[Finding]) -> BTreeMap<&'static str, usize> {
-    [
-        QuantumStatus::Vulnerable,
-        QuantumStatus::Weakened,
-        QuantumStatus::Safe,
-        QuantumStatus::Hybrid,
-        QuantumStatus::Unknown,
-    ]
-    .into_iter()
-    .map(|q| {
-        let n = findings
-            .iter()
-            .filter(|f| f.quantum_status == Some(q))
-            .count();
-        (q.as_str(), n)
-    })
-    .collect()
+    QuantumStatus::ALL
+        .into_iter()
+        .map(|q| {
+            let n = findings
+                .iter()
+                .filter(|f| f.quantum_status == Some(q))
+                .count();
+            (q.as_str(), n)
+        })
+        .collect()
 }
 
 fn write(out: &Path, name: &str, body: &str, written: &mut Vec<PathBuf>) -> std::io::Result<()> {

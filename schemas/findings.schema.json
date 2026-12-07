@@ -1,0 +1,610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/scoras-labs/scoras-pqc/main/schemas/findings.schema.json",
+  "title": "Scoras PQC scan report (findings.json)",
+  "description": "Written by `scoras-pqc scan`. `schema_version` changes only on a breaking change. A minor release may add fields; the schema allows unknown fields so that a consumer validating with an older schema keeps working.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "scan"
+    },
+    "tool": {
+      "$ref": "#/$defs/tool"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "root": {
+      "type": "string",
+      "description": "Scan root as given on the command line."
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "files_scanned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files_ignored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "findings_suppressed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Suppressed by the ignore file and configuration `exclude` entries."
+        },
+        "gitignore_applied": {
+          "type": "boolean"
+        },
+        "config": {
+          "type": "string",
+          "description": "Configuration file in effect, relative to the root."
+        },
+        "findings_suppressed_in_code": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Suppressed by inline markers; see `suppressions`."
+        },
+        "baseline": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "findings_known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "entries_not_reported": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "file",
+            "findings_known",
+            "entries_not_reported"
+          ]
+        },
+        "by_severity": {
+          "$ref": "#/$defs/by_severity"
+        },
+        "by_context": {
+          "type": "object",
+          "properties": {
+            "docs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "generated": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "production": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "test": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vendor": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "docs",
+            "example",
+            "generated",
+            "production",
+            "test",
+            "vendor"
+          ]
+        },
+        "by_quantum_status": {
+          "type": "object",
+          "properties": {
+            "hybrid": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "safe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vulnerable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "weakened": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "hybrid",
+            "safe",
+            "unknown",
+            "vulnerable",
+            "weakened"
+          ]
+        },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inventory_row"
+          }
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "files_scanned",
+        "files_skipped",
+        "files_ignored",
+        "findings",
+        "findings_suppressed",
+        "gitignore_applied",
+        "findings_suppressed_in_code",
+        "by_severity",
+        "by_context",
+        "by_quantum_status",
+        "inventory",
+        "duration_seconds"
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "suppressions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/suppression"
+      },
+      "minItems": 1
+    },
+    "disclaimer": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "tool",
+    "generated_at",
+    "root",
+    "summary",
+    "findings",
+    "disclaimer"
+  ],
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC time, RFC 3339."
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Stable identity of a finding across runs (see docs/USAGE.md#fingerprints)."
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "vendor",
+        "url"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "info"
+      ],
+      "description": "Migration priority, not exploitability."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "quantum-vulnerable",
+        "secret",
+        "hardcoded-key",
+        "secret-in-test",
+        "weak-algorithm",
+        "unauthenticated-cipher",
+        "fake-pqc",
+        "tls-config",
+        "weak-randomness",
+        "pqc-signal",
+        "tls-endpoint"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "description": "How the finding was detected; never changes the severity."
+    },
+    "detection": {
+      "type": "string",
+      "enum": [
+        "pattern",
+        "network"
+      ]
+    },
+    "context": {
+      "type": "string",
+      "enum": [
+        "production",
+        "test",
+        "vendor",
+        "generated",
+        "docs",
+        "example"
+      ]
+    },
+    "primitive": {
+      "type": "string",
+      "enum": [
+        "key-establishment",
+        "signature",
+        "cipher",
+        "cipher-mode",
+        "hash",
+        "random",
+        "protocol",
+        "certificate",
+        "private-key",
+        "credential",
+        "key-material"
+      ]
+    },
+    "quantum_status": {
+      "type": "string",
+      "enum": [
+        "vulnerable",
+        "weakened",
+        "safe",
+        "hybrid",
+        "unknown"
+      ]
+    },
+    "classical_status": {
+      "type": "string",
+      "enum": [
+        "acceptable",
+        "deprecated",
+        "broken",
+        "unknown"
+      ]
+    },
+    "usage": {
+      "type": "string",
+      "enum": [
+        "security",
+        "non-security",
+        "unknown"
+      ],
+      "description": "Security or non-security use, for rules that classify it (weak hashes)."
+    },
+    "by_severity": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "medium": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "low": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "info": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "primitive": {
+          "$ref": "#/$defs/primitive"
+        },
+        "algorithm": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "primitive"
+      ]
+    },
+    "deadline": {
+      "type": "object",
+      "properties": {
+        "deprecated_after": {
+          "type": "integer"
+        },
+        "disallowed_after": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deprecated_after",
+        "disallowed_after",
+        "source"
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "Rule id; see docs/RULES.md."
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "file": {
+          "type": "string",
+          "description": "Path relative to the scan root, with `/` separators."
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "evidence": {
+          "type": "string",
+          "description": "The flagged text; secret values are redacted."
+        },
+        "family": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "detection": {
+          "$ref": "#/$defs/detection"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "quantum_status": {
+          "$ref": "#/$defs/quantum_status"
+        },
+        "classical_status": {
+          "$ref": "#/$defs/classical_status"
+        },
+        "replacement": {
+          "type": "string"
+        },
+        "deadline": {
+          "$ref": "#/$defs/deadline"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "title": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string",
+          "pattern": "^CWE-[0-9]+$"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "category",
+        "severity",
+        "evidence",
+        "family",
+        "confidence",
+        "detection",
+        "fingerprint",
+        "title",
+        "remediation",
+        "references"
+      ]
+    },
+    "inventory_row": {
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "primitive": {
+          "$ref": "#/$defs/primitive"
+        },
+        "quantum_status": {
+          "$ref": "#/$defs/quantum_status"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "locations": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Distinct files."
+        }
+      },
+      "required": [
+        "algorithm",
+        "primitive",
+        "findings",
+        "locations"
+      ]
+    },
+    "suppression": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Line of the marker."
+        },
+        "applies_to_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "until": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Last day the marker holds."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "expired",
+            "rejected"
+          ]
+        },
+        "problem": {
+          "type": "string",
+          "description": "Why a marker was rejected."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          },
+          "description": "Findings the marker suppressed (active markers only)."
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "applies_to_line",
+        "rules",
+        "status",
+        "findings"
+      ]
+    }
+  }
+}

@@ -161,9 +161,9 @@ Detalhes, datas e o mapa regra a regra: [NIST.md](../NIST.md) (em inglês).
 | Comando | Arquivo | Uso |
 |---|---|---|
 | `scan` | `report.md` | Relatório para pessoas (inglês ou português) |
-| `scan` | `findings.json` | Automação (`schema_version` 1) |
+| `scan` | `findings.json` | Automação (`schema_version` 1, [esquema](../../schemas/findings.schema.json)) |
 | `scan` | `findings.csv` | Planilhas |
-| `tls` | `tls-report.md`, `tls.json`, `tls-measurements.csv` | Relatório, automação, planilhas |
+| `tls` | `tls-report.md`, `tls.json`, `tls-measurements.csv` | Relatório, automação ([esquema](../../schemas/tls.schema.json)), planilhas |
 | `tls` | `readiness.svg` | Gráfico de prontidão por categoria |
 
 ## Uso com agentes de IA

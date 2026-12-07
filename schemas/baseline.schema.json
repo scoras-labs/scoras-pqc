@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/scoras-labs/scoras-pqc/main/schemas/baseline.schema.json",
+  "title": "Scoras PQC baseline",
+  "description": "Written by `scoras-pqc scan --write-baseline`, read by `--baseline`. Matching uses only `fingerprint`; `rule`, `file` and `line` are for reviewers.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "scoras-pqc-baseline"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "$ref": "#/$defs/fingerprint"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "fingerprint",
+          "rule"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "entries"
+  ],
+  "$defs": {
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Stable identity of a finding across runs (see docs/USAGE.md#fingerprints)."
+    }
+  }
+}

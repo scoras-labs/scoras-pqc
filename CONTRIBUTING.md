@@ -101,6 +101,9 @@ field.
 
 - JSON: additive changes only within `schema_version` 1. Removing a field or
   changing its meaning requires a new schema version and a changelog entry.
+  Declare every new field or enum value in `schemas/` in the same change:
+  `tests/json_schema.rs` validates the reports with unknown fields forbidden
+  and checks that the schema enums match the code.
 - SARIF and CBOM (planned) must validate against their official schemas, with a
   test.
 - Escape untrusted content in every writer (Markdown cells, CSV formulas, XML).

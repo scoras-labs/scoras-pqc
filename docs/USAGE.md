@@ -585,8 +585,28 @@ Field names and enum values (`severity`: `high|medium|low|info`; `category`:
 [Classification fields](#classification-fields)) are stable within
 `schema_version` 1: fields are only added, never removed or redefined. Optional
 fields (`file`, `line`, `host`, `port`, `cwe`, `context`, `asset`,
-`quantum_status`, `classical_status`, `replacement`, `deadline`) are omitted
-when not applicable. Useful one-liners:
+`quantum_status`, `classical_status`, `replacement`, `deadline`, `usage`) are
+omitted when not applicable; so are `summary.config` and `summary.baseline`
+when no configuration file or baseline was used, and the top-level
+`suppressions` array when the tree has no inline markers.
+
+**Schemas.** Each JSON file has a published
+[JSON Schema](https://json-schema.org/) (draft 2020-12) in
+[`schemas/`](../schemas/):
+
+| File | Schema |
+|---|---|
+| `findings.json` | [`schemas/findings.schema.json`](../schemas/findings.schema.json) |
+| `tls.json` | [`schemas/tls.schema.json`](../schemas/tls.schema.json) |
+| Baseline (`--write-baseline`) | [`schemas/baseline.schema.json`](../schemas/baseline.schema.json) |
+
+Use the schemas from the release that wrote the file. They allow unknown
+fields, so a consumer that validates with an older schema keeps working after
+a minor release adds a field. The test suite validates the reports against
+them with unknown fields forbidden, so every field the tool writes is
+declared.
+
+Useful one-liners:
 
 ```sh
 jq '.summary.by_severity' report/findings.json

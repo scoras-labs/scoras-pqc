@@ -46,6 +46,9 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 
 [dev-dependencies]
+# Validates the JSON reports against the schemas in schemas/ (tests only;
+# no remote $ref resolution, so no HTTP or TLS features).
+jsonschema = { version = "0.63", default-features = false }
 rcgen = { version = "0.14.11", default-features = false, features = ["aws_lc_rs", "pem", "crypto"] }
 
 [profile.release]

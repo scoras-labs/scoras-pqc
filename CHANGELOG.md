@@ -47,6 +47,10 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- JSON Schemas (draft 2020-12) for `findings.json`, `tls.json` and the
+  baseline file, in `schemas/`. The test suite validates the sample reports,
+  a scan report that uses every optional field and a TLS report with a
+  failed endpoint against them, and checks that their enums match the code.
 - Summary first in the terminal: `scan` prints the counts by severity and
   context, the algorithms found by quantum status and the top five
   priorities in production code before the list of findings; `--summary`
