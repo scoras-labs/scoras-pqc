@@ -1,0 +1,20 @@
+openssl_conf = default_conf
+
+[default_conf]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+MinProtocol = TLSv1
+CipherString = DEFAULT:@SECLEVEL=1
+Groups = P-256:P-384
+
+[req]
+default_bits = 2048
+default_md = sha1
+distinguished_name = dn
+
+[dn]
+CN = example.com

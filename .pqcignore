@@ -2,6 +2,8 @@
 # Test fixtures and the demo app contain deliberate findings.
 tests/fixtures/
 examples/demo-app/
+# The labelled corpus is made of deliberate findings and of traps.
+corpus/
 # The rule catalog and the rule engine name every algorithm they detect.
 src/catalog.rs
 src/scan/rules.rs

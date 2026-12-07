@@ -1,0 +1,9 @@
+{
+  "security.title": "Security",
+  "security.tls": "This store requires TLS 1.2. Browsers limited to TLS 1.0 cannot connect.",
+  "security.keys": "Your API key is shown only once. Store it in a password manager.",
+  "security.rsa": "Webhook signatures use RSA with SHA-256 (RS256).",
+  "checkout.card.md5": "Card fingerprint (MD5)",
+  "password": "Password",
+  "token": "Verification code sent by e-mail"
+}

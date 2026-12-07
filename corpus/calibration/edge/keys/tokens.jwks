@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "kid": "storefront-2026",
+      "use": "sig",
+      "alg": "RS256",
+      "n": "lS9fqk12GBl5OP25MO3ImknMnrOuCVqa2i4dZ1YMIlgcpjCM6O7KGE4meE3ZFhu9pnyOCU1Xj-rRIxlUM5SwwIPHBSOAtK-shbXAhtB8IAPzQh2nT58RYHNpd8rcO02VaPWF9_t5HyFkXGZhkgbyYh-VPoWnkHpHZEeqxi2lZ2wT1q9sWmy2Hq0Kv1f_BIwlevO94wbx9hwpMh1U3pVmijcL_j5Ybypi68YRXlaIKJzTj24cfnNoL8TzF4573jhAUX6lNQTz4OOC9jRcxdwyXyV8vIOFC4xq1lmqoAzvdfOvNYhWua4oSBa3d0-uovlvDHWEejEU8Gup0EPUqiyd6Q",
+      "e": "AQAB"
+    }
+  ]
+}

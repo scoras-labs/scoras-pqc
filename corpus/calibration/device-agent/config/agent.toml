@@ -1,0 +1,12 @@
+[server]
+url = "https://fleet.example.com"
+verify_tls = false
+min_tls_version = "1.0"
+
+[auth]
+token = "agt-8Hd3Js5Kq7Zt2Lm9Xc4V"
+signature = "ed25519"
+
+[update]
+checksum = "sha1"
+channel = "stable"

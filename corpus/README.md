@@ -1,0 +1,126 @@
+# Labelled corpus
+
+Small synthetic projects in which every line that Scoras PQC reports, or
+should report, has a label written by hand. A label says what is true of the
+line, not what the scanner does with it. Comparing the two measures the
+scanner: how many of the problems it finds, and how many of the findings it
+reports as problems are problems.
+
+The fixtures in [`tests/fixtures/`](../tests/fixtures/README.md) answer
+another question: one file per case, and every one must pass. The corpus may
+disagree with the scanner. The disagreements are the measurement, and they
+are never hidden by changing a label.
+
+## Layout
+
+```text
+corpus/
+  calibration/          a set of projects
+    web-service/        a project: the tree that is scanned
+    web-service.toml    its labels, kept outside the tree
+```
+
+The labels stay outside the project so that the scanner reads exactly the
+files a project would have.
+
+| Project | Contents |
+|---|---|
+| `web-service` | Python service: passwords, tokens, signatures, uploads, outbound calls, settings in YAML and JSON |
+| `storefront` | Node.js store in JavaScript and TypeScript: sessions, payments, image cache, texts of the interface |
+| `gateway` | Go gateway: TLS listeners, keys, SSH deploys, records on disk |
+| `ledger` | Java ledger: digests, ciphers, keys, TLS client, application properties |
+| `device-agent` | Device agent in C and Rust: TLS client, keys, digests, settings in TOML |
+| `edge` | Infrastructure: nginx, Apache httpd, HAProxy, OpenSSH, OpenSSL, a provisioning script, containers, Terraform, public keys |
+
+`calibration` is the set that detection may be adjusted against: when the
+scanner is wrong about one of its lines, the rule can be corrected.
+
+## Labels
+
+```toml
+description = "A Python web service: passwords, tokens, signatures."
+
+[[file]]
+path = "app/security.py"
+labels = [
+  { at = 'hashlib.md5(password.encode())', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `at` | The line: the one whose text, without the indentation, is exactly this, or else the one that contains it. It must be one line of the file. Without `at`, the label is about the file as a whole (rules `fake-pqc` and `cbc-ctr-without-mac`) |
+| `rule` | The id of a rule of `scan` ([rule reference](../docs/RULES.md)), or `*` for every rule, with the verdict `either` only |
+| `verdict` | What is true of the line for that rule (table below) |
+| `why` | The reason, in a few words |
+
+| Verdict | Meaning | The scanner agrees when it |
+|---|---|---|
+| `problem` | A weakness, a quantum-vulnerable use, a setting that disables a protection, or an exposed secret | reports the rule on the line above `info` |
+| `inventory` | A real use that is not a weakness: MD5 or SHA-1 as a checksum, cache key or identifier; a post-quantum algorithm in use | reports the rule on the line at `info` |
+| `none` | Nothing to report: an algorithm named in a text or a comment, a placeholder, a value read from the environment, a setting that is safe | reports nothing |
+| `either` | Reporting it is neither required nor wrong | always; the label is left out of the score |
+
+## Rules for labelling
+
+1. Write the code as a project would write it, then label what is true, then
+   run the scanner. A verdict is never changed to match the scanner.
+2. Every finding of the scanner in a corpus project needs a label, so a new
+   finding is always judged by a person. `tests/corpus.rs` enforces it.
+3. `either` is for conventions, not for doubts about the scanner: an import or
+   an include, a type in a signature, a dependency named after an algorithm,
+   the second line of a use already labelled, a classical group kept as the
+   fallback of a hybrid one, a TLS 1.2 suite with a classical key exchange,
+   and the uses on which the standards give no clear answer (HMAC-SHA-1).
+4. One fact, one label. Where two rules describe the same fact (a credential
+   in a configuration file is `secret-in-config` and `hardcoded-secret`; a
+   key literal is `hardcoded-key-or-nonce` and `hardcoded-secret`), the label
+   names the rule that the scanner reports; when it reports neither, the rule
+   whose description fits the file.
+5. A construct over several lines is labelled on the line that the scanner
+   reports, when it reports one of them.
+6. Hosts are RFC 2606 names. Keys, tokens and passwords are synthetic.
+
+## Score
+
+| Label | Reported above `info` | Reported at `info` | Not reported |
+|---|---|---|---|
+| `problem` | found | missed | missed |
+| `inventory` | false alarm | listed | not listed |
+| `none` | false alarm | false entry | quiet |
+
+- **Precision** is found / (found + false alarms): of the findings reported
+  as a problem, the share that is one.
+- **Recall** is found / (found + missed): of the problems in the corpus, the
+  share that is reported as one.
+
+`tests/corpus.rs` checks that the labels are sound, that every finding has
+one and that every rule of `scan` has a label. It does not require the
+scanner to agree. To print the score by rule, language and project, and
+every disagreement:
+
+```sh
+cargo test --test corpus -- --nocapture
+```
+
+## What the corpus does not say
+
+- It is synthetic and written by the people who write the scanner. It has
+  the cases they thought of, so it says which known cases work, and whether
+  a change makes them better or worse. It is not the rate of error on other
+  code.
+- It is small. A rule with five labels moves twenty points with one of them.
+- A label is about one line and one rule. The severity above `info`, the
+  algorithm named in the finding and the remediation text are not measured.
+
+## Synthetic values
+
+Every key, token and password in this directory was written for the corpus;
+none is, or was ever, a real credential. The public keys and the certificate
+were generated for it and their private halves were discarded. The private
+key block has no key in it. One of the two access key identifiers is
+invented and the other is the example published in the documentation of the
+service.
+
+The repository's own `.pqcignore` excludes this directory from scans of the
+repository.

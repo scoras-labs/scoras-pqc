@@ -1,0 +1,16 @@
+service:
+  name: web-service
+  listen: 0.0.0.0:8443
+jwt:
+  algorithm: RS256
+  issuer: https://auth.example.com
+database:
+  host: db.example.com
+  user: app
+  password: "pg-9Zk3Lm7Qw2Xc5Vb8Nf4Ht6"
+smtp:
+  host: smtp.example.com
+  password: ${SMTP_PASSWORD}
+partner:
+  api_key: "<your api key>"
+  token: "c2VydmljZS1hY2NvdW50LXRva2Vu"

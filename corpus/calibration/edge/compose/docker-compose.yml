@@ -1,0 +1,16 @@
+services:
+  app:
+    image: registry.example.com/app:1.8
+    environment:
+      DATABASE_URL: postgres://app:pg-2Xc5Vb8Nf4Ht6Zk3@db:5432/app
+      JWT_SECRET: "c9f1e7a3b5d2486f9a0c3e5b7d1f2a4c"
+      AWS_ACCESS_KEY_ID: AKIAQ7ZT2LM9XC4VB6NF
+      BACKUP_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      LOG_LEVEL: info
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_USER: app

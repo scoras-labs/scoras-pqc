@@ -528,7 +528,10 @@ and advisories again with `cargo-audit`. The crate forbids `unsafe` code
    `src/scan/file_rules.rs` (whole-file rule), with an `unless` pattern for
    known-benign contexts, and unit tests with positive and negative lines.
 3. Add `tests/fixtures/rules/<id>/positive.<ext>` and `negative.<ext>`; use file
-   types the scanner reads. `tests/rule_fixtures.rs` enforces both.
+   types the scanner reads. `tests/rule_fixtures.rs` enforces both. Then run
+   the labelled corpus (`cargo test --test corpus -- --nocapture`, see
+   [corpus/README.md](../corpus/README.md)) and label the findings the rule
+   adds there.
 4. To recognize a library API in a language with a syntax detector, map the
    resolved call in `src/scan/ast/<language>.rs` (rule id, catalog algorithm,
    parameter to read) and add a unit test with a resolved call, an unresolved

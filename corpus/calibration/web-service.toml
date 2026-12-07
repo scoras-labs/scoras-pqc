@@ -1,0 +1,132 @@
+description = "A Python web service: passwords, tokens, signatures, uploads, outbound calls."
+
+[[file]]
+path = "app/settings.py"
+labels = [
+  { at = 'SESSION_SECRET = os.environ[', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'WEBHOOK_SECRET = os.environ.get(', rule = "hardcoded-secret", verdict = "problem", why = "a secret written as the default value" },
+  { at = 'API_TOKEN = "tok-', rule = "hardcoded-secret", verdict = "problem", why = "token written in the source" },
+  { at = 'SMTP_PASSWORD = "<set', rule = "hardcoded-secret", verdict = "none", why = "placeholder" },
+  { at = 'PASSWORD_FIELD =', rule = "hardcoded-secret", verdict = "none", why = "name of a form field" },
+  { at = 'TOKEN_HEADER =', rule = "hardcoded-secret", verdict = "none", why = "name of a header" },
+  { at = 'SECRET_BACKEND =', rule = "hardcoded-secret", verdict = "none", why = "name of a constant" },
+  { at = 'JWT_ALGORITHM = "RS256"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "the setting that selects RSA signatures for the tokens" },
+]
+
+[[file]]
+path = "app/security.py"
+labels = [
+  { at = 'import ec, padding, rsa, x25519', rule = "*", verdict = "either", why = "import" },
+  { at = 'hashlib.md5(password.encode())', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'random.choice(alphabet)', rule = "weak-randomness", verdict = "problem", why = "password reset code from a non-cryptographic generator" },
+  { at = 'random.getrandbits(128)', rule = "weak-randomness", verdict = "problem", why = "invitation token from a non-cryptographic generator" },
+  { at = 'random.uniform(0, 2**attempt)', rule = "weak-randomness", verdict = "none", why = "retry jitter" },
+  { at = 'rsa.generate_private_key(', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'ec.generate_private_key(ec.SECP256R1())', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "elliptic-curve key generation" },
+  { at = 'algorithm="ES256"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature of a token" },
+  { at = 'algorithms=["RS256", "ES256"]', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA and ECDSA signature verification" },
+  { at = 'algorithms=["HS256"]', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "HMAC, not a public-key signature" },
+  { at = 'oaep = padding.OAEP(', rule = "rsa", verdict = "problem", why = "RSA-OAEP key wrapping" },
+  { at = 'x25519.X25519PrivateKey.generate()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'private.exchange(', rule = "*", verdict = "either", why = "second line of the same key agreement" },
+]
+
+[[file]]
+path = "app/files.py"
+labels = [
+  { at = 'digest = hashlib.md5()', rule = "weak-hash", verdict = "inventory", why = "file checksum" },
+  { at = 'hashlib.sha1(body).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "entity tag of a response" },
+  { at = 'hexdigest()[:12]', rule = "weak-hash", verdict = "inventory", why = "cache key" },
+  { at = 'hashlib.sha1(header + blob)', rule = "weak-hash", verdict = "inventory", why = "name of a stored object" },
+  { at = 'expected_md5: str', rule = "*", verdict = "either", why = "a parameter named after the checksum" },
+  { at = 'checksum(path) == expected_md5', rule = "*", verdict = "either", why = "a variable named after the checksum" },
+]
+
+[[file]]
+path = "app/archive.py"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "CBC encryption with no authentication of the ciphertext" },
+  { at = 'from Crypto.Cipher import AES, DES3', rule = "*", verdict = "either", why = "import" },
+  { at = 'ARCHIVE_KEY = bytes.fromhex(', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source" },
+  { at = 'key_v1 = "8f3a', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source" },
+  { at = 'AES.new(key, AES.MODE_ECB)', rule = "ecb-mode", verdict = "problem", why = "AES in ECB mode" },
+  { at = 'DES3.new(key, DES3.MODE_CBC', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+]
+
+[[file]]
+path = "app/clients.py"
+labels = [
+  { at = 'verify=False', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = 'verify=bundle', rule = "tls-verification-disabled", verdict = "none", why = "verification against a CA bundle" },
+  { at = 'context.check_hostname = False', rule = "tls-verification-disabled", verdict = "problem", why = "host name check off" },
+  { at = 'context.verify_mode = ssl.CERT_NONE', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = 'ssl.TLSVersion.TLSv1_2', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum" },
+  { at = 'ssl.PROTOCOL_TLSv1)', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 context" },
+  { at = 'paramiko.AutoAddPolicy()', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "unknown host keys accepted" },
+  { at = 'paramiko.RejectPolicy()', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "unknown host keys refused" },
+]
+
+[[file]]
+path = "app/hybrid.py"
+labels = [
+  { at = 'oqs.KeyEncapsulation("ML-KEM-768")', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "app/quantum_safe.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-KEM and wraps the key with RSA-OAEP" },
+  { at = 'oaep = padding.OAEP(', rule = "rsa", verdict = "problem", why = "RSA-OAEP key wrapping" },
+  { at = '"""Quantum-safe envelope', rule = "pqc-adoption", verdict = "none", why = "a claim in a docstring, no post-quantum algorithm in use" },
+]
+
+[[file]]
+path = "app/roadmap.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "a plan in a docstring; the module does no cryptography" },
+  { at = 'The export format moves to ML-KEM-768', rule = "pqc-adoption", verdict = "none", why = "a plan, not a use" },
+]
+
+[[file]]
+path = "app/messages.py"
+labels = [
+  { at = '"tls": "Clients must support', rule = "tls-legacy-version", verdict = "none", why = "help text" },
+  { at = '"keys": "Upload an RSA', rule = "rsa", verdict = "none", why = "help text" },
+  { at = '"keys": "Upload an RSA', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "help text" },
+  { at = '"hash": "The checksum column', rule = "weak-hash", verdict = "none", why = "help text" },
+  { at = '"migration": "RSA-2048', rule = "rsa", verdict = "none", why = "help text" },
+  { at = '"migration": "RSA-2048', rule = "pqc-adoption", verdict = "none", why = "help text" },
+  { at = '"bad_signature":', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "error message" },
+  { at = '"weak_cipher":', rule = "weak-cipher", verdict = "none", why = "error message" },
+  { at = '"bad_password":', rule = "hardcoded-secret", verdict = "none", why = "error message" },
+  { at = 'if algorithm == "md5":', rule = "*", verdict = "either", why = "comparison with the name of an algorithm" },
+]
+
+[[file]]
+path = "tests/test_security.py"
+labels = [
+  { at = 'TEST_PASSWORD =', rule = "hardcoded-secret", verdict = "problem", why = "password literal in a test" },
+  { at = 'API_TOKEN = "tok-test', rule = "hardcoded-secret", verdict = "problem", why = "token literal in a test" },
+  { at = '"900150983cd24fb0d6963f7d28e17f72"', rule = "hardcoded-key-or-nonce", verdict = "none", why = "expected digest in a test" },
+]
+
+[[file]]
+path = "deploy/config.yaml"
+labels = [
+  { at = 'algorithm: RS256', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "the setting that selects RSA signatures" },
+  { at = 'password: "pg-', rule = "hardcoded-secret", verdict = "problem", why = "database password in the file" },
+  { at = 'password: ${SMTP_PASSWORD}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'api_key: "<your api key>"', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = 'token: "c2Vy', rule = "hardcoded-secret", verdict = "problem", why = "token in the file" },
+]
+
+[[file]]
+path = "deploy/settings.json"
+labels = [
+  { at = '"client_secret":', rule = "secret-in-config", verdict = "problem", why = "client secret in the file" },
+  { at = '"token": "REPLACE_ME"', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = '"password": "${DB_PASSWORD}"', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = '"signature_algorithms":', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "the setting that selects RSA and ECDSA signatures" },
+  { at = '"notes":', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "free text" },
+  { at = '"notes":', rule = "pqc-adoption", verdict = "none", why = "free text" },
+]
