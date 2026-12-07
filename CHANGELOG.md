@@ -85,6 +85,10 @@ is removed or its meaning changes.
   says nothing, the function it is in can make it `non-security`
   (`cache_key()`, `fingerprint()`), never `security`. `cnonce`, `csrf` and
   `xsrf` are security words.
+- `hardcoded-secret` no longer reports a value made of upper-case words
+  joined by underscores (`token="NOT_AVAILABLE"`): it is the name of a
+  constant or of a state. A value with a digit or a lower-case letter is
+  reported as before.
 - Dependency lockfiles with a configuration extension (`package-lock.json`,
   `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `packages.lock.json`,
   `conda-lock.yml`) are no longer read as configuration: the name of a
