@@ -110,6 +110,187 @@ impl Category {
     }
 }
 
+/// How sure a detection is. It depends on the method: a measured TLS
+/// handshake is `high`, a specific text pattern `medium`, a heuristic `low`.
+/// Confidence is reported next to severity and never changes it: `--fail-on`
+/// always uses the severity.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Confidence {
+    High,
+    #[default]
+    Medium,
+    Low,
+}
+
+impl Confidence {
+    pub const ALL: [Confidence; 3] = [Self::High, Self::Medium, Self::Low];
+
+    /// Stable lowercase identifier, identical to the JSON value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::High => "high",
+            Self::Medium => "medium",
+            Self::Low => "low",
+        }
+    }
+}
+
+/// How a finding was detected.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Detection {
+    /// A text pattern in source or configuration (line or whole-file rule).
+    #[default]
+    Pattern,
+    /// A live TLS handshake.
+    Network,
+}
+
+impl Detection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pattern => "pattern",
+            Self::Network => "network",
+        }
+    }
+}
+
+/// Where a finding sits in the scanned tree. Static findings only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Context {
+    /// Application code and configuration.
+    Production,
+    /// Test code, fixtures and specs (see `scan::walk::is_test_path`).
+    Test,
+}
+
+impl Context {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Production => "production",
+            Self::Test => "test",
+        }
+    }
+}
+
+/// What a cryptographic asset (or the finding about it) is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Primitive {
+    /// Key agreement or key transport (ECDH, DH, RSA encryption, ML-KEM).
+    KeyEstablishment,
+    Signature,
+    /// Block or stream cipher.
+    Cipher,
+    /// Block cipher mode of operation.
+    CipherMode,
+    Hash,
+    /// Random number generation.
+    Random,
+    /// Transport protocol settings (TLS versions, certificate verification).
+    Protocol,
+    Certificate,
+    /// A private key embedded as a PEM block.
+    PrivateKey,
+    /// Passwords, tokens and API keys.
+    Credential,
+    /// Fixed keys, nonces, IVs or seeds.
+    KeyMaterial,
+}
+
+impl Primitive {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::KeyEstablishment => "key-establishment",
+            Self::Signature => "signature",
+            Self::Cipher => "cipher",
+            Self::CipherMode => "cipher-mode",
+            Self::Hash => "hash",
+            Self::Random => "random",
+            Self::Protocol => "protocol",
+            Self::Certificate => "certificate",
+            Self::PrivateKey => "private-key",
+            Self::Credential => "credential",
+            Self::KeyMaterial => "key-material",
+        }
+    }
+}
+
+/// Standing of an asset against a cryptographically relevant quantum computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum QuantumStatus {
+    /// Broken by Shor's algorithm (RSA, ECC, finite-field DH).
+    Vulnerable,
+    /// Security margin reduced by Grover's algorithm (symmetric ciphers, hashes).
+    Weakened,
+    /// A standardized post-quantum algorithm (ML-KEM, ML-DSA, SLH-DSA).
+    Safe,
+    /// A hybrid of a classic and a post-quantum algorithm (X25519MLKEM768).
+    Hybrid,
+    Unknown,
+}
+
+impl QuantumStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Vulnerable => "vulnerable",
+            Self::Weakened => "weakened",
+            Self::Safe => "safe",
+            Self::Hybrid => "hybrid",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Standing of an asset against classical attacks, today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClassicalStatus {
+    Acceptable,
+    /// Still works but scheduled for removal (TLS 1.0 and 1.1).
+    Deprecated,
+    /// Practical attacks exist or the standard disallows it (MD5, DES, RC4, ECB).
+    Broken,
+    Unknown,
+}
+
+impl ClassicalStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Acceptable => "acceptable",
+            Self::Deprecated => "deprecated",
+            Self::Broken => "broken",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// The cryptographic asset a finding is about.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CryptoAsset {
+    pub primitive: Primitive,
+    /// Canonical algorithm name when known (`RSA`, `X25519MLKEM768`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub algorithm: Option<String>,
+    /// Key size, curve or mode when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter: Option<String>,
+}
+
+/// A published transition date for the asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Deadline {
+    /// Deprecated after the end of this year.
+    pub deprecated_after: u16,
+    /// Disallowed after the end of this year.
+    pub disallowed_after: u16,
+    /// The document that sets the dates.
+    pub source: String,
+}
+
 /// One finding, from either the static scan or the TLS probe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
@@ -132,9 +313,54 @@ pub struct Finding {
     /// Evidence: the trimmed source line (secrets redacted) or a short
     /// description for whole-file and TLS findings.
     pub evidence: String,
+    /// Rule family, `domain.topic` (for example `pqc.key-establishment`).
+    #[serde(default)]
+    pub family: String,
+    #[serde(default)]
+    pub confidence: Confidence,
+    #[serde(default)]
+    pub detection: Detection,
+    /// Production or test code; static findings only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<Context>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<CryptoAsset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantum_status: Option<QuantumStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classical_status: Option<ClassicalStatus>,
+    /// Recommended replacement, in English.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<Deadline>,
 }
 
 impl Finding {
+    /// A finding with no location and neutral classification. Rules build
+    /// findings through `catalog::RuleMeta::finding`, which fills the rest.
+    pub fn new(rule: &str, category: Category, severity: Severity, evidence: String) -> Finding {
+        Finding {
+            rule: rule.to_string(),
+            category,
+            severity,
+            file: None,
+            line: None,
+            host: None,
+            port: None,
+            evidence,
+            family: String::new(),
+            confidence: Confidence::default(),
+            detection: Detection::default(),
+            context: None,
+            asset: None,
+            quantum_status: None,
+            classical_status: None,
+            replacement: None,
+            deadline: None,
+        }
+    }
+
     /// Human-readable location: `path:line`, `path` or `host:port`.
     pub fn location(&self) -> String {
         match (&self.file, self.line, &self.host, self.port) {
@@ -161,6 +387,54 @@ mod tests {
     }
 
     #[test]
+    fn enum_ids_match_serde() {
+        fn same<T: Serialize>(v: T, id: &str) {
+            assert_eq!(serde_json::to_string(&v).unwrap(), format!("\"{id}\""));
+        }
+        for c in Confidence::ALL {
+            same(c, c.as_str());
+        }
+        for d in [Detection::Pattern, Detection::Network] {
+            same(d, d.as_str());
+        }
+        for c in [Context::Production, Context::Test] {
+            same(c, c.as_str());
+        }
+        for p in [
+            Primitive::KeyEstablishment,
+            Primitive::Signature,
+            Primitive::Cipher,
+            Primitive::CipherMode,
+            Primitive::Hash,
+            Primitive::Random,
+            Primitive::Protocol,
+            Primitive::Certificate,
+            Primitive::PrivateKey,
+            Primitive::Credential,
+            Primitive::KeyMaterial,
+        ] {
+            same(p, p.as_str());
+        }
+        for q in [
+            QuantumStatus::Vulnerable,
+            QuantumStatus::Weakened,
+            QuantumStatus::Safe,
+            QuantumStatus::Hybrid,
+            QuantumStatus::Unknown,
+        ] {
+            same(q, q.as_str());
+        }
+        for c in [
+            ClassicalStatus::Acceptable,
+            ClassicalStatus::Deprecated,
+            ClassicalStatus::Broken,
+            ClassicalStatus::Unknown,
+        ] {
+            same(c, c.as_str());
+        }
+    }
+
+    #[test]
     fn category_ids_match_serde() {
         for c in Category::ALL {
             let json = serde_json::to_string(&c).unwrap();
@@ -170,16 +444,9 @@ mod tests {
 
     #[test]
     fn location_formats() {
-        let mut f = Finding {
-            rule: "x".into(),
-            category: Category::Secret,
-            severity: Severity::High,
-            file: Some("a/b.py".into()),
-            line: Some(3),
-            host: None,
-            port: None,
-            evidence: String::new(),
-        };
+        let mut f = Finding::new("x", Category::Secret, Severity::High, String::new());
+        f.file = Some("a/b.py".into());
+        f.line = Some(3);
         assert_eq!(f.location(), "a/b.py:3");
         f.line = None;
         assert_eq!(f.location(), "a/b.py");

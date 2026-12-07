@@ -10,6 +10,17 @@ is removed or its meaning changes.
 
 ### Added
 
+- Every finding is classified from the rule catalog, in JSON, CSV and the
+  Markdown report: `family` (`domain.topic`, for example
+  `pqc.key-establishment`; rule ids are unchanged), `confidence` (`high` for a
+  measured handshake, `medium` for a specific pattern, `low` for a heuristic),
+  `detection`, `context` (`production` or `test`), `asset` (primitive and, when
+  known, algorithm; for `tls`, the negotiated group or certificate key),
+  `quantum_status`, `classical_status`, `replacement` and `deadline` (NIST IR
+  8547 dates for quantum-vulnerable public-key cryptography). Fields are only
+  added, so `schema_version` stays 1. Confidence never changes the severity
+  that `--fail-on` uses.
+
 - Proof that `scan` is offline, in `tests/offline.rs` and a new `offline` CI
   job: the modules on the scan path reference no network API, a system-call
   trace shows no IPv4 or IPv6 socket (with a TLS probe as positive control), and

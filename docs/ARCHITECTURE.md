@@ -47,7 +47,7 @@ flowchart TB
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
         output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
         catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
-        model["model.rs<br/>Finding, Severity, Category"]
+        model["model.rs<br/>Finding, Severity, Category,<br/>Confidence, CryptoAsset"]
         i18n["i18n.rs<br/>language, message tables"]
         clock["clock.rs<br/>RFC 3339 timestamps"]
         ignore
@@ -68,7 +68,7 @@ flowchart TB
 | `cli.rs` | Command-line definition (clap derive): subcommands, flags, defaults, ranges, help text. |
 | `main.rs` | Wires a command end to end: loads the ignore file, runs the scan or the probe, writes reports, prints the console summary, maps the result to an exit code. |
 | `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
-| `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order). |
+| `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order), `Confidence` (detection method), `CryptoAsset`, quantum and classical status, `Deadline`. |
 | `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration), test-path detection, size limit, stable ordering. |
 | `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |
 | `scan/file_rules.rs` | Whole-file rules: `fake-pqc` and `cbc-ctr-without-mac`. |
@@ -248,7 +248,21 @@ classDiagram
         host: Option~String~
         port: Option~u16~
         evidence: String
+        family: String
+        confidence: Confidence
+        detection: Detection
+        context: Option~Context~
+        asset: Option~CryptoAsset~
+        quantum_status: Option~QuantumStatus~
+        classical_status: Option~ClassicalStatus~
+        replacement: Option~String~
+        deadline: Option~Deadline~
         location() String
+    }
+    class CryptoAsset {
+        primitive: Primitive
+        algorithm: Option~String~
+        parameter: Option~String~
     }
     class Severity {
         <<enumeration>>
@@ -279,6 +293,11 @@ classDiagram
         title: Text
         remediation: Text
         references: Reference[]
+        family, confidence, detection
+        primitive, algorithm
+        quantum, classical
+        replacement, deadline
+        finding(evidence) Finding
     }
     class Measurement {
         round, host, port, category
@@ -299,9 +318,10 @@ classDiagram
     }
     Finding --> Severity
     Finding --> Category
+    Finding --> CryptoAsset
     RuleMeta --> Severity
     RuleMeta --> Category
-    Finding ..> RuleMeta : rule id
+    RuleMeta ..> Finding : builds
     Measurement --o HostSummary : many per endpoint
     HostSummary ..> Finding : derives
 ```

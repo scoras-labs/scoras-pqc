@@ -109,6 +109,9 @@ languages are welcome: open an issue first to agree on the approach.
   `example.com`-style hosts in examples (the full rule is in
   [AGENTS.md](AGENTS.md#public-content)).
 - Update `CHANGELOG.md` under "Unreleased" for user-visible changes.
+- When a change affects a report, regenerate the samples in `examples/reports/`
+  with `scripts/sample-reports.sh` (local servers on 127.0.0.1 only) and
+  commit them.
 - CI must be green: fmt, clippy, tests on Linux, macOS and Windows, the minimum
   Rust version, the static Linux build, `cargo-deny` and `cargo-audit`.
 - No `unsafe` code: the crate forbids it (`#![forbid(unsafe_code)]`).

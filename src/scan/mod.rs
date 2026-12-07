@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::catalog;
-use crate::model::{Category, Finding, Severity};
+use crate::model::{Category, Context, Finding, Severity};
 use rules::LINE_RULES;
 use walk::{Candidate, FileKind};
 
@@ -160,17 +160,10 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     // routinely name algorithms without calling them, so they are skipped.
     if c.kind == FileKind::Code && !c.is_test {
         for (id, description) in file_rules::evaluate(text) {
-            let meta = catalog::expect(id);
-            out.push(Finding {
-                rule: id.to_string(),
-                category: meta.category,
-                severity: meta.severity,
-                file: Some(c.rel.clone()),
-                line: None,
-                host: None,
-                port: None,
-                evidence: description.to_string(),
-            });
+            let mut f = catalog::expect(id).finding(description.to_string());
+            f.file = Some(c.rel.clone());
+            f.context = Some(Context::Production);
+            out.push(f);
         }
     }
 }
@@ -210,16 +203,17 @@ fn scan_line(c: &Candidate, line_no: usize, line: &str, out: &mut Vec<Finding>) 
             Some((s, e)) => redact::redact(line, s, e),
             None => redact::snippet(line),
         };
-        out.push(Finding {
-            rule: rule.id.to_string(),
-            category,
-            severity,
-            file: Some(c.rel.clone()),
-            line: Some(line_no),
-            host: None,
-            port: None,
-            evidence,
+        let mut f = meta.finding(evidence);
+        f.category = category;
+        f.severity = severity;
+        f.file = Some(c.rel.clone());
+        f.line = Some(line_no);
+        f.context = Some(if c.is_test {
+            Context::Test
+        } else {
+            Context::Production
         });
+        out.push(f);
     }
 }
 
@@ -278,6 +272,16 @@ mod tests {
         assert_eq!(f[0].category, Category::SecretInTest);
         assert_eq!(f[0].severity, Severity::Low);
         assert_eq!(f[0].rule, "hardcoded-secret");
+    }
+
+    #[test]
+    fn context_marks_test_and_production_code() {
+        let t = run("tests/test_kex.py", FileKind::Code, "k = ec.ECDH()\n");
+        assert_eq!(t[0].context, Some(Context::Test));
+        let p = run("src/kex.py", FileKind::Code, "k = ec.ECDH()\n");
+        assert_eq!(p[0].context, Some(Context::Production));
+        assert_eq!(p[0].family, "pqc.key-establishment");
+        assert_eq!(p[0].confidence, crate::model::Confidence::Medium);
     }
 
     #[test]

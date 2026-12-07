@@ -173,16 +173,15 @@ mod tests {
     use crate::model::{Category, Severity};
 
     fn f(rule: &str, file: &str, line: usize) -> Finding {
-        Finding {
-            rule: rule.into(),
-            category: Category::WeakAlgorithm,
-            severity: Severity::Medium,
-            file: Some(file.into()),
-            line: Some(line),
-            host: None,
-            port: None,
-            evidence: String::new(),
-        }
+        let mut f = Finding::new(
+            rule,
+            Category::WeakAlgorithm,
+            Severity::Medium,
+            String::new(),
+        );
+        f.file = Some(file.into());
+        f.line = Some(line);
+        f
     }
 
     #[test]

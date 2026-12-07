@@ -23,11 +23,27 @@ fn finish(w: csv::Writer<Vec<u8>>) -> std::io::Result<String> {
     String::from_utf8(bytes).map_err(std::io::Error::other)
 }
 
-/// `findings.csv`: one row per finding.
+/// `findings.csv`: one row per finding. New columns are only ever appended,
+/// so spreadsheets that read by position keep working.
 pub fn findings(findings: &[Finding]) -> std::io::Result<String> {
     let mut w = csv::Writer::from_writer(Vec::new());
     w.write_record([
-        "severity", "category", "rule", "cwe", "file", "line", "host", "port", "evidence",
+        "severity",
+        "category",
+        "rule",
+        "cwe",
+        "file",
+        "line",
+        "host",
+        "port",
+        "evidence",
+        "confidence",
+        "family",
+        "context",
+        "primitive",
+        "algorithm",
+        "quantum_status",
+        "classical_status",
     ])?;
     for f in findings {
         let cwe = crate::catalog::rule(&f.rule)
@@ -43,6 +59,28 @@ pub fn findings(findings: &[Finding]) -> std::io::Result<String> {
             safe_cell(f.host.as_deref().unwrap_or("")),
             f.port.map(|p| p.to_string()).unwrap_or_default(),
             safe_cell(&f.evidence),
+            f.confidence.as_str().to_string(),
+            f.family.clone(),
+            f.context.map(|c| c.as_str()).unwrap_or("").to_string(),
+            f.asset
+                .as_ref()
+                .map(|a| a.primitive.as_str())
+                .unwrap_or("")
+                .to_string(),
+            safe_cell(
+                f.asset
+                    .as_ref()
+                    .and_then(|a| a.algorithm.as_deref())
+                    .unwrap_or(""),
+            ),
+            f.quantum_status
+                .map(|q| q.as_str())
+                .unwrap_or("")
+                .to_string(),
+            f.classical_status
+                .map(|c| c.as_str())
+                .unwrap_or("")
+                .to_string(),
         ])?;
     }
     finish(w)
@@ -102,7 +140,6 @@ pub fn measurements(ms: &[Measurement]) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Category, Severity};
 
     #[test]
     fn formulas_are_neutralized() {
@@ -113,25 +150,20 @@ mod tests {
 
     #[test]
     fn quoting_and_columns() {
-        let f = Finding {
-            rule: "rsa".into(),
-            category: Category::QuantumVulnerable,
-            severity: Severity::High,
-            file: Some("a,b.py".into()),
-            line: Some(3),
-            host: None,
-            port: None,
-            evidence: "key = RSA.generate(2048) # \"x\"".into(),
-        };
+        let mut f =
+            crate::catalog::expect("rsa").finding("key = RSA.generate(2048) # \"x\"".into());
+        f.file = Some("a,b.py".into());
+        f.line = Some(3);
+        f.context = Some(crate::model::Context::Production);
         let out = findings(&[f]).unwrap();
         let mut lines = out.lines();
         assert_eq!(
             lines.next().unwrap(),
-            "severity,category,rule,cwe,file,line,host,port,evidence"
+            "severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status"
         );
         assert_eq!(
             lines.next().unwrap(),
-            "high,quantum-vulnerable,rsa,CWE-327,\"a,b.py\",3,,,\"key = RSA.generate(2048) # \"\"x\"\"\""
+            "high,quantum-vulnerable,rsa,CWE-327,\"a,b.py\",3,,,\"key = RSA.generate(2048) # \"\"x\"\"\",medium,pqc.key-establishment,production,key-establishment,RSA,vulnerable,"
         );
     }
 }

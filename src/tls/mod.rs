@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::catalog;
-use crate::model::Finding;
+use crate::model::{Finding, Primitive};
 
 /// Days before expiry that trigger `tls-certificate-expiring`.
 pub const EXPIRY_WARNING_DAYS: i64 = 30;
@@ -156,17 +156,22 @@ pub fn category_rows(summaries: &[HostSummary]) -> Vec<CategoryRow> {
 }
 
 fn finding(rule: &str, s: &HostSummary, evidence: String) -> Finding {
-    let meta = catalog::expect(rule);
-    Finding {
-        rule: rule.to_string(),
-        category: meta.category,
-        severity: meta.severity,
-        file: None,
-        line: None,
-        host: Some(s.host.clone()),
-        port: Some(s.port),
-        evidence,
+    let mut f = catalog::expect(rule).finding(evidence);
+    f.host = Some(s.host.clone());
+    f.port = Some(s.port);
+    // The probe measured the asset: record the negotiated group, or the
+    // certificate key for certificate findings.
+    let measured = match f.asset.as_ref().map(|a| a.primitive) {
+        Some(Primitive::KeyEstablishment) => &s.key_exchange,
+        Some(Primitive::Certificate) => &s.cert_key,
+        _ => "",
+    };
+    if let Some(asset) = f.asset.as_mut()
+        && !measured.is_empty()
+    {
+        asset.algorithm = Some(measured.to_string());
     }
+    f
 }
 
 /// Findings derived from the summaries.
@@ -290,6 +295,29 @@ mod tests {
         assert_eq!(f[0].rule, "tls-no-hybrid-kex");
         assert_eq!(f[0].severity, Severity::High);
         assert_eq!(f[0].location(), "cls.example:443");
+
+        // The measured group becomes the asset; the probe is high confidence.
+        let algo = |rule: &str| {
+            f.iter()
+                .find(|x| x.rule == rule)
+                .and_then(|x| x.asset.as_ref())
+                .and_then(|a| a.algorithm.clone())
+        };
+        assert_eq!(algo("tls-no-hybrid-kex").as_deref(), Some("X25519"));
+        assert_eq!(algo("tls-hybrid-kex").as_deref(), Some("X25519MLKEM768"));
+        let hyb = f.iter().find(|x| x.rule == "tls-hybrid-kex").unwrap();
+        assert_eq!(
+            hyb.quantum_status,
+            Some(crate::model::QuantumStatus::Hybrid)
+        );
+        assert_eq!(hyb.confidence, crate::model::Confidence::High);
+        assert_eq!(hyb.detection, crate::model::Detection::Network);
+        assert!(
+            hyb.context.is_none(),
+            "context applies to static findings only"
+        );
+        let down = f.iter().find(|x| x.rule == "tls-unreachable").unwrap();
+        assert!(down.asset.is_none());
     }
 
     #[test]

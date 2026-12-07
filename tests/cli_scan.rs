@@ -160,7 +160,27 @@ fn reports_are_written_and_secrets_never_leak() {
         .unwrap();
     assert_eq!(test_secret["severity"], "low");
     assert_eq!(test_secret["category"], "secret-in-test");
+    assert_eq!(test_secret["context"], "test");
     assert!(!t.out().join("readiness.svg").exists());
+
+    // Classification fields from the catalog reach the JSON.
+    let rsa = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "rsa" && f["file"] == "src/crypto.py")
+        .unwrap();
+    assert_eq!(rsa["family"], "pqc.key-establishment");
+    assert_eq!(rsa["confidence"], "medium");
+    assert_eq!(rsa["detection"], "pattern");
+    assert_eq!(rsa["context"], "production");
+    assert_eq!(rsa["asset"]["primitive"], "key-establishment");
+    assert_eq!(rsa["asset"]["algorithm"], "RSA");
+    assert_eq!(rsa["quantum_status"], "vulnerable");
+    assert_eq!(rsa["deadline"]["disallowed_after"], 2035);
+    assert_eq!(rsa["deadline"]["source"], "NIST IR 8547");
+    assert!(rsa["replacement"].as_str().unwrap().contains("ML-KEM-768"));
+    assert!(rsa.get("classical_status").is_none(), "depends on key size");
 }
 
 #[test]

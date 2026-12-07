@@ -3,11 +3,11 @@
   "kind": "tls",
   "tool": {
     "name": "Scoras PQC",
-    "version": "0.1.0",
+    "version": "0.1.0-rc.1",
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-06T02:31:51Z",
+  "generated_at": "2026-12-07T02:20:18Z",
   "rounds": 2,
   "offered_groups": [
     "X25519MLKEM768",
@@ -25,7 +25,7 @@
       "low": 0,
       "info": 1
     },
-    "duration_seconds": 0.035
+    "duration_seconds": 0.041
   },
   "categories": [
     {
@@ -58,7 +58,7 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA"
     },
     {
@@ -75,7 +75,7 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA"
     }
   ],
@@ -93,10 +93,10 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 32,
-      "measured_at": "2026-12-06T02:31:51Z"
+      "latency_ms": 37,
+      "measured_at": "2026-12-07T02:20:18Z"
     },
     {
       "round": 1,
@@ -111,10 +111,10 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 33,
-      "measured_at": "2026-12-06T02:31:51Z"
+      "latency_ms": 38,
+      "measured_at": "2026-12-07T02:20:18Z"
     },
     {
       "round": 2,
@@ -129,10 +129,10 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 1,
-      "measured_at": "2026-12-06T02:31:51Z"
+      "latency_ms": 2,
+      "measured_at": "2026-12-07T02:20:18Z"
     },
     {
       "round": 2,
@@ -147,10 +147,10 @@
       "cert_key": "ECDSA P-384",
       "cert_signature": "ECDSA-SHA384",
       "cert_post_quantum": false,
-      "cert_days_to_expiry": 755712,
+      "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
       "latency_ms": 1,
-      "measured_at": "2026-12-06T02:31:51Z"
+      "measured_at": "2026-12-07T02:20:18Z"
     }
   ],
   "findings": [
@@ -161,6 +161,20 @@
       "host": "localhost",
       "port": 8444,
       "evidence": "negotiated X25519 (TLS 1.3)",
+      "family": "pqc.key-establishment",
+      "confidence": "high",
+      "detection": "network",
+      "asset": {
+        "primitive": "key-establishment",
+        "algorithm": "X25519"
+      },
+      "quantum_status": "vulnerable",
+      "replacement": "X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH)",
+      "deadline": {
+        "deprecated_after": 2030,
+        "disallowed_after": 2035,
+        "source": "NIST IR 8547"
+      },
       "title": "Endpoint negotiated a classic key exchange",
       "remediation": "The client offered X25519MLKEM768 first and the server chose a classic group, so recorded traffic is exposed to harvest-now-decrypt-later. Enable X25519MLKEM768 on the server or on its TLS terminator (CDN, load balancer, reverse proxy) and keep a classic group as fallback for older clients. This is a readiness gap, not an exploitable vulnerability today.",
       "cwe": "CWE-327",
@@ -186,6 +200,15 @@
       "host": "localhost",
       "port": 8443,
       "evidence": "X25519MLKEM768 in 2 of 2 rounds (TLS 1.3)",
+      "family": "pqc.adoption",
+      "confidence": "high",
+      "detection": "network",
+      "asset": {
+        "primitive": "key-establishment",
+        "algorithm": "X25519MLKEM768"
+      },
+      "quantum_status": "hybrid",
+      "classical_status": "acceptable",
       "title": "Endpoint negotiated the hybrid post-quantum key exchange",
       "remediation": "Informational: every successful round negotiated X25519MLKEM768. The certificate signature is still classic; post-quantum certificates (ML-DSA) are not yet deployed in the public Web PKI.",
       "references": [

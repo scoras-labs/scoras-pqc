@@ -94,14 +94,15 @@ fn findings_table(s: &mut String, findings: &[Finding], m: &Messages, more_in: &
     let _ = writeln!(s, "\n## {}\n", m.findings_heading);
     let _ = writeln!(
         s,
-        "| {} | {} | {} | {} | {} |\n|---|---|---|---|---|",
-        m.severity, m.category, m.rule, m.location, m.evidence
+        "| {} | {} | {} | {} | {} | {} |\n|---|---|---|---|---|---|",
+        m.severity, m.confidence, m.category, m.rule, m.location, m.evidence
     );
     for f in findings.iter().take(MD_MAX_FINDINGS) {
         let _ = writeln!(
             s,
-            "| {} | {} | `{}` | {} | {} |",
+            "| {} | {} | {} | `{}` | {} | {} |",
             m.severity_label(f.severity),
+            m.confidence_label(f.confidence),
             category_text(f.category).0.get(lang),
             f.rule,
             code(&f.location()),
@@ -145,6 +146,7 @@ fn rules_section(s: &mut String, findings: &[Finding], m: &Messages, lang: Lang)
             );
         }
         let _ = writeln!(s, "**{}:** {meta}\n", m.severity);
+        let _ = writeln!(s, "{}\n", rule_facts(r, m, lang).join(" · "));
         let _ = writeln!(s, "**{}:** {}\n", m.remediation, r.remediation.get(lang));
         if !r.references.is_empty() {
             let refs: Vec<String> = r
@@ -155,6 +157,43 @@ fn rules_section(s: &mut String, findings: &[Finding], m: &Messages, lang: Lang)
             let _ = writeln!(s, "**{}:** {}\n", m.references, refs.join(" · "));
         }
     }
+}
+
+/// Family, confidence, statuses, replacement and deadline of a rule, as
+/// `**label:** value` items.
+pub fn rule_facts(r: &catalog::RuleMeta, m: &Messages, lang: Lang) -> Vec<String> {
+    let mut facts = vec![
+        format!("**{}:** `{}`", m.family, r.family),
+        format!("**{}:** {}", m.confidence, m.confidence_label(r.confidence)),
+    ];
+    if let Some(q) = r.quantum {
+        facts.push(format!("**{}:** {}", m.quantum_status, m.quantum_label(q)));
+    }
+    if let Some(c) = r.classical {
+        facts.push(format!(
+            "**{}:** {}",
+            m.classical_status,
+            m.classical_label(c)
+        ));
+    }
+    if let Some(t) = r.replacement {
+        facts.push(format!("**{}:** {}", m.replacement, t.get(lang)));
+    }
+    if let Some(d) = r.deadline {
+        facts.push(format!(
+            "**{}:** {}",
+            m.deadline,
+            fill(
+                m.deadline_text,
+                &[
+                    ("deprecated", &d.deprecated_after),
+                    ("disallowed", &d.disallowed_after),
+                    ("source", &d.source),
+                ]
+            )
+        ));
+    }
+    facts
 }
 
 fn categories_section(s: &mut String, findings: &[Finding], m: &Messages, lang: Lang) {

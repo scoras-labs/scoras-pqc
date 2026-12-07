@@ -69,6 +69,20 @@ pub struct Messages {
     pub sev_info: &'static str,
     pub disclaimer: &'static str,
     pub severity_note: &'static str,
+    pub confidence: &'static str,
+    /// High, medium, low.
+    pub confidence_levels: [&'static str; 3],
+    pub family: &'static str,
+    pub quantum_status: &'static str,
+    /// Vulnerable, weakened, safe, hybrid, unknown.
+    pub quantum_levels: [&'static str; 5],
+    pub classical_status: &'static str,
+    /// Acceptable, deprecated, broken, unknown.
+    pub classical_levels: [&'static str; 4],
+    pub replacement: &'static str,
+    pub deadline: &'static str,
+    /// `{deprecated}`, `{disallowed}`, `{source}`.
+    pub deadline_text: &'static str,
     pub categories_heading: &'static str,
     pub findings_heading: &'static str,
     /// `{n}`: findings not listed; `{files}`: where they are.
@@ -135,6 +149,42 @@ pub struct Messages {
 }
 
 impl Messages {
+    /// Localized confidence label.
+    pub fn confidence_label(&self, c: crate::model::Confidence) -> &'static str {
+        use crate::model::Confidence::*;
+        let [h, m, l] = self.confidence_levels;
+        match c {
+            High => h,
+            Medium => m,
+            Low => l,
+        }
+    }
+
+    /// Localized quantum status label.
+    pub fn quantum_label(&self, q: crate::model::QuantumStatus) -> &'static str {
+        use crate::model::QuantumStatus::*;
+        let [v, w, s, h, u] = self.quantum_levels;
+        match q {
+            Vulnerable => v,
+            Weakened => w,
+            Safe => s,
+            Hybrid => h,
+            Unknown => u,
+        }
+    }
+
+    /// Localized classical status label.
+    pub fn classical_label(&self, c: crate::model::ClassicalStatus) -> &'static str {
+        use crate::model::ClassicalStatus::*;
+        let [a, d, b, u] = self.classical_levels;
+        match c {
+            Acceptable => a,
+            Deprecated => d,
+            Broken => b,
+            Unknown => u,
+        }
+    }
+
     /// Localized severity label.
     pub fn severity_label(&self, s: crate::model::Severity) -> &'static str {
         use crate::model::Severity::*;
@@ -180,7 +230,17 @@ static EN: Messages = Messages {
     sev_low: "Low",
     sev_info: "Info",
     disclaimer: "Detection is pattern-based and reports false positives: confirm every item before acting on it. This report is not a certification or an audit.",
-    severity_note: "Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first.",
+    severity_note: "Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects how a finding was detected (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that --fail-on uses.",
+    confidence: "Confidence",
+    confidence_levels: ["High", "Medium", "Low"],
+    family: "Family",
+    quantum_status: "Quantum status",
+    quantum_levels: ["vulnerable", "weakened", "safe", "hybrid", "unknown"],
+    classical_status: "Classical status",
+    classical_levels: ["acceptable", "deprecated", "broken", "unknown"],
+    replacement: "Replace with",
+    deadline: "Deadline",
+    deadline_text: "deprecated after {deprecated}, disallowed after {disallowed} ({source})",
     categories_heading: "What each category means",
     findings_heading: "Findings, highest priority first",
     truncated: "{n} more findings are not listed here; see {files}.",
@@ -254,7 +314,23 @@ static PT: Messages = Messages {
     sev_low: "Baixa",
     sev_info: "Info",
     disclaimer: "A detecção é por padrões de texto e tem falsos positivos: confirme cada item antes de agir. Este relatório não é certificação nem auditoria.",
-    severity_note: "Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro.",
+    severity_note: "Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança indica como o achado foi detectado (alta: handshake medido; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo --fail-on.",
+    confidence: "Confiança",
+    confidence_levels: ["Alta", "Média", "Baixa"],
+    family: "Família",
+    quantum_status: "Situação quântica",
+    quantum_levels: [
+        "vulnerável",
+        "enfraquecido",
+        "seguro",
+        "híbrido",
+        "desconhecido",
+    ],
+    classical_status: "Situação clássica",
+    classical_levels: ["aceitável", "obsoleto", "quebrado", "desconhecido"],
+    replacement: "Substituir por",
+    deadline: "Prazo",
+    deadline_text: "deprecated após {deprecated}, proibido após {disallowed} ({source})",
     categories_heading: "O que cada categoria significa",
     findings_heading: "Achados, maior prioridade primeiro",
     truncated: "Outros {n} achados não estão listados aqui; veja {files}.",

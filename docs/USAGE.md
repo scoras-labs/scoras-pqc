@@ -177,7 +177,7 @@ Pattern-based detection with false positives; not a certification or audit.
 |---|---|---|
 | `report.md` | `scan` | Summary by severity and category, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
-| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence`. |
+| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
 | `tls-measurements.csv` | `tls` | One row per handshake. |
@@ -222,6 +222,37 @@ key establishment (exposed to harvest-now-decrypt-later) come first.
 
 `--fail-on high` fails on `high`; `--fail-on medium` on `medium` or `high`;
 `--fail-on low` on anything but `info`. `info` findings never fail a run.
+
+### Confidence
+
+Every finding also carries a **confidence**, set by how it was detected:
+
+| Confidence | Method | Rules |
+|---|---|---|
+| `high` | Measured: a live TLS handshake | `tls-*` |
+| `medium` | A specific text pattern | most `scan` rules |
+| `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
+
+Confidence is shown next to severity in every report and **never changes the
+severity**: `--fail-on` always uses the severity, so a low-confidence finding
+at `high` still fails `--fail-on high`. Review low-confidence findings first
+for false positives.
+
+### Classification fields
+
+Each finding is classified from the rule catalog
+([RULES.md](RULES.md) lists the values per rule):
+
+| Field | Meaning |
+|---|---|
+| `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
+| `detection` | `pattern` (source text) or `network` (TLS handshake). |
+| `context` | `production` or `test` (see [Test paths](#test-paths)); `scan` findings only. |
+| `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm`. For `tls`, the algorithm is the negotiated group or the certificate key. |
+| `quantum_status` | `vulnerable` (Shor), `weakened` (Grover), `safe`, `hybrid` or `unknown`. Omitted when it does not apply or varies within the rule. |
+| `classical_status` | `acceptable`, `deprecated`, `broken` or `unknown`. Omitted when it depends on parameters a pattern cannot see, such as key size. |
+| `replacement` | Short recommended replacement, for cryptographic assets. |
+| `deadline` | `deprecated_after`, `disallowed_after` (years) and `source`, for quantum-vulnerable public-key cryptography (NIST IR 8547: after 2030 and after 2035). |
 
 ## Language
 
@@ -307,6 +338,14 @@ publish `readiness.svg` to track adoption over time.
       "file": "src/kex.py",
       "line": 42,
       "evidence": "shared = key.exchange(ec.ECDH(), peer)",
+      "family": "pqc.key-establishment",
+      "confidence": "medium",
+      "detection": "pattern",
+      "context": "production",
+      "asset": { "primitive": "key-establishment" },
+      "quantum_status": "vulnerable",
+      "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
+      "deadline": { "deprecated_after": 2030, "disallowed_after": 2035, "source": "NIST IR 8547" },
       "title": "Classic key agreement (ECDH, X25519, X448, DH)",
       "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm...",
       "cwe": "CWE-327",
@@ -320,9 +359,12 @@ publish `readiness.svg` to track adoption over time.
 Field names and enum values (`severity`: `high|medium|low|info`; `category`:
 `quantum-vulnerable`, `secret`, `hardcoded-key`, `secret-in-test`,
 `weak-algorithm`, `unauthenticated-cipher`, `fake-pqc`, `tls-config`,
-`weak-randomness`, `pqc-signal`, `tls-endpoint`) are stable within
-`schema_version` 1. Optional fields (`file`, `line`, `host`, `port`, `cwe`) are
-omitted when not applicable. Useful one-liners:
+`weak-randomness`, `pqc-signal`, `tls-endpoint`; and the values listed under
+[Classification fields](#classification-fields)) are stable within
+`schema_version` 1: fields are only added, never removed or redefined. Optional
+fields (`file`, `line`, `host`, `port`, `cwe`, `context`, `asset`,
+`quantum_status`, `classical_status`, `replacement`, `deadline`) are omitted
+when not applicable. Useful one-liners:
 
 ```sh
 jq '.summary.by_severity' report/findings.json
