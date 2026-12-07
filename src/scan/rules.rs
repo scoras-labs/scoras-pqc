@@ -58,6 +58,15 @@ fn re(p: &str) -> Regex {
 /// Common placeholder values that are not real secrets.
 const PLACEHOLDER: &str = r"(?i)(?:example|placeholder|changeme|change_me|your[_-]|<[a-z0-9_ -]+>|x{6,}|\*{4,}|dummy|redacted|\.\.\.)";
 
+/// A value made of upper-case words joined by underscores, after a name
+/// that looks like a secret (`token="NOT_AVAILABLE"`): the name of a
+/// constant or of a state, not a credential. A value with a digit or a
+/// lower-case letter is not one.
+const SENTINEL: &str = concat!(
+    r#"(?i:secret|token|password|passwd|pwd|senha|key)["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)"#,
+    r#"\s*["'][A-Z]+(?:_[A-Z]+)+["']"#,
+);
+
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
 const PQ_CONTEXT: &str = r"(?i)(?:mlkem|ml-kem|ml_kem|kyber|sntrup|frodo|hqc)";
 
@@ -101,7 +110,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             re: re(
                 r#"(?i)(?:api[_-]?key|secret[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token|auth[_-]?token|secret|token|password|passwd|pwd|senha)["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*["'][^"'$\{\}<>\s]{10,}["']"#,
             ),
-            unless: Some(re(PLACEHOLDER)),
+            unless: Some(re(&format!("(?:{PLACEHOLDER})|(?:{SENTINEL})"))),
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
@@ -434,7 +443,22 @@ mod tests {
                 r#"token = "xxxxxxxxxxxxxxxx""#,
                 r#"tokenizer = "bert-base-uncased""#,
                 r#"password = "Enter your password""#,
+                // The name of a constant or of a state.
+                r#"raw_extracted_token="UNKNOWN_DOMAIN","#,
+                r#"api_key = "MISSING_API_KEY""#,
+                r#"const password: string = "NOT_AVAILABLE";"#,
             ],
+        );
+        // Upper case alone does not make a value a constant name.
+        check(
+            "hardcoded-secret",
+            &[
+                r#"API_KEY = "Q81JMVB20PLX7RK4TSW""#,
+                r#"password = "SENHA_FORTE_123""#,
+                r#"token = "AKLQWERTYZXCVBNM""#,
+                r#"mode = "NOT_AVAILABLE"; token = "q81JmVb20pLx7Rk4TsW""#,
+            ],
+            &[],
         );
     }
 
