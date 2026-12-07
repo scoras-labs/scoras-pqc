@@ -55,12 +55,13 @@ cargo run -- tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 
 | Path | Contents |
 |---|---|
 | `src/catalog.rs` | Rule metadata: severity, CWE, English and Portuguese text, NIST references |
+| `catalog/algorithms.toml` | Algorithm catalog: aliases, quantum and classical status, replacements, deadlines, sources |
 | `src/scan/` | File walk, line rules, whole-file rules, redaction |
 | `src/tls/` | Target parsing, the probe, certificate description, TLS findings |
 | `src/output/` | Markdown, JSON, CSV and SVG writers |
 | `src/i18n.rs` | English and Portuguese message tables |
 | `tests/fixtures/rules/<id>/` | Positive and negative fixtures for every rule |
-| `docs/` | User documentation; `docs/RULES.md` and `docs/pt-BR/REGRAS.md` are generated |
+| `docs/` | User documentation; `docs/RULES.md`, `docs/ALGORITHMS.md` and their Portuguese versions are generated |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the pipelines and the
 data model.
@@ -80,6 +81,20 @@ data model.
    Describe what you tested in the pull request (how many repositories, which
    languages), without naming them or publishing findings about their code.
 
+## Changing the algorithm catalog
+
+`catalog/algorithms.toml` classifies algorithms; its header documents every
+field.
+
+1. Change a status, replacement or deadline only with an official source (a
+   standard or a publication of the body that issues it). Add the source under
+   `[sources]` with the date you consulted it, and cite it in `sources`.
+2. Add an alias when a library or protocol spells a known algorithm
+   differently. Aliases are compared ignoring case and every character that is
+   not a letter or digit; the loader rejects duplicates within a primitive.
+3. Regenerate the reference:
+   `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
+
 ## Changing output formats
 
 - JSON: additive changes only within `schema_version` 1. Removing a field or
@@ -91,8 +106,8 @@ data model.
 ## Translations
 
 User-facing strings are in English. Brazilian Portuguese lives in
-`src/i18n.rs` (reports and console), `src/catalog.rs` (rule text) and
-`docs/pt-BR/`. A missing translation is a compile error by design. New
+`src/i18n.rs` (reports and console), `src/catalog.rs` (rule text),
+`catalog/algorithms.toml` (algorithm notes and replacements) and `docs/pt-BR/`. A missing translation is a compile error by design. New
 languages are welcome: open an issue first to agree on the approach.
 
 ## Commits and pull requests

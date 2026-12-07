@@ -23,6 +23,7 @@ One static Rust binary: read-only, offline, and aligned with NIST FIPS 203, 204,
 [Install](docs/INSTALL.md) ·
 [Usage](docs/USAGE.md) ·
 [Rules](docs/RULES.md) ·
+[Algorithms](docs/ALGORITHMS.md) ·
 [NIST alignment](docs/NIST.md) ·
 [AI coding agents](docs/AI-AGENTS.md) ·
 [Architecture](docs/ARCHITECTURE.md) ·
@@ -298,12 +299,13 @@ file can never hide results silently. See
 | [INSTALL](docs/INSTALL.md) | Prebuilt binaries, building from source on Linux, macOS and Windows |
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, output files, CI recipes |
 | [RULES](docs/RULES.md) | All 24 rules with severity, CWE, remediation and references |
+| [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |
 | [FAQ](docs/FAQ.md) | Common questions |
 | [ROADMAP](docs/ROADMAP.md) | What comes next: SARIF, CBOM, packages, per-language depth |
-| [Português](docs/pt-BR/README.pt-BR.md) | Documentação em português, incluindo as [regras](docs/pt-BR/REGRAS.md) e a [nota sobre LGPD](docs/pt-BR/BRASIL-LGPD.md) |
+| [Português](docs/pt-BR/README.pt-BR.md) | Documentação em português, incluindo as [regras](docs/pt-BR/REGRAS.md), o [catálogo de algoritmos](docs/pt-BR/ALGORITMOS.md) e a [nota sobre LGPD](docs/pt-BR/BRASIL-LGPD.md) |
 
 ## Contributing
 

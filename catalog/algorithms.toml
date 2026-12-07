@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Scoras Tecnologia Digital LTDA
+#
+# Algorithm catalog of Scoras PQC. Compiled into the binary; read by
+# src/algorithms.rs. docs/ALGORITHMS.md is generated from this file by
+# tests/docs_sync.rs (SCORAS_PQC_BLESS=1 cargo test --test docs_sync).
+#
+# Each [[algorithm]] is identified by its name and primitive (the same name may
+# appear once per primitive, such as RSA for key establishment and for
+# signatures). Fields:
+#
+#   name         canonical name, as printed in reports
+#   primitive    key-establishment, signature, cipher, cipher-mode, hash or
+#                protocol (the ids of `asset.primitive`)
+#   aliases      other spellings that mean this algorithm
+#   variants     spellings that also fix a parameter: { alias, parameter }
+#   quantum      vulnerable, weakened, safe or hybrid; omitted when it does
+#                not apply (modes, protocol versions)
+#   classical    acceptable, deprecated or broken; omitted when it depends on
+#                parameters a pattern cannot see, such as key size
+#   replacement  { en, pt }: what to move to
+#   deadline     id in [deadlines]
+#   sources      ids in [sources]; every algorithm cites at least one
+#   note         { en, pt }: context that the statuses alone do not carry
+#
+# Aliases match case-insensitively and ignore every character that is not a
+# letter or digit, so "SHA-1", "sha1" and "SHA_1" are the same alias.
+#
+# Every source was consulted at the date given. Change a status only with an
+# official source, and update `consulted` when you re-check one.
+
+schema = 1
+
+# ---------------------------------------------------------------- sources
+
+[sources.ir8547]
+title = "NIST IR 8547, Transition to Post-Quantum Cryptography Standards"
+url = "https://csrc.nist.gov/pubs/ir/8547/final"
+consulted = "2026-12-06"
+
+[sources.fips203]
+title = "FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard"
+url = "https://csrc.nist.gov/pubs/fips/203/final"
+consulted = "2026-12-06"
+
+[sources.fips204]
+title = "FIPS 204, Module-Lattice-Based Digital Signature Standard"
+url = "https://csrc.nist.gov/pubs/fips/204/final"
+consulted = "2026-12-06"
+
+[sources.fips205]
+title = "FIPS 205, Stateless Hash-Based Digital Signature Standard"
+url = "https://csrc.nist.gov/pubs/fips/205/final"
+consulted = "2026-12-06"
+
+[sources.fips186-5]
+title = "FIPS 186-5, Digital Signature Standard (DSS)"
+url = "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf"
+consulted = "2026-12-06"
+
+[sources.fips197]
+title = "FIPS 197, Advanced Encryption Standard (AES)"
+url = "https://csrc.nist.gov/pubs/fips/197/final"
+consulted = "2026-12-06"
+
+[sources.fips180-4]
+title = "FIPS 180-4, Secure Hash Standard (SHS)"
+url = "https://csrc.nist.gov/pubs/fips/180-4/upd1/final"
+consulted = "2026-12-06"
+
+[sources.fips202]
+title = "FIPS 202, SHA-3 Standard"
+url = "https://csrc.nist.gov/pubs/fips/202/final"
+consulted = "2026-12-06"
+
+[sources.fips46-3]
+title = "FIPS 46-3, Data Encryption Standard (withdrawn on 2005-05-19)"
+url = "https://csrc.nist.gov/pubs/fips/46-3/final"
+consulted = "2026-12-06"
+
+[sources.sp800-131a]
+title = "NIST SP 800-131A Rev. 2, Transitioning the Use of Cryptographic Algorithms and Key Lengths"
+url = "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"
+consulted = "2026-12-06"
+
+[sources.sp800-38a]
+title = "NIST SP 800-38A, Recommendation for Block Cipher Modes of Operation"
+url = "https://csrc.nist.gov/pubs/sp/800/38/a/final"
+consulted = "2026-12-06"
+
+[sources.rfc6150]
+title = "RFC 6150, MD4 to Historic Status"
+url = "https://www.rfc-editor.org/rfc/rfc6150.html"
+consulted = "2026-12-06"
+
+[sources.rfc6151]
+title = "RFC 6151, Updated Security Considerations for the MD5 Message-Digest and the HMAC-MD5 Algorithms"
+url = "https://datatracker.ietf.org/doc/html/rfc6151"
+consulted = "2026-12-06"
+
+[sources.rfc7465]
+title = "RFC 7465, Prohibiting RC4 Cipher Suites"
+url = "https://www.rfc-editor.org/rfc/rfc7465.html"
+consulted = "2026-12-06"
+
+[sources.rfc7518]
+title = "RFC 7518, JSON Web Algorithms (JWA)"
+url = "https://www.rfc-editor.org/info/rfc7518/"
+consulted = "2026-12-06"
+
+[sources.rfc7568]
+title = "RFC 7568, Deprecating Secure Sockets Layer Version 3.0"
+url = "https://datatracker.ietf.org/doc/html/rfc7568"
+consulted = "2026-12-06"
+
+[sources.rfc7748]
+title = "RFC 7748, Elliptic Curves for Security"
+url = "https://datatracker.ietf.org/doc/html/rfc7748"
+consulted = "2026-12-06"
+
+[sources.rfc8032]
+title = "RFC 8032, Edwards-Curve Digital Signature Algorithm (EdDSA)"
+url = "https://datatracker.ietf.org/doc/html/rfc8032"
+consulted = "2026-12-06"
+
+[sources.rfc8037]
+title = "RFC 8037, CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JOSE"
+url = "https://datatracker.ietf.org/doc/html/rfc8037"
+consulted = "2026-12-06"
+
+[sources.rfc8439]
+title = "RFC 8439, ChaCha20 and Poly1305 for IETF Protocols"
+url = "https://www.rfc-editor.org/info/rfc8439/"
+consulted = "2026-12-06"
+
+[sources.rfc8996]
+title = "RFC 8996, Deprecating TLS 1.0 and TLS 1.1"
+url = "https://www.rfc-editor.org/rfc/rfc8996.html"
+consulted = "2026-12-06"
+
+[sources.rfc10024]
+title = "RFC 10024, Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3"
+url = "https://datatracker.ietf.org/doc/html/rfc10024"
+consulted = "2026-12-06"
+
+# ---------------------------------------------------------------- deadlines
+
+# NIST IR 8547 (final), Tables 2 and 4: quantum-vulnerable public-key
+# algorithms are deprecated after 2030 and disallowed after 2035.
+[deadlines.ir8547]
+deprecated_after = 2030
+disallowed_after = 2035
+source = "NIST IR 8547"
+
+# ---------------------------------------------------------------- key establishment
+
+[[algorithm]]
+name = "RSA"
+primitive = "key-establishment"
+aliases = ["rsaEncryption", "RSAES-OAEP", "RSAES-PKCS1-v1_5", "PKCS1_OAEP", "PKCS1_v1_5", "RSACryptoServiceProvider", "RsaPrivateKey", "RsaPublicKey", "genrsa"]
+variants = [
+  { alias = "RSA-OAEP", parameter = "OAEP with SHA-1" },
+  { alias = "RSA-OAEP-256", parameter = "OAEP with SHA-256" },
+  { alias = "RSA1_5", parameter = "PKCS #1 v1.5" },
+]
+quantum = "vulnerable"
+replacement = { en = "ML-KEM-768 (FIPS 203) for key establishment; ML-DSA-65 (FIPS 204) for signatures", pt = "ML-KEM-768 (FIPS 203) para estabelecimento de chaves; ML-DSA-65 (FIPS 204) para assinaturas" }
+deadline = "ir8547"
+sources = ["ir8547", "fips203", "rfc7518", "sp800-131a"]
+note = { en = "Classical strength depends on the key size; NIST requires at least 2048 bits (SP 800-131A Rev. 2).", pt = "A força clássica depende do tamanho da chave; o NIST exige pelo menos 2048 bits (SP 800-131A Rev. 2)." }
+
+[[algorithm]]
+name = "ECDH"
+primitive = "key-establishment"
+aliases = ["ECDHE", "ECDiffieHellman", "ECDiffieHellmanCng", "createECDH", "ECDH_compute_key"]
+variants = [
+  { alias = "ECDH-ES", parameter = "ephemeral-static" },
+  { alias = "secp256r1", parameter = "P-256" },
+  { alias = "prime256v1", parameter = "P-256" },
+  { alias = "P-256", parameter = "P-256" },
+  { alias = "secp384r1", parameter = "P-384" },
+  { alias = "P-384", parameter = "P-384" },
+  { alias = "secp521r1", parameter = "P-521" },
+  { alias = "P-521", parameter = "P-521" },
+  { alias = "ecdh-sha2-nistp256", parameter = "P-256" },
+  { alias = "ecdh-sha2-nistp384", parameter = "P-384" },
+  { alias = "ecdh-sha2-nistp521", parameter = "P-521" },
+]
+quantum = "vulnerable"
+replacement = { en = "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum", pt = "X25519MLKEM768 (híbrido) agora; ML-KEM-768 (FIPS 203) onde a política exigir pós-quântico puro" }
+deadline = "ir8547"
+sources = ["ir8547", "fips203", "rfc10024", "rfc7518"]
+
+[[algorithm]]
+name = "X25519"
+primitive = "key-establishment"
+aliases = ["Curve25519", "x25519_dalek", "X25519PrivateKey", "X25519PublicKey", "EVP_PKEY_X25519"]
+quantum = "vulnerable"
+classical = "acceptable"
+replacement = { en = "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum", pt = "X25519MLKEM768 (híbrido) agora; ML-KEM-768 (FIPS 203) onde a política exigir pós-quântico puro" }
+deadline = "ir8547"
+sources = ["rfc7748", "rfc8037", "ir8547", "rfc10024"]
+
+[[algorithm]]
+name = "X448"
+primitive = "key-establishment"
+aliases = ["Curve448", "EVP_PKEY_X448"]
+quantum = "vulnerable"
+classical = "acceptable"
+replacement = { en = "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum", pt = "X25519MLKEM768 (híbrido) agora; ML-KEM-768 (FIPS 203) onde a política exigir pós-quântico puro" }
+deadline = "ir8547"
+sources = ["rfc7748", "rfc8037", "ir8547"]
+
+[[algorithm]]
+name = "DH"
+primitive = "key-establishment"
+aliases = ["DHE", "FFDH", "DiffieHellman", "createDiffieHellman", "createDiffieHellmanGroup", "EVP_PKEY_DH", "DH_generate_key", "DH_generate_parameters", "DH_generate_parameters_ex", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha1", "diffie-hellman-group-exchange-sha256"]
+variants = [
+  { alias = "ffdhe2048", parameter = "ffdhe2048" },
+  { alias = "ffdhe3072", parameter = "ffdhe3072" },
+  { alias = "ffdhe4096", parameter = "ffdhe4096" },
+  { alias = "ffdhe6144", parameter = "ffdhe6144" },
+  { alias = "ffdhe8192", parameter = "ffdhe8192" },
+]
+quantum = "vulnerable"
+replacement = { en = "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum", pt = "X25519MLKEM768 (híbrido) agora; ML-KEM-768 (FIPS 203) onde a política exigir pós-quântico puro" }
+deadline = "ir8547"
+sources = ["ir8547", "fips203", "sp800-131a"]
+note = { en = "Classical strength depends on the group size; NIST requires at least 2048 bits (SP 800-131A Rev. 2).", pt = "A força clássica depende do tamanho do grupo; o NIST exige pelo menos 2048 bits (SP 800-131A Rev. 2)." }
+
+[[algorithm]]
+name = "X25519MLKEM768"
+primitive = "key-establishment"
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc10024", "fips203", "rfc7748"]
+
+[[algorithm]]
+name = "SecP256r1MLKEM768"
+primitive = "key-establishment"
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc10024", "fips203"]
+
+[[algorithm]]
+name = "SecP384r1MLKEM1024"
+primitive = "key-establishment"
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc10024", "fips203"]
+
+[[algorithm]]
+name = "mlkem768x25519-sha256"
+primitive = "key-establishment"
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["fips203", "rfc7748"]
+note = { en = "SSH key exchange that combines ML-KEM-768 with X25519.", pt = "Troca de chaves do SSH que combina ML-KEM-768 com X25519." }
+
+[[algorithm]]
+name = "sntrup761x25519-sha512"
+primitive = "key-establishment"
+aliases = ["sntrup761x25519-sha512@openssh.com"]
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc7748"]
+note = { en = "SSH key exchange that combines Streamlined NTRU Prime with X25519. Its post-quantum part is not a NIST standard; mlkem768x25519-sha256 uses ML-KEM (FIPS 203).", pt = "Troca de chaves do SSH que combina Streamlined NTRU Prime com X25519. A parte pós-quântica não é padrão do NIST; o mlkem768x25519-sha256 usa ML-KEM (FIPS 203)." }
+
+[[algorithm]]
+name = "ML-KEM"
+primitive = "key-establishment"
+variants = [
+  { alias = "ML-KEM-512", parameter = "ML-KEM-512" },
+  { alias = "ML-KEM-768", parameter = "ML-KEM-768" },
+  { alias = "ML-KEM-1024", parameter = "ML-KEM-1024" },
+]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips203"]
+
+# ---------------------------------------------------------------- signatures
+
+[[algorithm]]
+name = "RSA"
+primitive = "signature"
+aliases = ["ssh-rsa", "RSASSA-PKCS1-v1_5", "RSASSA-PSS"]
+variants = [
+  { alias = "RS256", parameter = "PKCS #1 v1.5 with SHA-256" },
+  { alias = "RS384", parameter = "PKCS #1 v1.5 with SHA-384" },
+  { alias = "RS512", parameter = "PKCS #1 v1.5 with SHA-512" },
+  { alias = "PS256", parameter = "PSS with SHA-256" },
+  { alias = "PS384", parameter = "PSS with SHA-384" },
+  { alias = "PS512", parameter = "PSS with SHA-512" },
+  { alias = "RSA-PSS", parameter = "PSS" },
+  { alias = "SHA1withRSA", parameter = "PKCS #1 v1.5 with SHA-1" },
+  { alias = "SHA224withRSA", parameter = "PKCS #1 v1.5 with SHA-224" },
+  { alias = "SHA256withRSA", parameter = "PKCS #1 v1.5 with SHA-256" },
+  { alias = "SHA384withRSA", parameter = "PKCS #1 v1.5 with SHA-384" },
+  { alias = "SHA512withRSA", parameter = "PKCS #1 v1.5 with SHA-512" },
+  { alias = "RSA-SHA1", parameter = "PKCS #1 v1.5 with SHA-1" },
+  { alias = "RSA-SHA256", parameter = "PKCS #1 v1.5 with SHA-256" },
+  { alias = "RSA-SHA384", parameter = "PKCS #1 v1.5 with SHA-384" },
+  { alias = "RSA-SHA512", parameter = "PKCS #1 v1.5 with SHA-512" },
+]
+quantum = "vulnerable"
+replacement = { en = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots", pt = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração" }
+deadline = "ir8547"
+sources = ["ir8547", "fips204", "fips186-5", "rfc7518", "sp800-131a"]
+note = { en = "Classical strength depends on the key size; NIST requires at least 2048 bits (SP 800-131A Rev. 2).", pt = "A força clássica depende do tamanho da chave; o NIST exige pelo menos 2048 bits (SP 800-131A Rev. 2)." }
+
+[[algorithm]]
+name = "ECDSA"
+primitive = "signature"
+aliases = ["EC"]
+variants = [
+  { alias = "ES256", parameter = "P-256 with SHA-256" },
+  { alias = "ES384", parameter = "P-384 with SHA-384" },
+  { alias = "ES512", parameter = "P-521 with SHA-512" },
+  { alias = "secp256r1", parameter = "P-256" },
+  { alias = "prime256v1", parameter = "P-256" },
+  { alias = "P-256", parameter = "P-256" },
+  { alias = "ECDSA P-256", parameter = "P-256" },
+  { alias = "ecdsa-sha2-nistp256", parameter = "P-256" },
+  { alias = "secp384r1", parameter = "P-384" },
+  { alias = "P-384", parameter = "P-384" },
+  { alias = "ECDSA P-384", parameter = "P-384" },
+  { alias = "ecdsa-sha2-nistp384", parameter = "P-384" },
+  { alias = "secp521r1", parameter = "P-521" },
+  { alias = "P-521", parameter = "P-521" },
+  { alias = "ECDSA P-521", parameter = "P-521" },
+  { alias = "ecdsa-sha2-nistp521", parameter = "P-521" },
+  { alias = "secp256k1", parameter = "secp256k1" },
+  { alias = "SHA1withECDSA", parameter = "SHA-1" },
+  { alias = "SHA224withECDSA", parameter = "SHA-224" },
+  { alias = "SHA256withECDSA", parameter = "SHA-256" },
+  { alias = "SHA384withECDSA", parameter = "SHA-384" },
+  { alias = "SHA512withECDSA", parameter = "SHA-512" },
+  { alias = "ECDSA-SHA256", parameter = "SHA-256" },
+  { alias = "ECDSA-SHA384", parameter = "SHA-384" },
+  { alias = "ECDSA-SHA512", parameter = "SHA-512" },
+]
+quantum = "vulnerable"
+replacement = { en = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots", pt = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração" }
+deadline = "ir8547"
+sources = ["ir8547", "fips204", "fips186-5", "rfc7518"]
+
+[[algorithm]]
+name = "EdDSA"
+primitive = "signature"
+variants = [
+  { alias = "Ed25519", parameter = "Ed25519" },
+  { alias = "ssh-ed25519", parameter = "Ed25519" },
+  { alias = "Ed448", parameter = "Ed448" },
+]
+quantum = "vulnerable"
+classical = "acceptable"
+replacement = { en = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots", pt = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração" }
+deadline = "ir8547"
+sources = ["rfc8032", "rfc8037", "fips186-5", "ir8547"]
+
+[[algorithm]]
+name = "DSA"
+primitive = "signature"
+aliases = ["ssh-dss"]
+variants = [
+  { alias = "SHA1withDSA", parameter = "SHA-1" },
+  { alias = "SHA224withDSA", parameter = "SHA-224" },
+  { alias = "SHA256withDSA", parameter = "SHA-256" },
+]
+quantum = "vulnerable"
+classical = "deprecated"
+replacement = { en = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) for long-lived roots", pt = "ML-DSA-65 (FIPS 204); SLH-DSA (FIPS 205) para raízes de longa duração" }
+sources = ["fips186-5"]
+note = { en = "FIPS 186-5 no longer approves DSA for signature generation; it remains only to verify existing signatures.", pt = "O FIPS 186-5 não aprova mais o DSA para gerar assinaturas; ele fica só para verificar assinaturas existentes." }
+
+[[algorithm]]
+name = "ML-DSA"
+primitive = "signature"
+variants = [
+  { alias = "ML-DSA-44", parameter = "ML-DSA-44" },
+  { alias = "ML-DSA-65", parameter = "ML-DSA-65" },
+  { alias = "ML-DSA-87", parameter = "ML-DSA-87" },
+]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips204"]
+
+[[algorithm]]
+name = "SLH-DSA"
+primitive = "signature"
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips205"]
+
+# ---------------------------------------------------------------- ciphers
+
+[[algorithm]]
+name = "AES-128"
+primitive = "cipher"
+variants = [
+  { alias = "AES-128-GCM", parameter = "GCM" },
+  { alias = "A128GCM", parameter = "GCM" },
+  { alias = "AES-128-CBC", parameter = "CBC" },
+  { alias = "AES-128-CTR", parameter = "CTR" },
+  { alias = "A128KW", parameter = "key wrap" },
+  { alias = "A128CBC-HS256", parameter = "CBC with HMAC-SHA-256" },
+]
+quantum = "weakened"
+classical = "acceptable"
+replacement = { en = "AES-256 for data that must stay confidential for decades", pt = "AES-256 para dados que precisam ficar confidenciais por décadas" }
+sources = ["fips197", "ir8547"]
+note = { en = "Grover's algorithm lowers the cost of key search in theory, so the status is weakened, not vulnerable. NIST still approves AES-128 and uses key search on it to define post-quantum security category 1 (NIST IR 8547).", pt = "O algoritmo de Grover reduz o custo da busca de chave em teoria, por isso aparece como enfraquecido, e não vulnerável. O NIST continua aprovando o AES-128 e usa a busca de chave nele para definir a categoria 1 de segurança pós-quântica (NIST IR 8547)." }
+
+[[algorithm]]
+name = "AES-192"
+primitive = "cipher"
+variants = [
+  { alias = "AES-192-GCM", parameter = "GCM" },
+  { alias = "A192GCM", parameter = "GCM" },
+  { alias = "AES-192-CBC", parameter = "CBC" },
+  { alias = "A192KW", parameter = "key wrap" },
+  { alias = "A192CBC-HS384", parameter = "CBC with HMAC-SHA-384" },
+]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips197"]
+
+[[algorithm]]
+name = "AES-256"
+primitive = "cipher"
+variants = [
+  { alias = "AES-256-GCM", parameter = "GCM" },
+  { alias = "A256GCM", parameter = "GCM" },
+  { alias = "AES-256-CBC", parameter = "CBC" },
+  { alias = "AES-256-CTR", parameter = "CTR" },
+  { alias = "A256KW", parameter = "key wrap" },
+  { alias = "A256CBC-HS512", parameter = "CBC with HMAC-SHA-512" },
+]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips197"]
+
+[[algorithm]]
+name = "ChaCha20-Poly1305"
+primitive = "cipher"
+quantum = "safe"
+classical = "acceptable"
+sources = ["rfc8439"]
+
+[[algorithm]]
+name = "3DES"
+primitive = "cipher"
+aliases = ["TDEA", "TripleDES", "DESede", "DES-EDE3", "DES-EDE-CBC", "DES-EDE3-CBC"]
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "AES-256-GCM or ChaCha20-Poly1305", pt = "AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["sp800-131a"]
+note = { en = "Disallowed for encryption after 2023 (SP 800-131A Rev. 2); the 64-bit block limits how much data one key can protect.", pt = "Proibido para cifrar depois de 2023 (SP 800-131A Rev. 2); o bloco de 64 bits limita quantos dados uma chave pode proteger." }
+
+[[algorithm]]
+name = "DES"
+primitive = "cipher"
+aliases = ["DES-CBC", "DES-ECB", "DES-CFB", "DES-OFB"]
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "AES-256-GCM or ChaCha20-Poly1305", pt = "AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["fips46-3"]
+note = { en = "FIPS 46-3 was withdrawn in 2005; a 56-bit key falls to exhaustive search.", pt = "O FIPS 46-3 foi retirado em 2005; uma chave de 56 bits cai por busca exaustiva." }
+
+[[algorithm]]
+name = "RC4"
+primitive = "cipher"
+aliases = ["ARC4", "ARCFOUR"]
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "AES-256-GCM or ChaCha20-Poly1305", pt = "AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["rfc7465"]
+note = { en = "Prohibited in every version of TLS (RFC 7465).", pt = "Proibido em todas as versões do TLS (RFC 7465)." }
+
+[[algorithm]]
+name = "RC2"
+primitive = "cipher"
+aliases = ["RC2-CBC"]
+quantum = "weakened"
+classical = "deprecated"
+replacement = { en = "AES-256-GCM or ChaCha20-Poly1305", pt = "AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["sp800-131a"]
+note = { en = "Not among the block ciphers NIST approves (SP 800-131A Rev. 2); its 64-bit block limits how much data one key can protect.", pt = "Não está entre as cifras de bloco aprovadas pelo NIST (SP 800-131A Rev. 2); o bloco de 64 bits limita quantos dados uma chave pode proteger." }
+
+[[algorithm]]
+name = "Blowfish"
+primitive = "cipher"
+aliases = ["BF-CBC"]
+quantum = "weakened"
+classical = "deprecated"
+replacement = { en = "AES-256-GCM or ChaCha20-Poly1305", pt = "AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["sp800-131a"]
+note = { en = "Not among the block ciphers NIST approves (SP 800-131A Rev. 2); its 64-bit block limits how much data one key can protect.", pt = "Não está entre as cifras de bloco aprovadas pelo NIST (SP 800-131A Rev. 2); o bloco de 64 bits limita quantos dados uma chave pode proteger." }
+
+# ---------------------------------------------------------------- modes
+
+[[algorithm]]
+name = "ECB"
+primitive = "cipher-mode"
+aliases = ["EcbMode"]
+classical = "broken"
+replacement = { en = "An AEAD: AES-256-GCM or ChaCha20-Poly1305", pt = "Um AEAD: AES-256-GCM ou ChaCha20-Poly1305" }
+sources = ["sp800-38a"]
+note = { en = "Identical plaintext blocks give identical ciphertext blocks, so patterns in the data stay visible.", pt = "Blocos iguais de texto claro geram blocos iguais de texto cifrado, então os padrões dos dados continuam visíveis." }
+
+# ---------------------------------------------------------------- hashes
+
+[[algorithm]]
+name = "MD4"
+primitive = "hash"
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
+sources = ["rfc6150"]
+
+[[algorithm]]
+name = "MD5"
+primitive = "hash"
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
+sources = ["rfc6151"]
+note = { en = "Not acceptable where collision resistance is required, such as digital signatures (RFC 6151).", pt = "Inaceitável onde é preciso resistência a colisão, como em assinaturas digitais (RFC 6151)." }
+
+[[algorithm]]
+name = "SHA-1"
+primitive = "hash"
+quantum = "weakened"
+classical = "broken"
+replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
+sources = ["sp800-131a"]
+note = { en = "Disallowed for digital signature generation; allowed only to verify existing signatures (SP 800-131A Rev. 2).", pt = "Proibido para gerar assinaturas digitais; permitido só para verificar assinaturas existentes (SP 800-131A Rev. 2)." }
+
+[[algorithm]]
+name = "SHA-256"
+primitive = "hash"
+aliases = ["SHA2-256"]
+quantum = "weakened"
+classical = "acceptable"
+sources = ["fips180-4", "ir8547"]
+note = { en = "Quantum search lowers the cost of finding collisions in theory, so the status is weakened, not vulnerable. NIST still approves SHA-256 and uses collision search on it to define post-quantum security category 2 (NIST IR 8547).", pt = "A busca quântica reduz o custo de achar colisões em teoria, por isso aparece como enfraquecido, e não vulnerável. O NIST continua aprovando o SHA-256 e usa a busca de colisão nele para definir a categoria 2 de segurança pós-quântica (NIST IR 8547)." }
+
+[[algorithm]]
+name = "SHA-384"
+primitive = "hash"
+aliases = ["SHA2-384"]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips180-4"]
+
+[[algorithm]]
+name = "SHA-512"
+primitive = "hash"
+aliases = ["SHA2-512"]
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips180-4"]
+
+[[algorithm]]
+name = "SHA3-256"
+primitive = "hash"
+quantum = "weakened"
+classical = "acceptable"
+sources = ["fips202"]
+note = { en = "Same output length as SHA-256, so the same status: weakened in theory, still approved.", pt = "Mesmo tamanho de saída do SHA-256, então aparece do mesmo jeito: enfraquecido em teoria, ainda aprovado." }
+
+[[algorithm]]
+name = "SHA3-384"
+primitive = "hash"
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips202"]
+
+[[algorithm]]
+name = "SHA3-512"
+primitive = "hash"
+quantum = "safe"
+classical = "acceptable"
+sources = ["fips202"]
+
+# ---------------------------------------------------------------- protocols
+
+[[algorithm]]
+name = "SSL 2.0"
+primitive = "protocol"
+aliases = ["SSLv2", "SSL2", "SSL2_VERSION"]
+classical = "broken"
+replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
+sources = ["rfc8996"]
+
+[[algorithm]]
+name = "SSL 3.0"
+primitive = "protocol"
+aliases = ["SSLv3", "SSL3", "SSL3_VERSION", "VersionSSL30"]
+classical = "broken"
+replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
+sources = ["rfc7568"]
+note = { en = "Must not be used (RFC 7568).", pt = "Não deve ser usado (RFC 7568)." }
+
+[[algorithm]]
+name = "TLS 1.0"
+primitive = "protocol"
+aliases = ["TLSv1", "TLSv1.0", "TLS1", "TLS1_VERSION", "VersionTLS10"]
+classical = "deprecated"
+replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
+sources = ["rfc8996"]
+note = { en = "Must not be used (RFC 8996).", pt = "Não deve ser usado (RFC 8996)." }
+
+[[algorithm]]
+name = "TLS 1.1"
+primitive = "protocol"
+aliases = ["TLSv1.1", "TLS1_1_VERSION", "VersionTLS11"]
+classical = "deprecated"
+replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
+sources = ["rfc8996"]
+note = { en = "Must not be used (RFC 8996).", pt = "Não deve ser usado (RFC 8996)." }

@@ -240,15 +240,18 @@ for false positives.
 
 ### Classification fields
 
-Each finding is classified from the rule catalog
-([RULES.md](RULES.md) lists the values per rule):
+Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists
+the values per rule). When the text a rule matched names an algorithm in the
+[algorithm catalog](ALGORITHMS.md), such as `ES256`, `sha1`, `DESede` or
+`TLSv1.1`, the finding takes that algorithm's name, parameter, statuses and
+deadline instead; for `tls`, the negotiated group is looked up the same way:
 
 | Field | Meaning |
 |---|---|
 | `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
 | `detection` | `pattern` (source text) or `network` (TLS handshake). |
 | `context` | `production` or `test` (see [Test paths](#test-paths)); `scan` findings only. |
-| `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm`. For `tls`, the algorithm is the negotiated group or the certificate key. |
+| `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm` (the catalog's canonical name, such as `ECDSA` for `ES256`) and `parameter` (such as `P-256 with SHA-256`). For `tls`, the algorithm is the negotiated group or the certificate key. |
 | `quantum_status` | `vulnerable` (Shor), `weakened` (Grover), `safe`, `hybrid` or `unknown`. Omitted when it does not apply or varies within the rule. |
 | `classical_status` | `acceptable`, `deprecated`, `broken` or `unknown`. Omitted when it depends on parameters a pattern cannot see, such as key size. |
 | `replacement` | Short recommended replacement, for cryptographic assets. |

@@ -18,6 +18,7 @@ Um único binário Rust estático: só leitura, offline, alinhado ao NIST FIPS 2
 [Instalação](../INSTALL.md) ·
 [Uso](../USAGE.md) ·
 [Regras](REGRAS.md) ·
+[Algoritmos](ALGORITMOS.md) ·
 [NIST](../NIST.md) ·
 [Agentes de IA](../AI-AGENTS.md) ·
 [LGPD, CMN e ICP-Brasil](BRASIL-LGPD.md)

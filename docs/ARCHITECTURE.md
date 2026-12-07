@@ -47,6 +47,7 @@ flowchart TB
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
         output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
         catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
+        algorithms["algorithms.rs<br/>catalog/algorithms.toml"]
         model["model.rs<br/>Finding, Severity, Category,<br/>Confidence, CryptoAsset"]
         i18n["i18n.rs<br/>language, message tables"]
         clock["clock.rs<br/>RFC 3339 timestamps"]
@@ -54,8 +55,10 @@ flowchart TB
     end
     scan --> model
     scan --> catalog
+    scan --> algorithms
     tls --> model
     tls --> catalog
+    tls --> algorithms
     tls --> clock
     output --> catalog
     output --> i18n
@@ -68,6 +71,7 @@ flowchart TB
 | `cli.rs` | Command-line definition (clap derive): subcommands, flags, defaults, ranges, help text. |
 | `main.rs` | Wires a command end to end: loads the ignore file, runs the scan or the probe, writes reports, prints the console summary, maps the result to an exit code. |
 | `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
+| `algorithms.rs` | The algorithm catalog: loads and validates `catalog/algorithms.toml` (compiled in), resolves names, aliases and JOSE identifiers to a canonical algorithm, and applies its classification to a finding. `docs/ALGORITHMS.md` is derived from it. |
 | `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order), `Confidence` (detection method), `CryptoAsset`, quantum and classical status, `Deadline`. |
 | `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration), test-path detection, size limit, stable ordering. |
 | `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |
@@ -380,6 +384,7 @@ and advisories again with `cargo-audit`. The crate forbids `unsafe` code
 | Regular expressions per line, not a parser per language | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. Semantic depth is left to dedicated tools (roadmap: optional integration with an external data-flow analyzer). |
 | Severity = migration priority | Teams need an order of work. Exploitability depends on context the scanner cannot see. |
 | Rule metadata in one catalog | Reports, JSON, CSV and the generated `docs/RULES.md` cannot disagree; a test fails if the docs drift. |
+| Algorithms as data, not code | `catalog/algorithms.toml` holds names, aliases, statuses, replacements, deadlines and the official source behind each, with the date it was consulted. Reviewing a classification means reading one file; the loader rejects duplicate aliases, unknown sources and inconsistent statuses. |
 | Secret redaction at the source | Evidence is redacted when the finding is created, before any writer sees it. |
 | Test paths downgraded, not dropped | Fixtures are usually harmless, but real keys do end up in tests; low severity keeps them visible. |
 | Mozilla roots bundled, `--ca` for private CAs | Same verdict on every machine; no silent trust of a host-installed root. |

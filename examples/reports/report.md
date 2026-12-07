@@ -5,13 +5,13 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T02:23:02Z |
+| Generated | 2026-12-07T02:46:29Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
 | Files excluded by .pqcignore | 0 |
 | Findings suppressed by .pqcignore | 0 |
-| Duration | 0.17 s |
+| Duration | 0.19 s |
 
 ## Summary
 

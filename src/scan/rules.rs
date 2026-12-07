@@ -43,6 +43,9 @@ pub struct LineRule {
     pub scope: Scope,
     /// The match holds a secret: evidence must be redacted.
     pub redact: bool,
+    /// The match names an algorithm: look it up in [`crate::algorithms`] so
+    /// the finding carries that algorithm's classification.
+    pub names_algorithm: bool,
 }
 
 fn re(p: &str) -> Regex {
@@ -67,6 +70,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: true,
+            names_algorithm: false,
         },
         LineRule {
             id: "aws-access-key-id",
@@ -74,6 +78,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: Some(re(r"EXAMPLE")),
             scope: Scope::Any,
             redact: true,
+            names_algorithm: false,
         },
         LineRule {
             id: "secret-in-config",
@@ -83,6 +88,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: Some(re(PLACEHOLDER)),
             scope: Scope::Config,
             redact: true,
+            names_algorithm: false,
         },
         LineRule {
             id: "hardcoded-secret",
@@ -92,6 +98,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: Some(re(PLACEHOLDER)),
             scope: Scope::Any,
             redact: true,
+            names_algorithm: false,
         },
         // ------------------------------------------------------------ fixed keys
         LineRule {
@@ -102,6 +109,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: true,
+            names_algorithm: false,
         },
         LineRule {
             id: "hardcoded-key-bytes",
@@ -111,6 +119,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: true,
+            names_algorithm: false,
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -127,6 +136,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         LineRule {
             id: "ecdh-dh",
@@ -141,6 +151,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: Some(re(PQ_CONTEXT)),
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -163,6 +174,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             ))),
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         // ------------------------------------------------------------ weak algorithms
         LineRule {
@@ -175,6 +187,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         LineRule {
             id: "ecb-mode",
@@ -182,6 +195,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         LineRule {
             id: "weak-hash",
@@ -191,6 +205,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             )),
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         // ------------------------------------------------------------ tls / ssh config
         LineRule {
@@ -205,6 +220,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: false,
         },
         LineRule {
             id: "curl-insecure",
@@ -212,6 +228,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: false,
         },
         LineRule {
             id: "tls-legacy-version",
@@ -225,6 +242,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             )),
             scope: Scope::Any,
             redact: false,
+            names_algorithm: true,
         },
         LineRule {
             id: "pqc-blocked-by-config",
@@ -236,6 +254,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: Some(re(PQ_CONTEXT)),
             scope: Scope::Any,
             redact: false,
+            names_algorithm: false,
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -248,6 +267,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: false,
         },
         // ------------------------------------------------------------ signals
         LineRule {
@@ -260,6 +280,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             unless: None,
             scope: Scope::Any,
             redact: false,
+            names_algorithm: false,
         },
     ]
 });

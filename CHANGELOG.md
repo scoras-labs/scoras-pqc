@@ -20,6 +20,15 @@ is removed or its meaning changes.
   8547 dates for quantum-vulnerable public-key cryptography). Fields are only
   added, so `schema_version` stays 1. Confidence never changes the severity
   that `--fail-on` uses.
+- Algorithm catalog (`catalog/algorithms.toml`, compiled in): 40 algorithms
+  with aliases (JOSE identifiers such as `RS256`, `PS256`, `ES256`,
+  `RSA-OAEP` and `ECDH-ES` included), quantum and classical status,
+  replacement, NIST IR 8547 deadline and the official sources behind each,
+  with the date consulted. When the text a rule matched names a catalog
+  algorithm, the finding reports its canonical name and parameter (`ES256`
+  becomes ECDSA with P-256 and SHA-256) and takes its classification; the
+  negotiated TLS group is resolved the same way. Reference generated in
+  `docs/ALGORITHMS.md` and `docs/pt-BR/ALGORITMOS.md`.
 - `fingerprint` on every finding (JSON and CSV): a stable identity across runs,
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps

@@ -2,8 +2,10 @@
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
 //! The rule reference (`docs/RULES.md`, `docs/pt-BR/REGRAS.md`) is generated
-//! from `src/catalog.rs`, so documentation and behaviour cannot drift apart.
-//! After changing the catalog, regenerate with:
+//! from `src/catalog.rs`, and the algorithm reference (`docs/ALGORITHMS.md`,
+//! `docs/pt-BR/ALGORITMOS.md`) from `catalog/algorithms.toml`, so
+//! documentation and behaviour cannot drift apart. After changing either
+//! catalog, regenerate with:
 //!
 //! ```sh
 //! SCORAS_PQC_BLESS=1 cargo test --test docs_sync
@@ -12,9 +14,10 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use scoras_pqc::algorithms::{Algorithm, catalog, normalize};
 use scoras_pqc::catalog::{RULES, RuleMeta, category_text};
 use scoras_pqc::i18n::{Lang, messages};
-use scoras_pqc::model::Category;
+use scoras_pqc::model::{Category, Primitive};
 use scoras_pqc::output::md::rule_facts;
 
 const LIVE_RULES: &[&str] = &[
@@ -39,7 +42,7 @@ struct Words {
 const EN: Words = Words {
     title: "Detection rules",
     generated: "Generated from `src/catalog.rs` by `tests/docs_sync.rs`; do not edit by hand. After changing the catalog run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
-    intro: "Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.",
+    intro: "Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. A finding whose matched text names an algorithm in the [algorithm catalog](ALGORITHMS.md) carries that algorithm's classification instead. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.",
     index: "Index",
     command: "Command",
     cwe: "CWE",
@@ -51,7 +54,7 @@ const EN: Words = Words {
 const PT: Words = Words {
     title: "Regras de detecção",
     generated: "Gerado a partir de `src/catalog.rs` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar o catálogo, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
-    intro: "Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.",
+    intro: "Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. Um achado cujo trecho encontrado cita um algoritmo do [catálogo de algoritmos](ALGORITMOS.md) recebe a classificação desse algoritmo. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.",
     index: "Índice",
     command: "Comando",
     cwe: "CWE",
@@ -195,7 +198,7 @@ fn check(path: &str, expected: &str) {
         .replace("\r\n", "\n");
     assert!(
         actual == expected,
-        "{path} is out of date with src/catalog.rs; run: SCORAS_PQC_BLESS=1 cargo test --test docs_sync"
+        "{path} is out of date with its catalog; run: SCORAS_PQC_BLESS=1 cargo test --test docs_sync"
     );
 }
 
@@ -207,4 +210,158 @@ fn rules_reference_is_up_to_date() {
 #[test]
 fn portuguese_rules_reference_is_up_to_date() {
     check("docs/pt-BR/REGRAS.md", &render(Lang::Pt, &PT, "../../"));
+}
+
+#[test]
+fn algorithm_reference_is_up_to_date() {
+    check("docs/ALGORITHMS.md", &render_algorithms(Lang::En, &ALG_EN));
+}
+
+#[test]
+fn portuguese_algorithm_reference_is_up_to_date() {
+    check(
+        "docs/pt-BR/ALGORITMOS.md",
+        &render_algorithms(Lang::Pt, &ALG_PT),
+    );
+}
+
+struct AlgWords {
+    title: &'static str,
+    generated: &'static str,
+    intro: &'static str,
+    sections: [(Primitive, &'static str); 6],
+    algorithm: &'static str,
+    also: &'static str,
+    variants: &'static str,
+    sources: &'static str,
+    document: &'static str,
+    consulted: &'static str,
+}
+
+const ALG_EN: AlgWords = AlgWords {
+    title: "Algorithm catalog",
+    generated: "Generated from `catalog/algorithms.toml` by `tests/docs_sync.rs`; do not edit by hand. After changing the catalog run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
+    intro: "The algorithms Scoras PQC recognizes and how it classifies them. When the text a rule matched names one of them (by name, alias or variant; case, spaces, `-` and `_` are ignored), the finding carries this classification instead of the rule's generic one; a variant also fills `asset.parameter`. **Quantum status:** vulnerable (broken by Shor's algorithm on a cryptographically relevant quantum computer), weakened (quantum search lowers the security margin in theory, but NIST still approves it), safe, or hybrid (a classical and a post-quantum algorithm combined). **Classical status:** acceptable (approved for new use), deprecated (being retired: limited, legacy-only or not approved), or broken (practical attacks, or disallowed for this use); a dash means it depends on parameters a pattern cannot see, such as key size. Every entry cites official documents, consulted on the date shown. This is a reference for prioritizing migration work, not a certification.",
+    sections: [
+        (Primitive::KeyEstablishment, "Key establishment"),
+        (Primitive::Signature, "Signatures"),
+        (Primitive::Cipher, "Ciphers"),
+        (Primitive::CipherMode, "Cipher modes"),
+        (Primitive::Hash, "Hash functions"),
+        (Primitive::Protocol, "Protocols"),
+    ],
+    algorithm: "Algorithm",
+    also: "Also matches",
+    variants: "Variants",
+    sources: "Sources",
+    document: "Document",
+    consulted: "Consulted",
+};
+
+const ALG_PT: AlgWords = AlgWords {
+    title: "Catálogo de algoritmos",
+    generated: "Gerado a partir de `catalog/algorithms.toml` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar o catálogo, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
+    intro: "Os algoritmos que o Scoras PQC reconhece e como os classifica. Quando o trecho encontrado por uma regra cita um deles (pelo nome, apelido ou variante; maiúsculas, espaços, `-` e `_` não importam), o achado recebe esta classificação no lugar da classificação genérica da regra; uma variante também preenche `asset.parameter`. **Situação quântica:** vulnerável (quebrado pelo algoritmo de Shor num computador quântico criptograficamente relevante), enfraquecido (a busca quântica reduz a margem de segurança em teoria, mas o NIST continua aprovando), seguro ou híbrido (um algoritmo clássico e um pós-quântico combinados). **Situação clássica:** aceitável (aprovado para uso novo), obsoleto (em retirada: limitado, só legado ou não aprovado) ou quebrado (ataques práticos, ou proibido para este uso); um traço indica que depende de parâmetros que um padrão de texto não vê, como o tamanho da chave. Cada item cita documentos oficiais, consultados na data indicada. É uma referência para priorizar a migração, não uma certificação.",
+    sections: [
+        (Primitive::KeyEstablishment, "Estabelecimento de chaves"),
+        (Primitive::Signature, "Assinaturas"),
+        (Primitive::Cipher, "Cifras"),
+        (Primitive::CipherMode, "Modos de cifra"),
+        (Primitive::Hash, "Funções de hash"),
+        (Primitive::Protocol, "Protocolos"),
+    ],
+    algorithm: "Algoritmo",
+    also: "Também reconhece",
+    variants: "Variantes",
+    sources: "Fontes",
+    document: "Documento",
+    consulted: "Consultado em",
+};
+
+/// "NIST IR 8547" from "NIST IR 8547, Transition to ...".
+fn short_title(title: &str) -> &str {
+    title.split(", ").next().unwrap_or(title)
+}
+
+fn render_algorithms(lang: Lang, w: &AlgWords) -> String {
+    let m = messages(lang);
+    let c = catalog();
+    let dash = "\u{2013}";
+    let mut s = String::new();
+    let _ = writeln!(s, "# {}\n", w.title);
+    let _ = writeln!(s, "<!-- {} -->\n", w.generated);
+    let _ = writeln!(s, "{}\n", w.intro);
+    for (primitive, title) in w.sections {
+        let all: Vec<&Algorithm> = c
+            .algorithms
+            .iter()
+            .filter(|a| a.primitive == primitive)
+            .collect();
+        assert!(!all.is_empty(), "no algorithms for {primitive:?}");
+        let _ = writeln!(s, "## {title}\n");
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} |\n|---|---|---|---|---|",
+            w.algorithm, m.quantum_status, m.classical_status, m.replacement, m.deadline
+        );
+        for a in &all {
+            let deadline = a.deadline().map(|d| {
+                m.deadline_text
+                    .replace("{deprecated}", &d.deprecated_after.to_string())
+                    .replace("{disallowed}", &d.disallowed_after.to_string())
+                    .replace("{source}", &d.source)
+            });
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} | {} | {} |",
+                a.name,
+                a.quantum.map(|q| m.quantum_label(q)).unwrap_or(dash),
+                a.classical.map(|q| m.classical_label(q)).unwrap_or(dash),
+                a.replacement.as_ref().map(|r| r.get(lang)).unwrap_or(dash),
+                deadline.as_deref().unwrap_or(dash),
+            );
+        }
+        let _ = writeln!(s);
+        for a in &all {
+            let mut parts = Vec::new();
+            if !a.aliases.is_empty() {
+                let list: Vec<String> = a.aliases.iter().map(|x| format!("`{x}`")).collect();
+                parts.push(format!("{}: {}", w.also, list.join(", ")));
+            }
+            if !a.variants.is_empty() {
+                let list: Vec<String> = a
+                    .variants
+                    .iter()
+                    .map(|v| {
+                        if normalize(&v.alias) == normalize(&v.parameter) {
+                            format!("`{}`", v.alias)
+                        } else {
+                            format!("`{}` ({})", v.alias, v.parameter)
+                        }
+                    })
+                    .collect();
+                parts.push(format!("{}: {}", w.variants, list.join(", ")));
+            }
+            if let Some(n) = &a.note {
+                parts.push(n.get(lang).trim_end_matches('.').to_string());
+            }
+            let refs: Vec<String> = a
+                .sources
+                .iter()
+                .map(|id| {
+                    let src = &c.sources[id];
+                    format!("[{}]({})", short_title(&src.title), src.url)
+                })
+                .collect();
+            parts.push(format!("{}: {}", w.sources, refs.join(", ")));
+            let _ = writeln!(s, "- **{}**. {}.", a.name, parts.join(". "));
+        }
+        let _ = writeln!(s);
+    }
+    let _ = writeln!(s, "## {}\n", w.sources);
+    let _ = writeln!(s, "| {} | {} |\n|---|---|", w.document, w.consulted);
+    for src in c.sources.values() {
+        let _ = writeln!(s, "| [{}]({}) | {} |", src.title, src.url, src.consulted);
+    }
+    s
 }

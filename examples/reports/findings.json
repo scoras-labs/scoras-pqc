@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T02:23:02Z",
+  "generated_at": "2026-12-07T02:46:29Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -21,7 +21,7 @@
       "low": 1,
       "info": 1
     },
-    "duration_seconds": 0.168
+    "duration_seconds": 0.19
   },
   "findings": [
     {
@@ -36,9 +36,11 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "key-establishment"
+        "primitive": "key-establishment",
+        "algorithm": "X25519"
       },
       "quantum_status": "vulnerable",
+      "classical_status": "acceptable",
       "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
       "deadline": {
         "deprecated_after": 2030,
@@ -80,9 +82,11 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "key-establishment"
+        "primitive": "key-establishment",
+        "algorithm": "X25519"
       },
       "quantum_status": "vulnerable",
+      "classical_status": "acceptable",
       "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
       "deadline": {
         "deprecated_after": 2030,
@@ -124,9 +128,11 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "key-establishment"
+        "primitive": "key-establishment",
+        "algorithm": "X25519"
       },
       "quantum_status": "vulnerable",
+      "classical_status": "acceptable",
       "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
       "deadline": {
         "deprecated_after": 2030,
@@ -213,7 +219,8 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "key-establishment"
+        "primitive": "key-establishment",
+        "algorithm": "ECDH"
       },
       "quantum_status": "vulnerable",
       "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
@@ -383,7 +390,8 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "hash"
+        "primitive": "hash",
+        "algorithm": "MD5"
       },
       "quantum_status": "weakened",
       "classical_status": "broken",
@@ -443,7 +451,8 @@
       "detection": "pattern",
       "context": "production",
       "asset": {
-        "primitive": "protocol"
+        "primitive": "protocol",
+        "algorithm": "TLS 1.0"
       },
       "classical_status": "deprecated",
       "replacement": "TLS 1.3 (TLS 1.2 at minimum)",

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Generated | 2026-12-07T02:23:02Z |
+| Generated | 2026-12-07T02:46:38Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Endpoints | 2 |
 | Reachable | 2 |

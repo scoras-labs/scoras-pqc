@@ -15,8 +15,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::catalog;
 use crate::model::{Category, Context, Finding, Severity};
+use crate::{algorithms, catalog};
 use rules::LINE_RULES;
 use walk::{Candidate, FileKind};
 
@@ -205,6 +205,13 @@ fn scan_line(c: &Candidate, line_no: usize, line: &str, out: &mut Vec<Finding>) 
             None => redact::snippet(line),
         };
         let mut f = meta.finding(evidence);
+        if rule.names_algorithm
+            && let Some(p) = meta.primitive
+            && let Some(m) = rule.re.find(line)
+            && let Some(a) = algorithms::resolve_match(line, m.start(), m.end(), p)
+        {
+            a.apply(&mut f);
+        }
         f.category = category;
         f.severity = severity;
         f.file = Some(c.rel.clone());
@@ -273,6 +280,63 @@ mod tests {
         assert_eq!(f[0].category, Category::SecretInTest);
         assert_eq!(f[0].severity, Severity::Low);
         assert_eq!(f[0].rule, "hardcoded-secret");
+    }
+
+    #[test]
+    fn matched_algorithm_brings_its_classification() {
+        use crate::model::{ClassicalStatus, QuantumStatus};
+        let asset = |f: &Finding| {
+            let a = f.asset.as_ref().unwrap();
+            (a.algorithm.clone().unwrap_or_default(), a.parameter.clone())
+        };
+        let f = run(
+            "src/sign.py",
+            FileKind::Code,
+            r#"jwt.encode(p, k, algorithm="ES256")"#,
+        );
+        assert_eq!(f[0].rule, "ecdsa-eddsa-dsa");
+        assert_eq!(
+            asset(&f[0]),
+            ("ECDSA".into(), Some("P-256 with SHA-256".into()))
+        );
+        let f = run("src/h.py", FileKind::Code, "h = hashlib.sha1(data)\n");
+        assert_eq!(asset(&f[0]), ("SHA-1".into(), None));
+        assert_eq!(f[0].classical_status, Some(ClassicalStatus::Broken));
+        let f = run(
+            "src/C.java",
+            FileKind::Code,
+            r#"Cipher c = Cipher.getInstance("DESede/CBC/PKCS5Padding");"#,
+        );
+        assert_eq!(asset(&f[0]).0, "3DES");
+        // DSA: retired already, so no IR 8547 deadline; the rule default has one.
+        let f = run("deploy.sh", FileKind::Code, "ssh-keygen -t dsa -f id_dsa\n");
+        assert_eq!(asset(&f[0]).0, "DSA");
+        assert_eq!(f[0].classical_status, Some(ClassicalStatus::Deprecated));
+        assert!(f[0].deadline.is_none());
+        // An API name from the catalog.
+        let f = run(
+            "src/kex.js",
+            FileKind::Code,
+            "const dh = crypto.createDiffieHellmanGroup('modp14');\n",
+        );
+        assert_eq!(asset(&f[0]).0, "DH");
+        // No catalog name in the match: the rule's generic classification.
+        let f = run(
+            "ssh_config",
+            FileKind::Code,
+            "kex = 'diffie-hellman-group15-sha512'\n",
+        );
+        assert_eq!(f[0].rule, "ecdh-dh");
+        assert!(f[0].asset.as_ref().unwrap().algorithm.is_none());
+        assert_eq!(f[0].quantum_status, Some(QuantumStatus::Vulnerable));
+        assert!(f[0].deadline.is_some());
+        // Rules about secrets never look names up.
+        let f = run(
+            "src/sec.py",
+            FileKind::Code,
+            r#"password = "S3cr3tValue99xyz""#,
+        );
+        assert!(f[0].asset.as_ref().unwrap().algorithm.is_none(), "{f:?}");
     }
 
     #[test]

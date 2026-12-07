@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::catalog;
 use crate::model::{Finding, Primitive};
+use crate::{algorithms, catalog};
 
 /// Days before expiry that trigger `tls-certificate-expiring`.
 pub const EXPIRY_WARNING_DAYS: i64 = 30;
@@ -160,13 +160,23 @@ fn finding(rule: &str, s: &HostSummary, evidence: String) -> Finding {
     f.host = Some(s.host.clone());
     f.port = Some(s.port);
     // The probe measured the asset: record the negotiated group, or the
-    // certificate key for certificate findings.
-    let measured = match f.asset.as_ref().map(|a| a.primitive) {
+    // certificate key for certificate findings. A group in the algorithm
+    // catalog brings its classification (X25519, secp256r1 as ECDH P-256).
+    let primitive = f.asset.as_ref().map(|a| a.primitive);
+    let measured = match primitive {
         Some(Primitive::KeyEstablishment) => &s.key_exchange,
         Some(Primitive::Certificate) => &s.cert_key,
         _ => "",
     };
-    if let Some(asset) = f.asset.as_mut()
+    let group = match primitive {
+        Some(Primitive::KeyEstablishment) => {
+            algorithms::lookup(measured, Primitive::KeyEstablishment)
+        }
+        _ => None,
+    };
+    if let Some(a) = group {
+        a.apply(&mut f);
+    } else if let Some(asset) = f.asset.as_mut()
         && !measured.is_empty()
     {
         asset.algorithm = Some(measured.to_string());
