@@ -1,10 +1,17 @@
 <div align="center">
 
 <h1>
-  <a href="https://scoras.com.br"><img src="assets/brand/readme-banner.png" alt="Scoras PQC, by Scoras Digital: post-quantum readiness scanner for code and TLS endpoints" width="100%"></a>
+  <a href="https://scoras.com.br">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-banner-dark.png">
+      <img src="assets/brand/readme-banner-light.png" alt="Scoras PQC, by Scoras Digital: cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints" width="100%">
+    </picture>
+  </a>
 </h1>
 
-One static Rust binary. Read-only, offline, and aligned with NIST FIPS 203, 204, 205 and IR 8547.
+**Cryptographic inventory and post-quantum readiness** for source code,
+configuration files and live TLS endpoints.<br>
+One static Rust binary: read-only, offline, and aligned with NIST FIPS 203, 204, 205 and IR 8547.
 
 [![CI](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml/badge.svg)](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-4400A5.svg)](LICENSE)
@@ -32,11 +39,23 @@ algorithms after 2030 and disallows them after 2035, and why ML-KEM (FIPS 203)
 and the hybrid key exchange `X25519MLKEM768` are already deployed in browsers,
 CDNs and TLS libraries.
 
-**Scoras PQC tells you where you stand.** It inventories a source tree for
-quantum-vulnerable and weak cryptography, and probes TLS endpoints the way a
-current browser does to see whether they negotiate the hybrid post-quantum key
-exchange. Every finding comes with a migration priority, a remediation and the
-NIST reference behind it.
+**Scoras PQC tells you where you stand.** In a source tree, it finds:
+
+- quantum-vulnerable public-key cryptography: RSA, elliptic curves and
+  Diffie-Hellman, in code and in server configuration;
+- weak or legacy ciphers, modes and hashes: DES and 3DES, RC4, ECB, MD5, SHA-1,
+  and CBC or CTR encryption without a MAC;
+- hard-coded secrets, private keys, cloud access keys, keys and nonces;
+- insecure TLS settings: certificate verification turned off, legacy protocol
+  versions, and configuration that rules out the hybrid key exchange;
+- weak randomness, and post-quantum claims with no real implementation behind
+  them;
+- the post-quantum cryptography you already use, so progress is visible too.
+
+On live TLS endpoints, it connects the way a current browser does and reports
+whether the server agrees on the hybrid `X25519MLKEM768` key exchange, along
+with the certificate's key, signature algorithm and expiry. Every finding comes
+with a migration priority, a remediation and the NIST reference behind it.
 
 It is a scanner, not a cryptographic library: it never implements, changes or
 "fixes" cryptography.
@@ -107,6 +126,7 @@ hybrid and a local classic server, are in [`examples/reports/`](examples/reports
 ## How it works
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#4400A5', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#4400A5', 'lineColor': '#8F66C9', 'clusterBkg': '#F4F0FA', 'clusterBorder': '#4400A5', 'titleColor': '#4400A5', 'edgeLabelBackground': '#4400A5'}}}%%
 flowchart LR
     subgraph SCAN["scoras-pqc scan (read-only, offline)"]
         direction TB

@@ -4,13 +4,14 @@
 |---|---|
 | `scoras-digital-logo-light.png` | Logo for light backgrounds |
 | `scoras-digital-logo-dark.png` | Logo for dark backgrounds |
-| `readme-banner.png` | README header (English) |
-| `readme-banner-pt.png` | README header (Portuguese) |
+| `readme-banner-dark.png`, `readme-banner-light.png` | README header (English), for dark and light themes |
+| `readme-banner-dark-pt.png`, `readme-banner-light-pt.png` | README header (Portuguese), for dark and light themes |
 | `../social-preview.png` | Repository social preview (1280×640) |
 
-Brand color: Scoras purple `#4400A5`. The banners and the social preview combine
-the logo, the brand purple and the geometric elements of the Scoras Digital
-brand kit.
+Brand palette: Scoras purple `#4400A5`, black `#000000`, white `#FFFFFF` and
+light grey `#E5E5E5`. The banners and the social preview use the Scoras Digital
+logo and the geometric elements of the brand kit in solid Scoras purple, on
+black or white.
 
 ## Terms of use
 

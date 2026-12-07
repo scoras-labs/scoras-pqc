@@ -1,10 +1,17 @@
 <div align="center">
 
 <h1>
-  <a href="https://scoras.com.br"><img src="../../assets/brand/readme-banner-pt.png" alt="Scoras PQC, da Scoras Digital: scanner de prontidão pós-quântica para código e endpoints TLS" width="100%"></a>
+  <a href="https://scoras.com.br">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/readme-banner-dark-pt.png">
+      <img src="../../assets/brand/readme-banner-light-pt.png" alt="Scoras PQC, da Scoras Digital: inventário criptográfico e prontidão pós-quântica para código, configuração e endpoints TLS" width="100%">
+    </picture>
+  </a>
 </h1>
 
-Um único binário Rust estático. Só leitura, offline, alinhado ao NIST FIPS 203,
+**Inventário criptográfico e prontidão pós-quântica** para código-fonte,
+arquivos de configuração e endpoints TLS em produção.<br>
+Um único binário Rust estático: só leitura, offline, alinhado ao NIST FIPS 203,
 204, 205 e IR 8547.
 
 [English](../../README.md) ·
@@ -30,11 +37,25 @@ deprecia esses algoritmos depois de 2030 e os proíbe depois de 2035, e por isso
 o ML-KEM (FIPS 203) e a troca híbrida `X25519MLKEM768` já estão em navegadores,
 CDNs e bibliotecas TLS.
 
-**O Scoras PQC mostra onde você está.** Ele faz o inventário de um repositório
-em busca de criptografia vulnerável ao quântico e de criptografia fraca, e testa
-endpoints TLS como um navegador atual faz, para ver se negociam a troca de
-chaves híbrida pós-quântica. Cada achado vem com prioridade de migração,
-recomendação e a referência do NIST.
+**O Scoras PQC mostra onde você está.** Num repositório, ele encontra:
+
+- criptografia de chave pública vulnerável ao quântico: RSA, curvas elípticas e
+  Diffie-Hellman, no código e na configuração de servidores;
+- cifras, modos e hashes fracos ou legados: DES e 3DES, RC4, ECB, MD5, SHA-1, e
+  cifragem CBC ou CTR sem MAC;
+- segredos, chaves privadas, chaves de acesso a nuvem, chaves e nonces fixos no
+  código;
+- TLS inseguro: verificação de certificado desligada, versões antigas do
+  protocolo e configuração que impede a troca de chaves híbrida;
+- aleatoriedade fraca e alegações de criptografia pós-quântica sem
+  implementação real por trás;
+- a criptografia pós-quântica que você já usa, para que o avanço também
+  apareça.
+
+Em endpoints TLS em produção, ele se conecta como um navegador atual e informa
+se o servidor aceita a troca de chaves híbrida `X25519MLKEM768`, junto com a
+chave, o algoritmo de assinatura e a validade do certificado. Cada achado vem
+com prioridade de migração, recomendação e a referência do NIST.
 
 É um scanner, não uma biblioteca criptográfica: não implementa, não altera e não
 "conserta" criptografia.
