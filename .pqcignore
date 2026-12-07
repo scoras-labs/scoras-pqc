@@ -7,3 +7,8 @@ src/catalog.rs
 src/scan/rules.rs
 src/scan/file_rules.rs
 examples/reports/
+# The algorithm catalog and its loader list every algorithm name and alias;
+# the certificate describer maps OIDs to algorithm names.
+catalog/algorithms.toml
+src/algorithms.rs
+src/tls/cert.rs
