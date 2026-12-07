@@ -171,11 +171,23 @@ fn reports_are_written_and_secrets_never_leak() {
         .find(|f| f["rule"] == "rsa" && f["file"] == "src/crypto.py")
         .unwrap();
     assert_eq!(rsa["family"], "pqc.key-establishment");
-    assert_eq!(rsa["confidence"], "medium");
-    assert_eq!(rsa["detection"], "pattern");
+    // The import resolves the call in the syntax tree: high confidence and
+    // the key size from the call.
+    assert_eq!(rsa["confidence"], "high");
+    assert_eq!(rsa["detection"], "ast");
     assert_eq!(rsa["context"], "production");
     assert_eq!(rsa["asset"]["primitive"], "key-establishment");
     assert_eq!(rsa["asset"]["algorithm"], "RSA");
+    assert_eq!(rsa["asset"]["parameter"], "RSA-2048");
+    // `hashlib` is never imported in that file: the pattern finding stays.
+    let md5 = j["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "weak-hash" && f["file"] == "src/crypto.py")
+        .unwrap();
+    assert_eq!(md5["confidence"], "medium");
+    assert_eq!(md5["detection"], "pattern");
     assert_eq!(rsa["quantum_status"], "vulnerable");
     assert_eq!(rsa["deadline"]["disallowed_after"], 2035);
     assert_eq!(rsa["deadline"]["source"], "NIST IR 8547");

@@ -10,6 +10,16 @@ is removed or its meaning changes.
 
 ### Added
 
+- Syntax-tree detection for Python (tree-sitter). Calls to `cryptography`,
+  `pycryptodome`, `pycryptodomex` and `hashlib`, resolved through the file's
+  imports and aliases, are reported with confidence `high` and the new
+  `detection` value `ast`, with the key size, curve or hash name read from the
+  call (`asset.parameter`, such as `RSA-2048`, `P-384` or `OAEP with
+  SHA-256`); RSA padding objects passed to `encrypt` or `sign` are found even
+  when the key is loaded rather than generated. Algorithm names in
+  Python comments and docstrings are no longer reported; secrets still are.
+  Files that do not parse keep the pattern findings. The JSON Schemas list
+  `ast`.
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T03:36:09Z |
+| Generated | 2026-12-07T04:26:49Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
@@ -15,7 +15,7 @@
 | Baseline | none |
 | .gitignore | applied (Git repository) |
 | Configuration file | none |
-| Duration | 0.20 s |
+| Duration | 0.19 s |
 
 ## Summary
 
@@ -54,7 +54,7 @@ Every algorithm the findings name, in all contexts, post-quantum and hybrid firs
 |---|---|---|---|---:|---:|
 | X25519MLKEM768 | `key-establishment` | hybrid | – | 1 | 1 |
 | ECDH | `key-establishment` | vulnerable | – | 1 | 1 |
-| RSA | `key-establishment` | vulnerable | – | 1 | 1 |
+| RSA | `key-establishment` | vulnerable | RSA-2048 | 1 | 1 |
 | X25519 | `key-establishment` | vulnerable | – | 3 | 2 |
 | MD5 | `hash` | weakened | – | 1 | 1 |
 | ECB | `cipher-mode` | – | – | 1 | 1 |
@@ -66,14 +66,14 @@ Every algorithm the findings name, in all contexts, post-quantum and hybrid firs
 |---|---|---|---|---|---|
 | High | Medium | Quantum-vulnerable cryptography | `ecdh-dh` | `config/nginx.conf:5` | `ssl_ecdh_curve X25519:prime256v1;` |
 | High | Medium | Quantum-vulnerable cryptography | `ecdh-dh` | `src/pqc_ready.py:2` | `from cryptography.hazmat.primitives.asymmetric import x25519` |
-| High | Medium | Quantum-vulnerable cryptography | `ecdh-dh` | `src/pqc_ready.py:5` | `return x25519.X25519PrivateKey.generate()` |
-| High | Medium | Quantum-vulnerable cryptography | `rsa` | `src/session.py:9` | `server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)` |
-| High | Medium | Quantum-vulnerable cryptography | `ecdh-dh` | `src/session.py:13` | `return private_key.exchange(ec.ECDH(), peer_public_key)` |
+| High | High | Quantum-vulnerable cryptography | `ecdh-dh` | `src/pqc_ready.py:5` | `return x25519.X25519PrivateKey.generate()` |
+| High | High | Quantum-vulnerable cryptography | `rsa` | `src/session.py:9` | `server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)` |
+| High | High | Quantum-vulnerable cryptography | `ecdh-dh` | `src/session.py:13` | `return private_key.exchange(ec.ECDH(), peer_public_key)` |
 | High | Medium | Secrets | `hardcoded-secret` | `src/session.py:30` | `PAYMENTS_API_KEY = [REDACTED]` |
-| High | Medium | Weak or legacy algorithms | `ecb-mode` | `src/session.py:20` | `return AES.new(key, AES.MODE_ECB).encrypt(data)` |
+| High | High | Weak or legacy algorithms | `ecb-mode` | `src/session.py:20` | `return AES.new(key, AES.MODE_ECB).encrypt(data)` |
 | High | Medium | TLS and SSH configuration | `tls-verification-disabled` | `src/session.py:27` | `return requests.get(url, verify=False, timeout=10)` |
 | Medium | Medium | TLS and SSH configuration | `pqc-blocked-by-config` | `config/nginx.conf:5` | `ssl_ecdh_curve X25519:prime256v1;` |
-| Medium | Medium | Weak or legacy algorithms | `weak-hash` | `src/session.py:17` | `return hashlib.md5(password.encode()).hexdigest()` |
+| Medium | High | Weak or legacy algorithms | `weak-hash` | `src/session.py:17` | `return hashlib.md5(password.encode()).hexdigest()` |
 | Medium | Low | Unverified post-quantum claims | `fake-pqc` | `src/pqc_ready.py` | `names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call` |
 | Medium | Medium | TLS and SSH configuration | `tls-legacy-version` | `config/nginx.conf:3` | `ssl_protocols TLSv1 TLSv1.1 TLSv1.2;` |
 | Medium | Low | Weak randomness | `weak-randomness` | `src/session.py:23` | `session_token = "".join(random.choice("abcdef0123456789") for _ in range(32))` |

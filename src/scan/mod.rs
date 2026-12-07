@@ -5,6 +5,7 @@
 //! whole-file rules and secret redaction. Read-only and offline: it never
 //! modifies the target and never opens a network connection.
 
+pub mod ast;
 pub mod cfg_test;
 pub mod file_rules;
 pub mod redact;
@@ -221,6 +222,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     } else {
         Vec::new()
     };
+    let first = out.len();
     for (n, line) in text.lines().enumerate() {
         if line.len() > MAX_LINE_BYTES {
             continue;
@@ -232,6 +234,17 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
             context
         };
         scan_line(c, line_context, line_no, line, out);
+    }
+    // A language with a syntax detector: calls resolved from the tree take
+    // over the pattern findings on their line, and names in comments drop.
+    if c.kind == FileKind::Code
+        && let Some(detector) = ast::detector_for(&c.rel)
+        && ast::worth_parsing(detector, text, &out[first..])
+        && let Some(analysis) = detector.analyze(&c.rel, text, context)
+    {
+        let mut found = out.split_off(first);
+        ast::merge(text, &mut found, analysis);
+        out.append(&mut found);
     }
     // Whole-file heuristics are about claims in application code; test code
     // routinely names algorithms without calling them, so it is left out.
@@ -263,16 +276,23 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     }
 }
 
-fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &mut Vec<Finding>) {
-    // Any secret on the line forces redacted evidence for every finding on it,
-    // so a non-secret rule can never echo a secret that shares its line.
+/// The evidence for a finding on `line`: the line itself, shortened, or with
+/// the secret redacted when any secret rule matches it, so a non-secret rule
+/// can never echo a secret that shares its line.
+pub(crate) fn line_evidence(kind: FileKind, line: &str) -> String {
     let secret_span = LINE_RULES
         .iter()
-        .filter(|r| r.redact && r.scope.applies(c.kind))
+        .filter(|r| r.redact && r.scope.applies(kind))
         .filter_map(|r| r.re.find(line))
         .map(|m| (m.start(), m.end()))
         .min();
+    match secret_span {
+        Some((s, e)) => redact::redact(line, s, e),
+        None => redact::snippet(line),
+    }
+}
 
+fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &mut Vec<Finding>) {
     let mut seen: Vec<Category> = Vec::new();
     for rule in LINE_RULES.iter() {
         if !rule.scope.applies(c.kind) {
@@ -295,11 +315,7 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
             continue;
         }
         seen.push(category);
-        let evidence = match secret_span {
-            Some((s, e)) => redact::redact(line, s, e),
-            None => redact::snippet(line),
-        };
-        let mut f = meta.finding(evidence);
+        let mut f = meta.finding(line_evidence(c.kind, line));
         if rule.names_algorithm
             && let Some(m) = rule.re.find(line)
             && let Some(a) = algorithms::resolve_match(line, m.start(), m.end(), meta.primitive)
@@ -366,6 +382,63 @@ mod tests {
         let mut out = Vec::new();
         scan_text(&cand(rel, kind), text, &mut out);
         out
+    }
+
+    fn rules(f: &[Finding]) -> Vec<(&str, usize, crate::model::Detection)> {
+        f.iter()
+            .map(|f| (f.rule.as_str(), f.line.unwrap_or(0), f.detection))
+            .collect()
+    }
+
+    #[test]
+    fn python_calls_resolved_from_the_tree_replace_the_pattern() {
+        use crate::model::{Confidence, Detection};
+        let f = run(
+            "src/keys.py",
+            FileKind::Code,
+            "from Crypto.PublicKey import RSA\nkey = RSA.generate(1024)\n",
+        );
+        assert_eq!(rules(&f), [("rsa", 2, Detection::Ast)]);
+        assert_eq!(f[0].confidence, Confidence::High);
+        let asset = f[0].asset.as_ref().unwrap();
+        assert_eq!(asset.parameter.as_deref(), Some("RSA-1024"));
+        assert_eq!(f[0].evidence, "key = RSA.generate(1024)");
+    }
+
+    #[test]
+    fn python_comments_and_docstrings_are_not_uses() {
+        let src = "\"\"\"Replaces the md5 digests of the old version.\"\"\"\nimport hashlib\n\n# was: hashlib.md5(body)\nh = hashlib.sha256(body)  # not sha1\n";
+        assert!(run("src/digest.py", FileKind::Code, src).is_empty());
+        // The same lines in a language without a syntax detector keep the
+        // pattern findings.
+        assert!(!run("src/digest.rb", FileKind::Code, src).is_empty());
+    }
+
+    #[test]
+    fn python_secrets_in_comments_are_kept() {
+        let f = run(
+            "src/app.py",
+            FileKind::Code,
+            "import os\n# API_KEY = \"q81JmVb20pLx7Rk4TsW\"\n",
+        );
+        assert_eq!(
+            rules(&f),
+            [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
+        );
+        assert!(!f[0].evidence.contains("q81JmVb20pLx7Rk4TsW"));
+    }
+
+    #[test]
+    fn python_that_does_not_parse_keeps_the_patterns() {
+        let f = run(
+            "src/old.py",
+            FileKind::Code,
+            "# uses md5\ndef broken(:\n    pass\n",
+        );
+        assert_eq!(
+            rules(&f),
+            [("weak-hash", 1, crate::model::Detection::Pattern)]
+        );
     }
 
     #[test]

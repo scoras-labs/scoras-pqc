@@ -101,7 +101,7 @@
           "properties": {
             "category": "quantum-vulnerable",
             "classical_status": "acceptable",
-            "confidence": "medium",
+            "confidence": "high",
             "context": "production",
             "quantum_status": "vulnerable",
             "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
@@ -133,7 +133,7 @@
           },
           "properties": {
             "category": "quantum-vulnerable",
-            "confidence": "medium",
+            "confidence": "high",
             "context": "production",
             "quantum_status": "vulnerable",
             "replacement": "ML-KEM-768 (FIPS 203) for key establishment; ML-DSA-65 (FIPS 204) for signatures",
@@ -165,7 +165,7 @@
           },
           "properties": {
             "category": "quantum-vulnerable",
-            "confidence": "medium",
+            "confidence": "high",
             "context": "production",
             "quantum_status": "vulnerable",
             "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
@@ -228,7 +228,7 @@
           "properties": {
             "category": "weak-algorithm",
             "classical_status": "broken",
-            "confidence": "medium",
+            "confidence": "high",
             "context": "production",
             "replacement": "An AEAD: AES-256-GCM or ChaCha20-Poly1305",
             "severity": "high"
@@ -322,7 +322,7 @@
           "properties": {
             "category": "weak-algorithm",
             "classical_status": "broken",
-            "confidence": "medium",
+            "confidence": "high",
             "context": "production",
             "quantum_status": "weakened",
             "replacement": "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords",

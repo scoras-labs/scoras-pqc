@@ -43,7 +43,7 @@ flowchart TB
     main --> ignore["ignore.rs<br/>.pqcignore"]
     main --> output
     subgraph lib["library crate scoras_pqc"]
-        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs"]
+        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees)"]
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
         output["output/<br/>md.rs · json.rs · csv.rs · svg.rs"]
         catalog["catalog.rs<br/>rule metadata, NIST refs, en/pt text"]
@@ -77,6 +77,8 @@ flowchart TB
 | `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |
 | `scan/file_rules.rs` | Whole-file rules: `fake-pqc` and `cbc-ctr-without-mac`. |
 | `scan/redact.rs` | Keeps the name, drops the value: `API_KEY = [REDACTED]`. |
+| `scan/ast/mod.rs` | The `Detector` trait, the choice of detector by extension, and the merge of syntax-tree findings with the pattern findings of a file. |
+| `scan/ast/python.rs` | Python: imports to module paths, calls to `cryptography`, `pycryptodome` and `hashlib` mapped to catalog rules and algorithms, literal parameters. Its tree-sitter queries are in `queries/python.scm`. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
 | `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |
@@ -110,10 +112,14 @@ flowchart TD
     K -->|yes| H1
     K -->|no| L[Decode as UTF-8, lossy]
     L --> M[Evaluate every line<br/>see next diagram]
+    M --> M1{syntax detector for<br/>the language, and worth parsing?}
+    M1 -->|yes| M2[Parse; merge the tree findings<br/>see Syntax trees]
+    M1 -->|no| P
+    M2 --> P
     L --> N{code file and<br/>not a test path?}
     N -->|yes| O[Whole-file rules<br/>fake-pqc, cbc-ctr-without-mac]
     N -->|no| P
-    M --> P[Collect findings]
+    P[Collect findings]
     O --> P
     P --> Q[Sort by priority]
     Q --> R[Apply rule: and file:line entries<br/>count suppressed]
@@ -156,6 +162,32 @@ on that line uses the redacted evidence, so a secret cannot leak through another
 rule's snippet. Second, a line reports at most one finding per category, so
 `ssl_ecdh_curve X25519:prime256v1;` yields one quantum-vulnerable finding and
 one configuration finding, not four.
+
+## Syntax trees
+
+For the languages that have a detector (Python today), the file is also parsed
+with tree-sitter after the line rules ran. A file is parsed only when it names
+a library the detector maps or has a pattern finding about code; files that do
+not parse cleanly, or exceed 2 MB, keep the pattern findings unchanged.
+
+```mermaid
+flowchart TD
+    A[Pattern findings of the file] --> B[Parse; queries collect imports,<br/>calls, comments and docstrings]
+    B --> C[Bind local names to module paths<br/>import a.b as c · from a import b as c]
+    C --> D{call resolves to<br/>a mapped API?}
+    D -->|yes| E[Finding: catalog rule and algorithm,<br/>literal parameters, confidence high,<br/>detection ast]
+    D -->|no| F[ignored: the pattern<br/>finding, if any, stays]
+    E --> G[Replaces the pattern finding of<br/>the same category on that line]
+    A --> H{about code, and the match<br/>is in a comment or docstring?}
+    H -->|yes| I[dropped]
+    H -->|no| J[kept]
+```
+
+The tree findings reuse the pattern rule ids and build their evidence the same
+way, so fingerprints, baselines and `.pqcignore` entries keep working when a
+finding moves from `pattern` to `ast`. The map from resolved calls to rules is
+data in each language module (`SPECS` in `scan/ast/python.rs`); a test checks
+that every entry names an algorithm of the catalog.
 
 ## The `tls` pipeline
 
@@ -363,6 +395,7 @@ report apart from timestamps and durations.
 |---|---|
 | `clap` | Command-line parsing with derive, help and validation. |
 | `regex` | The rule engine. Linear-time matching, no backtracking blow-ups on hostile input. |
+| `tree-sitter`, `tree-sitter-python` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
 | `walkdir` | Portable directory walk with pruning. |
 | `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
 | `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |
@@ -381,7 +414,7 @@ and advisories again with `cargo-audit`. The crate forbids `unsafe` code
 
 | Decision | Reason |
 |---|---|
-| Regular expressions per line, not a parser per language | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. Semantic depth is left to dedicated tools (roadmap: optional integration with an external data-flow analyzer). |
+| Regular expressions per line, with syntax trees on top where they pay | One engine covers 60+ file types and configuration formats; precision comes from `unless` patterns and fixtures. For languages with a detector, a syntax tree resolves calls through imports, reads literal parameters and tells code from comments, while the patterns stay as the fallback. Data flow is left to dedicated tools (roadmap: optional integration with an external data-flow analyzer). |
 | Severity = migration priority | Teams need an order of work. Exploitability depends on context the scanner cannot see. |
 | Rule metadata in one catalog | Reports, JSON, CSV and the generated `docs/RULES.md` cannot disagree; a test fails if the docs drift. |
 | Algorithms as data, not code | `catalog/algorithms.toml` holds names, aliases, statuses, replacements, deadlines and the official source behind each, with the date it was consulted. Reviewing a classification means reading one file; the loader rejects duplicate aliases, unknown sources and inconsistent statuses. |
@@ -403,10 +436,15 @@ and advisories again with `cargo-audit`. The crate forbids `unsafe` code
    known-benign contexts, and unit tests with positive and negative lines.
 3. Add `tests/fixtures/rules/<id>/positive.<ext>` and `negative.<ext>`; use file
    types the scanner reads. `tests/rule_fixtures.rs` enforces both.
-4. Regenerate the rule reference:
+4. To recognize a library API in a language with a syntax detector, add an
+   entry to `SPECS` in `src/scan/ast/<language>.rs` (resolved call, rule id,
+   catalog algorithm, parameter to read) and a unit test with a resolved call,
+   an unresolved name and a comment. `queries/<language>.scm` changes only for
+   a new syntax shape.
+5. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
-5. Run the four gates: `cargo build`, `cargo test`,
+6. Run the four gates: `cargo build`, `cargo test`,
    `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`
    (or `scripts/check.sh`).
-6. Scan a few real repositories and look for false positives before opening the
+7. Scan a few real repositories and look for false positives before opening the
    pull request.

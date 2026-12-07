@@ -143,16 +143,20 @@ pub enum Detection {
     /// A text pattern in source or configuration (line or whole-file rule).
     #[default]
     Pattern,
+    /// A call to a known cryptographic API, found in the syntax tree of a
+    /// supported language and resolved through the file's imports.
+    Ast,
     /// A live TLS handshake.
     Network,
 }
 
 impl Detection {
-    pub const ALL: [Detection; 2] = [Self::Pattern, Self::Network];
+    pub const ALL: [Detection; 3] = [Self::Pattern, Self::Ast, Self::Network];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Pattern => "pattern",
+            Self::Ast => "ast",
             Self::Network => "network",
         }
     }

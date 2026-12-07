@@ -1003,7 +1003,7 @@ mod tests {
     fn confidence_follows_the_detection_method() {
         for r in RULES {
             match r.detection {
-                // A measured handshake is the only high-confidence method today.
+                // A measured handshake is the only high-confidence rule.
                 Detection::Network => {
                     assert!(r.id.starts_with("tls-"), "{}", r.id);
                     assert_eq!(r.confidence, Confidence::High, "{}", r.id);
@@ -1012,6 +1012,9 @@ mod tests {
                 Detection::Pattern => {
                     assert_ne!(r.confidence, Confidence::High, "{}", r.id);
                 }
+                // A syntax-tree finding reuses a pattern rule and raises its
+                // confidence per finding; no rule is defined as `ast`.
+                Detection::Ast => panic!("{}: no catalog rule is `ast`", r.id),
             }
         }
     }
