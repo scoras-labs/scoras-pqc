@@ -34,6 +34,8 @@ pub struct ScanOptions<'a> {
     pub keep_path: &'a (dyn Fn(&str) -> bool + Sync),
     /// Worker threads; 0 means "number of CPUs".
     pub threads: usize,
+    /// Apply `.gitignore` files inside a Git repository (see `walk`).
+    pub gitignore: bool,
 }
 
 impl Default for ScanOptions<'_> {
@@ -42,6 +44,7 @@ impl Default for ScanOptions<'_> {
             skip_rel: Vec::new(),
             keep_path: &|_| true,
             threads: 0,
+            gitignore: true,
         }
     }
 }
@@ -53,10 +56,24 @@ pub struct ScanResult {
     pub files_scanned: usize,
     /// Files skipped as too large, unreadable or binary.
     pub files_skipped: usize,
-    /// Files excluded by `keep_path` (`.pqcignore` globs); never read.
+    /// Files excluded by `keep_path` (ignore-file globs); never read.
     pub files_ignored: usize,
+    /// Whether `.gitignore` files took part in the walk.
+    pub gitignore: Gitignore,
     pub findings: Vec<Finding>,
     pub duration: Duration,
+}
+
+/// How `.gitignore` files took part in a scan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gitignore {
+    /// The root is inside a Git repository and `.gitignore` was applied.
+    Applied,
+    /// The root is not inside a Git repository, so `.gitignore` has no
+    /// effect (as in Git).
+    NoRepository,
+    /// Turned off (`--no-gitignore`).
+    Disabled,
 }
 
 /// Errors that stop a scan before it starts.
@@ -94,7 +111,7 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
         }
         k
     };
-    let (candidates, walk_skipped) = walk::collect(root, &opts.skip_rel, &keep);
+    let (candidates, walk_skipped) = walk::collect(root, &opts.skip_rel, &keep, opts.gitignore);
 
     let threads = match opts.threads {
         0 => std::thread::available_parallelism().map_or(4, |n| n.get()),
@@ -141,6 +158,11 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
         files_scanned: scanned.into_inner(),
         files_skipped: skipped.into_inner(),
         files_ignored: ignored.into_inner(),
+        gitignore: match (opts.gitignore, walk::in_git_repository(root)) {
+            (false, _) => Gitignore::Disabled,
+            (true, true) => Gitignore::Applied,
+            (true, false) => Gitignore::NoRepository,
+        },
         findings,
         duration: started.elapsed(),
     })

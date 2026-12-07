@@ -249,6 +249,44 @@ fn fail_on_sets_the_exit_code() {
 }
 
 #[test]
+fn ignore_file_has_two_accepted_names() {
+    let t = Tree::new("altname");
+    std::fs::write(t.root().join(".scoras-pqcignore"), "legacy/\n").unwrap();
+    assert_eq!(code(&t.scan(&["-q", "--format", "json"])), 0);
+    assert_eq!(t.json()["summary"]["files_ignored"], 1);
+    assert!(!t.rules_at().iter().any(|r| r.ends_with("@legacy/old.py")));
+    // Both names at once is ambiguous: refuse instead of picking one.
+    std::fs::write(t.root().join(".pqcignore"), "src/\n").unwrap();
+    let o = t.scan(&["-q"]);
+    assert_eq!(code(&o), 2);
+    assert!(String::from_utf8_lossy(&o.stderr).contains("keep one"));
+    assert_eq!(code(&t.scan(&["-q", "--no-ignore"])), 0);
+}
+
+#[test]
+fn gitignore_is_respected_unless_disabled() {
+    let t = Tree::new("gitignore");
+    let md = || std::fs::read_to_string(t.out().join("report.md")).unwrap();
+    std::fs::write(t.root().join(".gitignore"), "legacy/\n").unwrap();
+    // Outside a Git repository, .gitignore does not apply (as in Git).
+    assert_eq!(code(&t.scan(&["-q", "--format", "json,md"])), 0);
+    assert!(t.rules_at().iter().any(|r| r.ends_with("@legacy/old.py")));
+    assert_eq!(t.json()["summary"]["gitignore_applied"], false);
+    assert!(md().contains("| .gitignore | no Git repository, does not apply |"));
+    std::fs::create_dir_all(t.root().join(".git")).unwrap();
+    assert_eq!(code(&t.scan(&["-q", "--format", "json,md"])), 0);
+    assert!(!t.rules_at().iter().any(|r| r.ends_with("@legacy/old.py")));
+    assert_eq!(t.json()["summary"]["gitignore_applied"], true);
+    assert!(md().contains("| .gitignore | applied (Git repository) |"));
+    assert_eq!(
+        code(&t.scan(&["-q", "--format", "json", "--no-gitignore"])),
+        0
+    );
+    assert!(t.rules_at().iter().any(|r| r.ends_with("@legacy/old.py")));
+    assert_eq!(t.json()["summary"]["gitignore_applied"], false);
+}
+
+#[test]
 fn quiet_prints_nothing_on_success() {
     let t = Tree::new("quiet");
     let o = t.scan(&["-q"]);

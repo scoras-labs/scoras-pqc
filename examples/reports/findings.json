@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T03:12:41Z",
+  "generated_at": "2026-12-07T03:19:39Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -15,6 +15,7 @@
     "files_ignored": 0,
     "findings": 15,
     "findings_suppressed": 0,
+    "gitignore_applied": true,
     "by_severity": {
       "high": 8,
       "medium": 5,
@@ -85,7 +86,7 @@
         "locations": 1
       }
     ],
-    "duration_seconds": 0.213
+    "duration_seconds": 0.182
   },
   "findings": [
     {

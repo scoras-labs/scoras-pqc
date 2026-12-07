@@ -31,7 +31,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.45", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 tokio-rustls = "0.26"
-walkdir = "2.5"
+# Directory walk that applies .gitignore files at every level, as Git does.
+ignore = "0.4.35"
 webpki-roots = "1.0"
 x509-parser = "0.18"
 # SHA-256 for finding fingerprints. Already in the tree as the rustls crypto

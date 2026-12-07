@@ -109,7 +109,7 @@ Scoras PQC 0.1.0 · scan examples/demo-app
   medium  weak-randomness             src/session.py:23  session_token = "".join(random.choice("abcdef0123456789") ...
   low     hardcoded-secret            tests/test_session.py:2  TEST_TOKEN = [REDACTED]
   info    pqc-adoption                config/nginx-pq.conf:5  ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
-5 files scanned, 0 skipped, 0 excluded by .pqcignore; 15 findings (0 suppressed) in 0.03s
+5 files scanned, 0 skipped, 0 excluded by the ignore file; 15 findings (0 suppressed) in 0.03s
 ```
 
 (One line, an `import` of `x25519`, is omitted above for width.)
@@ -250,7 +250,7 @@ instructions are model-independent. Setup per harness, safety notes and prompts:
 
 ## Ignoring findings
 
-Create `.pqcignore` at the scan root:
+Create `.pqcignore` (or `.scoras-pqcignore`) at the scan root:
 
 ```gitignore
 # Directories and globs are not read at all
@@ -267,7 +267,8 @@ src/cache.py:42
 ```
 
 Suppressed files and findings are always counted in the report, so an ignore
-file can never hide results silently. See
+file can never hide results silently. Inside a Git repository, files that
+`.gitignore` excludes are not scanned; `--no-gitignore` scans them too. See
 [docs/USAGE.md](docs/USAGE.md#ignoring-findings-pqcignore).
 
 ## Exit codes

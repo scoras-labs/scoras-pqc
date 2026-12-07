@@ -103,6 +103,8 @@ struct ScanSummary {
     files_ignored: usize,
     findings: usize,
     findings_suppressed: usize,
+    /// `.gitignore` files were applied (inside a Git repository).
+    gitignore_applied: bool,
     by_severity: BySeverity,
     /// Findings per context; only `production` counts for `--fail-on` by
     /// default.
@@ -156,6 +158,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             files_ignored: r.files_ignored,
             findings: r.findings.len(),
             findings_suppressed: r.findings_ignored,
+            gitignore_applied: r.gitignore == crate::scan::Gitignore::Applied,
             by_severity: by_severity(r.findings),
             by_context: by_context(r.findings),
             by_quantum_status: quantum_counts(r.findings),

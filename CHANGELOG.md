@@ -47,6 +47,12 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- `.scoras-pqcignore` is accepted as a second name for `.pqcignore`; having
+  both at the scan root is an error.
+- `scan --no-gitignore`, to also scan files that `.gitignore` excludes; the
+  report says whether `.gitignore` was applied, did not apply (no Git
+  repository) or was turned off, and `summary.gitignore_applied` in JSON is
+  `true` only when it was applied.
 - Cryptographic inventory: `report.md` lists every algorithm the findings
   name, post-quantum and hybrid first, with quantum status, parameters,
   findings and files; `findings.json` gains `summary.inventory` and
@@ -69,6 +75,12 @@ is removed or its meaning changes.
   findings in test, vendored, generated, documentation and example code are
   reported but do not fail the run unless `--fail-on-all-contexts` is given.
   The run says on stderr how many were left out.
+- `scan` respects `.gitignore` inside a Git repository, at every level and in
+  parent directories up to the repository root, as Git does (global and
+  per-clone excludes are not used). Files it excludes are no longer scanned;
+  use `--no-gitignore` for the previous behaviour. The directory walk moves
+  from `walkdir` to `ignore`.
+- Report and terminal texts say "the ignore file" instead of `.pqcignore`.
 - `fake-pqc` recognizes Falcon only with a parameter set (`Falcon-512`,
   `Falcon-1024`), so a web framework of the same name no longer triggers it,
   and now also recognizes HQC parameter sets.

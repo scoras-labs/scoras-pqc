@@ -4,12 +4,19 @@
 //! Tree walk: which files are read, how they are classified, and which
 //! directories are skipped. Symbolic links are never followed, so a scan
 //! cannot escape its root.
+//!
+//! Inside a Git repository, `.gitignore` files are applied at every level,
+//! as Git does (including those in parent directories up to the repository
+//! root). Global and per-clone excludes (`core.excludesFile`,
+//! `.git/info/exclude`) are not, so the result does not depend on the
+//! machine. Unlike Git, a file that matches is skipped even when it is
+//! tracked. Hidden files are scanned.
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use ::ignore::WalkBuilder;
 use regex::Regex;
-use walkdir::WalkDir;
 
 use crate::model::Context;
 
@@ -291,43 +298,59 @@ pub fn relative(root: &Path, path: &Path) -> String {
     parts.join("/")
 }
 
+/// True when `root` or one of its parents holds `.git` (a directory, or a
+/// file in a linked worktree or submodule): the same test the walk uses to
+/// decide whether `.gitignore` applies.
+pub fn in_git_repository(root: &Path) -> bool {
+    let abs = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    abs.ancestors().any(|d| d.join(".git").exists())
+}
+
 /// Walk `root` and return the files to scan, sorted by relative path.
 ///
 /// `skip_rel` lists `/`-separated paths (relative to the root) that are
 /// pruned, such as the report output directory. `keep` decides, from the
-/// relative path, whether a file is scanned at all (`.pqcignore` globs).
+/// relative path, whether a file is scanned at all (ignore-file globs).
+/// `gitignore` applies `.gitignore` files inside a Git repository.
 pub fn collect(
     root: &Path,
     skip_rel: &[String],
     keep: &dyn Fn(&str) -> bool,
+    gitignore: bool,
 ) -> (Vec<Candidate>, usize) {
     let mut out = Vec::new();
     let mut skipped = 0usize;
-    let walker = WalkDir::new(root)
+    let root_buf = root.to_path_buf();
+    let skip: Vec<String> = skip_rel.to_vec();
+    let walker = WalkBuilder::new(root)
+        .standard_filters(false)
+        .git_ignore(gitignore)
+        .parents(gitignore)
+        .require_git(true)
         .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| {
+        .filter_entry(move |e| {
             if e.depth() == 0 {
                 return true;
             }
-            if e.file_type().is_dir() {
+            if e.file_type().is_some_and(|t| t.is_dir()) {
                 let name = e.file_name().to_string_lossy();
                 if SKIP_DIRS.contains(&name.as_ref()) {
                     return false;
                 }
-                let rel = relative(root, e.path());
-                if skip_rel.contains(&rel) {
+                let rel = relative(&root_buf, e.path());
+                if skip.contains(&rel) {
                     return false;
                 }
             }
             true
-        });
+        })
+        .build();
     for entry in walker {
         let Ok(entry) = entry else {
             skipped += 1;
             continue;
         };
-        if !entry.file_type().is_file() {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
         let path = entry.path();
@@ -359,6 +382,74 @@ pub fn collect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tree with nested `.gitignore` files; `git` adds a `.git` marker.
+    fn tree(name: &str, git: bool) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("scoras-pqc-walk-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let files = [
+            (".gitignore", "ignored.py\n*.gen.py\n!keep.gen.py\n/out/\n"),
+            ("kept.py", ""),
+            ("ignored.py", ""),
+            ("a.gen.py", ""),
+            ("keep.gen.py", ""),
+            ("out/report.py", ""),
+            (".hidden/x.py", ""),
+            ("sub/.gitignore", "local.py\n"),
+            ("sub/local.py", ""),
+            ("sub/other.py", ""),
+            ("sub/ignored.py", ""),
+            ("sub/out/y.py", ""),
+        ];
+        for (rel, body) in files {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, body).unwrap();
+        }
+        if git {
+            std::fs::create_dir_all(dir.join(".git")).unwrap();
+        }
+        dir
+    }
+
+    fn walk(root: &Path, gitignore: bool) -> Vec<String> {
+        collect(root, &[], &|_| true, gitignore)
+            .0
+            .into_iter()
+            .map(|c| c.rel)
+            .filter(|r| r.ends_with(".py"))
+            .collect()
+    }
+
+    #[test]
+    fn gitignore_is_applied_at_every_level_inside_a_repository() {
+        let root = tree("git", true);
+        assert_eq!(
+            walk(&root, true),
+            [
+                ".hidden/x.py",
+                "keep.gen.py",
+                "kept.py",
+                "sub/other.py",
+                "sub/out/y.py"
+            ]
+        );
+        // Scanning a subdirectory still applies the parent's .gitignore.
+        assert_eq!(walk(&root.join("sub"), true), ["other.py", "out/y.py"]);
+        // --no-gitignore reads everything.
+        assert_eq!(walk(&root, false).len(), 10);
+        assert!(in_git_repository(&root) && in_git_repository(&root.join("sub")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn gitignore_outside_a_repository_has_no_effect() {
+        let root = tree("nogit", false);
+        assert_eq!(walk(&root, true).len(), 10);
+        assert!(!in_git_repository(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn classifies_by_extension_and_name() {

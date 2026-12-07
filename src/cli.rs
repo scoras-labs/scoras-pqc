@@ -105,13 +105,18 @@ pub struct ScanArgs {
     #[arg(long, requires = "fail_on")]
     pub fail_on_all_contexts: bool,
 
-    /// Ignore file to apply [default: <root>/.pqcignore, when present].
+    /// Ignore file to apply [default: <root>/.pqcignore or
+    /// <root>/.scoras-pqcignore, when present].
     #[arg(long, value_name = "FILE", conflicts_with = "no_ignore")]
     pub ignore: Option<PathBuf>,
 
-    /// Do not apply any .pqcignore file.
+    /// Do not apply any ignore file (.pqcignore, .scoras-pqcignore).
     #[arg(long)]
     pub no_ignore: bool,
+
+    /// Also scan files that .gitignore excludes.
+    #[arg(long)]
+    pub no_gitignore: bool,
 
     /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
     #[arg(long, value_name = "LANG")]

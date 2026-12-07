@@ -294,7 +294,12 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
     let _ = writeln!(s, "# {}\n", m.scan_title);
     let _ = writeln!(s, "> {}\n", m.disclaimer);
     let _ = writeln!(s, "| | |\n|---|---|");
-    let rows: [(&str, String); 8] = [
+    let gitignore = m.gitignore_states[match r.gitignore {
+        crate::scan::Gitignore::Applied => 0,
+        crate::scan::Gitignore::NoRepository => 1,
+        crate::scan::Gitignore::Disabled => 2,
+    }];
+    let rows: [(&str, String); 9] = [
         (m.target, code(r.root)),
         (m.generated, r.generated_at.clone()),
         (m.version, format!("{TOOL_NAME} {VERSION}")),
@@ -302,6 +307,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
         (m.files_skipped, r.files_skipped.to_string()),
         (m.files_ignored, r.files_ignored.to_string()),
         (m.findings_ignored, r.findings_ignored.to_string()),
+        (m.gitignore, gitignore.to_string()),
         (m.duration, format!("{:.2} s", r.duration_secs)),
     ];
     for (k, v) in rows {

@@ -32,7 +32,7 @@ help.
 ```text
 scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
                 [--fail-on-all-contexts] [--ignore FILE | --no-ignore]
-                [--lang en|pt] [-q]
+                [--no-gitignore] [--lang en|pt] [-q]
 ```
 
 | Option | Default | Description |
@@ -40,10 +40,11 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 | `--root DIR` | `.` | Directory to scan. Never modified. |
 | `--out DIR` | `report` | Where reports are written. Created if missing. If it lies inside the root, it is skipped by the scan. |
 | `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`. (`svg` is only for `tls`.) |
-| `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains in production code after `.pqcignore` (see [Contexts](#contexts)). |
+| `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains in production code after the ignore file (see [Contexts](#contexts)). |
 | `--fail-on-all-contexts` | off | Let findings in test, vendored, generated, documentation and example code count for `--fail-on` too. |
-| `--ignore FILE` | `<root>/.pqcignore` if present | Ignore file to apply. A missing explicit file is an error. |
+| `--ignore FILE` | `<root>/.pqcignore` or `<root>/.scoras-pqcignore` if present | Ignore file to apply. A missing explicit file is an error, and so is having both default names at the root. |
 | `--no-ignore` | off | Apply no ignore file at all. |
+| `--no-gitignore` | off | Also scan files that `.gitignore` excludes (see [What is skipped](#what-is-skipped)). |
 | `--lang en\|pt` | from locale | Language of `report.md` and terminal messages. |
 | `-q`, `--quiet` | off | Print nothing on success; errors still go to stderr. |
 
@@ -73,7 +74,17 @@ which covers MCP and agent configuration such as `mcp.json`); whole-file rules
   unreadable files: counted as *skipped* in the report.
 - Lines longer than 2,000 bytes (minified code, embedded blobs).
 - Symbolic links are not followed.
-- Paths matched by `.pqcignore` globs: counted as *excluded* and never read.
+- Paths matched by ignore-file globs: counted as *excluded* and never read.
+- Inside a Git repository, what `.gitignore` files exclude, at every level and
+  in parent directories up to the repository root, as Git applies them.
+  Global excludes (`core.excludesFile`) and `.git/info/exclude` are not used,
+  so the result does not depend on the machine. Unlike Git, a matching file is
+  skipped even when it is tracked. Outside a Git repository `.gitignore` has
+  no effect, as in Git. These files are not read or counted; `--no-gitignore`
+  scans them too, for example to find secrets in untracked `.env` files on a
+  server. The report says whether `.gitignore` was applied, did not apply (no
+  Git repository) or was turned off; `gitignore_applied` in JSON is `true`
+  only in the first case.
 
 ### Contexts
 
@@ -213,8 +224,10 @@ spreadsheet would read as a formula are prefixed with `'`.
 
 ## Ignoring findings (.pqcignore)
 
-`scan` reads `<root>/.pqcignore` when it exists (or the file given with
-`--ignore`). One entry per line; blank lines and `#` comments are ignored.
+`scan` reads `<root>/.pqcignore` or `<root>/.scoras-pqcignore` when one
+exists, or the file given with `--ignore`. The two names are equivalent;
+having both at the root is an error, so it is always clear which one applies.
+One entry per line; blank lines and `#` comments are ignored.
 
 | Entry | Effect |
 |---|---|
@@ -229,7 +242,7 @@ spreadsheet would read as a formula are prefixed with `'`.
 Paths are relative to the scan root and use `/` on every operating system.
 Suppressed counts are always printed and written to every report
 (`files_ignored`, `findings_suppressed` in JSON), so an ignore file cannot hide
-results silently. Review `.pqcignore` changes like code.
+results silently. Review ignore-file changes like code.
 
 ## Severity, priority and `--fail-on`
 

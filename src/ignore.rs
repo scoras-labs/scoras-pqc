@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
-//! `.pqcignore` support.
+//! `.pqcignore` support (also accepted as `.scoras-pqcignore`).
 //!
 //! One entry per line; blank lines and lines starting with `#` are ignored.
 //!
@@ -28,6 +28,10 @@ use crate::model::Finding;
 
 /// Default ignore file name, looked up at the scan root.
 pub const FILE_NAME: &str = ".pqcignore";
+
+/// Ignore file names accepted at the scan root, same format. Only one may
+/// be present.
+pub const FILE_NAMES: [&str; 2] = [FILE_NAME, ".scoras-pqcignore"];
 
 /// A parsed ignore file.
 #[derive(Debug, Default)]

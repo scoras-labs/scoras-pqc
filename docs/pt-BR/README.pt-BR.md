@@ -175,7 +175,7 @@ harnesses com as mesmas instruções. Guia completo:
 
 ## Ignorar achados
 
-Crie um `.pqcignore` na raiz do scan:
+Crie um `.pqcignore` (ou `.scoras-pqcignore`) na raiz do scan:
 
 ```gitignore
 # Diretórios e globs não são lidos
@@ -190,7 +190,9 @@ rule:weak-randomness tests/**
 src/cache.py:42
 ```
 
-Arquivos e achados suprimidos sempre aparecem contados no relatório.
+Arquivos e achados suprimidos sempre aparecem contados no relatório. Dentro de
+um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
+`--no-gitignore` lê esses também.
 
 ## Códigos de saída
 

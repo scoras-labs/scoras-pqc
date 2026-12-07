@@ -112,6 +112,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
             .into_iter()
             .collect(),
         keep_path: &keep,
+        gitignore: !args.no_gitignore,
         ..ScanOptions::default()
     };
     let mut result = match scan::scan(&args.root, &opts) {
@@ -128,6 +129,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         files_skipped: result.files_skipped,
         files_ignored: result.files_ignored,
         findings_ignored: suppressed,
+        gitignore: result.gitignore,
         duration_secs: result.duration.as_secs_f64(),
         findings: &result.findings,
     };
@@ -162,19 +164,34 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     exit_for(&result.findings, args.fail_on, args.fail_on_all_contexts, m)
 }
 
-/// The ignore file in effect: `--ignore FILE`, else `<root>/.pqcignore` when
-/// present, unless `--no-ignore`.
+/// The ignore file in effect: `--ignore FILE`, else `<root>/.pqcignore` or
+/// `<root>/.scoras-pqcignore` when present (not both), unless `--no-ignore`.
 fn load_ignore(args: &ScanArgs) -> Result<Option<(PathBuf, IgnoreSet)>, String> {
     if args.no_ignore {
         return Ok(None);
     }
-    let (path, explicit) = match &args.ignore {
-        Some(p) => (p.clone(), true),
-        None => (args.root.join(ignore::FILE_NAME), false),
+    let path = match &args.ignore {
+        Some(p) => p.clone(),
+        None => {
+            let found: Vec<PathBuf> = ignore::FILE_NAMES
+                .iter()
+                .map(|n| args.root.join(n))
+                .filter(|p| p.is_file())
+                .collect();
+            match found.as_slice() {
+                [] => return Ok(None),
+                [one] => one.clone(),
+                _ => {
+                    return Err(format!(
+                        "both {} and {} are in {}; keep one",
+                        ignore::FILE_NAMES[0],
+                        ignore::FILE_NAMES[1],
+                        args.root.display()
+                    ));
+                }
+            }
+        }
     };
-    if !explicit && !path.is_file() {
-        return Ok(None);
-    }
     IgnoreSet::load(&path)
         .map(|s| Some((path.clone(), s)))
         .map_err(|e| format!("cannot read ignore file {}: {e}", path.display()))
