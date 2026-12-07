@@ -2,11 +2,13 @@ name: Release
 
 # Builds the release archives when a version tag (v1.2.3) is pushed and
 # publishes them, with SHA256SUMS and build provenance, as a DRAFT release for a
-# maintainer to review and publish.
+# maintainer to review and publish. A release-candidate tag (v1.2.3-rc.1) does
+# the same and marks the draft as a pre-release. The tag must equal the version
+# in Cargo.toml.
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"]
 
 permissions:
   contents: read
@@ -115,7 +117,11 @@ jobs:
           sha256sum scoras-pqc-* > SHA256SUMS
           cat SHA256SUMS
 
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # GitHub creates attestations for private repositories only on the
+      # Enterprise Cloud plan, so a release built while the repository is
+      # private carries SHA256SUMS but no provenance.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/scoras-pqc-*
 
@@ -123,9 +129,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          pre=()
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then pre=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Scoras PQC ${GITHUB_REF_NAME}" \
             --generate-notes \
             --draft \
+            "${pre[@]}" \
             --verify-tag
