@@ -17,6 +17,11 @@ is removed or its meaning changes.
 - The zero-telemetry principle is written into `AGENTS.md` and the README
   guarantees.
 
+### Fixed
+
+- Closing the console early (`scoras-pqc scan ... | head`) no longer makes the
+  binary panic; the reports are still written and the exit code is unchanged.
+
 ### Security
 
 - `unsafe` code is forbidden in the crate (`#![forbid(unsafe_code)]`, and

@@ -328,3 +328,44 @@ fn version_names_the_vendor() {
     assert!(s.contains("Scoras Digital"));
     assert!(s.contains("not a certification or audit"));
 }
+
+/// `scoras-pqc ... | head` closes the pipe early. That is not an error: the
+/// binary must not panic, and the exit code stays the one the run earned.
+#[cfg(unix)]
+#[test]
+fn closed_stdout_is_not_a_crash() {
+    use std::process::Stdio;
+    let bin = env!("CARGO_BIN_EXE_scoras-pqc");
+    let t = Tree::new("pipe");
+    let cases: Vec<(Vec<String>, i32)> = vec![
+        (vec!["version".into()], 0),
+        (
+            [
+                "scan",
+                "--root",
+                t.root().to_str().unwrap(),
+                "--out",
+                t.out().to_str().unwrap(),
+                "--format",
+                "json",
+            ]
+            .map(String::from)
+            .to_vec(),
+            0,
+        ),
+    ];
+    for (args, expected) in cases {
+        let mut child = Command::new(bin)
+            .args(&args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // Close the read end before the binary prints anything.
+        drop(child.stdout.take());
+        let out = child.wait_with_output().unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
+        assert_eq!(code(&out), expected, "{args:?}: {stderr}");
+    }
+}

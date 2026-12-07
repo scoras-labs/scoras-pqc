@@ -21,6 +21,25 @@ use scoras_pqc::scan::{self, ScanOptions};
 use scoras_pqc::tls::{self, probe, targets};
 use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, clock};
 
+/// Console output that never panics. `println!` panics when stdout is a
+/// closed pipe (`scoras-pqc scan ... | head`); a closed console is not an
+/// error here: the reports are written to files and the exit code is
+/// unchanged, so write errors on the console are ignored.
+macro_rules! out {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout().lock(), $($arg)*);
+    }};
+}
+
+/// Like `out!`, for stderr.
+macro_rules! err {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr().lock(), $($arg)*);
+    }};
+}
+
 /// Findings printed to the terminal; the reports carry all of them.
 const CONSOLE_MAX_FINDINGS: usize = 20;
 
@@ -58,13 +77,13 @@ fn main() -> ExitCode {
 
 /// Invalid arguments: exit 3.
 fn usage(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("scoras-pqc: {msg}");
+    err!("scoras-pqc: {msg}");
     ExitCode::from(EXIT_USAGE)
 }
 
 /// Execution failure (read, parse, write, runtime): exit 2.
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("scoras-pqc: {msg}");
+    err!("scoras-pqc: {msg}");
     ExitCode::from(EXIT_FAILURE)
 }
 
@@ -83,7 +102,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         && !args.quiet
     {
         for w in &set.warnings {
-            eprintln!("scoras-pqc: {}: {w}", path.display());
+            err!("scoras-pqc: {}: {w}", path.display());
         }
     }
     let set = ignore.as_ref().map(|(_, s)| s);
@@ -122,9 +141,9 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         }
     };
     if !args.quiet {
-        println!("{TOOL_NAME} {VERSION} · scan {root}");
+        out!("{TOOL_NAME} {VERSION} · scan {root}");
         print_findings(&result.findings, m);
-        println!(
+        out!(
             "{}",
             fill(
                 m.console_scan,
@@ -176,7 +195,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
             Ok((ts, warnings)) => {
                 if !args.quiet {
                     for w in warnings {
-                        eprintln!("scoras-pqc: {}: {w}", csv.display());
+                        err!("scoras-pqc: {}: {w}", csv.display());
                     }
                 }
                 list.extend(ts);
@@ -207,7 +226,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
     };
     let quiet = args.quiet;
     if !quiet {
-        println!(
+        out!(
             "{TOOL_NAME} {VERSION} · tls · {}",
             fill(
                 m.console_tls_start,
@@ -222,7 +241,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
                 Some(e) => format!("error: {e}"),
                 None => format!("{} {} {} ms", x.tls_version, x.key_exchange, x.latency_ms),
             };
-            eprintln!("  [{}] {}:{}  {what}", x.round, x.host, x.port);
+            err!("  [{}] {}:{}  {what}", x.round, x.host, x.port);
         }
     }));
     let elapsed = started.elapsed().as_secs_f64();
@@ -249,7 +268,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
     };
     if !quiet {
         print_findings(&findings, m);
-        println!(
+        out!(
             "{}",
             fill(
                 m.console_tls,
@@ -269,7 +288,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
     // Every endpoint failed: the run measured nothing, which is an execution
     // failure (exit 2) and takes precedence over --fail-on.
     if summaries.iter().all(|s| !s.reachable()) {
-        eprintln!(
+        err!(
             "scoras-pqc: {}",
             fill(m.console_tls_all_failed, &[("n", &summaries.len())])
         );
@@ -280,7 +299,7 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
 
 fn print_findings(findings: &[Finding], m: &Messages) {
     for f in findings.iter().take(CONSOLE_MAX_FINDINGS) {
-        println!(
+        out!(
             "  {:<6}  {:<26}  {}  {}",
             f.severity.as_str(),
             f.rule,
@@ -289,7 +308,7 @@ fn print_findings(findings: &[Finding], m: &Messages) {
         );
     }
     if findings.len() > CONSOLE_MAX_FINDINGS {
-        println!(
+        out!(
             "  {}",
             fill(
                 m.console_more,
@@ -303,11 +322,11 @@ fn print_written(written: &[PathBuf], m: &Messages) {
     if written.is_empty() {
         return;
     }
-    println!("{}", m.console_written);
+    out!("{}", m.console_written);
     for p in written {
-        println!("  {}", p.display());
+        out!("  {}", p.display());
     }
-    println!("{}", m.disclaimer_short);
+    out!("{}", m.disclaimer_short);
 }
 
 /// Exit 1 when any finding meets the `--fail-on` threshold. Info never fails.
@@ -323,7 +342,7 @@ fn exit_for(findings: &[Finding], fail_on: Option<FailOn>, m: &Messages) -> Exit
     if n == 0 {
         return ExitCode::SUCCESS;
     }
-    eprintln!(
+    err!(
         "scoras-pqc: {}",
         fill(m.console_fail, &[("n", &n), ("level", &threshold.as_str())])
     );
@@ -341,17 +360,17 @@ fn out_dir_inside_root(root: &Path, out: &Path) -> Option<String> {
 }
 
 fn print_version() {
-    println!("{TOOL_NAME} {VERSION}");
-    println!("Post-quantum readiness scanner for code and TLS endpoints, by {VENDOR}.");
-    println!(
+    out!("{TOOL_NAME} {VERSION}");
+    out!("Post-quantum readiness scanner for code and TLS endpoints, by {VENDOR}.");
+    out!(
         "TLS backend: rustls + aws-lc-rs (offers {} in this order)",
         probe::OFFERED_GROUPS.join(", ")
     );
-    println!(
+    out!(
         "Target: {}-{}",
         std::env::consts::ARCH,
         std::env::consts::OS
     );
-    println!("License: Apache-2.0 | {REPO_URL}");
-    println!("{}", output::DISCLAIMER);
+    out!("License: Apache-2.0 | {REPO_URL}");
+    out!("{}", output::DISCLAIMER);
 }
