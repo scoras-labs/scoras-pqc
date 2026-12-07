@@ -23,6 +23,10 @@ is removed or its meaning changes.
 - Files in `sites-available` and `sites-enabled` directories are scanned as
   configuration, with or without an extension, and so are templates of
   configuration files (`nginx.conf.j2`, `haproxy.cfg.tmpl`).
+- The OpenSSL configuration file (`openssl.cnf`) is read by a parser:
+  `MinProtocol`, `Protocol`, `Groups`, `Curves` and `CipherString` in a
+  section give the same findings as the server directives, with `software`
+  `openssl` and the section as `scope` in the `config` object.
 - New rule `ssh-host-key-verification-disabled` (high, CWE-322): an SSH
   client that accepts any host key. It reports `StrictHostKeyChecking` set
   to `no` or `off` (on a command line, in `ssh_config`, or in a library that
@@ -74,6 +78,11 @@ is removed or its meaning changes.
   says nothing, the function it is in can make it `non-security`
   (`cache_key()`, `fingerprint()`), never `security`. `cnonce`, `csrf` and
   `xsrf` are security words.
+- `pqc-blocked-by-config` no longer matches a variable named `groups` or
+  `curves` in code (`groups = load_groups(user)`) or in a file about
+  something else (`Groups = admins:operators`): `Groups =` and `Curves =`
+  are read as OpenSSL settings only, and only when the list names a known
+  key-exchange group.
 - `fake-pqc` is no longer reported for a file that only writes about
   post-quantum algorithms (a prompt, research notes, a table of algorithm
   names, constants of an implementation). The file must also do

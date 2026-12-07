@@ -2,7 +2,8 @@
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
 //! Dedicated parsers for the TLS settings of server configuration files:
-//! nginx, Apache httpd and HAProxy. Each parser reads the directives that
+//! nginx, Apache httpd and HAProxy, and of the OpenSSL configuration file
+//! they inherit from (`openssl.cnf`). Each parser reads the directives that
 //! set protocol versions, key-exchange groups and cipher strings, with the
 //! syntax of its software (blocks, containers, sections, quoting, comments),
 //! and says what the directive leaves enabled: whether the server can still
@@ -15,6 +16,7 @@
 //! not in the file (template variables) are left to the patterns.
 
 pub mod apache;
+pub mod cnf;
 pub mod haproxy;
 pub mod nginx;
 pub mod openssl;
@@ -55,6 +57,7 @@ pub enum Software {
     Nginx,
     Apache,
     Haproxy,
+    Openssl,
 }
 
 impl Software {
@@ -63,6 +66,7 @@ impl Software {
             Self::Nginx => "nginx",
             Self::Apache => "apache",
             Self::Haproxy => "haproxy",
+            Self::Openssl => "openssl",
         }
     }
 }
@@ -86,9 +90,21 @@ pub struct Directive {
 /// A cheap test before parsing: the text names a TLS directive of one of
 /// the supported servers.
 pub fn may_configure_tls(text: &str) -> bool {
-    ["ssl", "SSL", "Ssl", "ciphers", "curves", "ecdhe"]
-        .iter()
-        .any(|m| text.contains(m))
+    [
+        "ssl",
+        "SSL",
+        "Ssl",
+        "ciphers",
+        "curves",
+        "ecdhe",
+        // `SSL_CONF` commands of an OpenSSL configuration file.
+        "Groups",
+        "Curves",
+        "Protocol",
+        "CipherString",
+    ]
+    .iter()
+    .any(|m| text.contains(m))
 }
 
 /// Every TLS directive the parsers understand, in the order of the parsers.
@@ -96,6 +112,7 @@ pub fn directives(text: &str) -> Vec<Directive> {
     let mut d = nginx::directives(text);
     d.extend(apache::directives(text));
     d.extend(haproxy::directives(text));
+    d.extend(cnf::directives(text));
     d
 }
 
@@ -433,6 +450,54 @@ mod tests {
         let cfg = f[0].config.as_ref().unwrap();
         assert_eq!(cfg.hybrid, Some(true));
         assert_eq!(cfg.directive, "ssl_conf_command");
+    }
+
+    #[test]
+    fn openssl_configuration() {
+        let text = "\
+[system_default_sect]
+MinProtocol = TLSv1
+CipherString = DEFAULT:!RC4:!3DES:@SECLEVEL=1
+Groups = X25519:P-256
+";
+        let f = run("etc/ssl/openssl.cnf", text);
+        assert_eq!(
+            summary(&f),
+            [
+                (2, "tls-legacy-version", Detection::Parsed),
+                (4, "ecdh-dh", Detection::Parsed),
+                (4, "pqc-blocked-by-config", Detection::Parsed),
+            ]
+        );
+        let cfg = f
+            .iter()
+            .find(|f| f.rule == "pqc-blocked-by-config")
+            .and_then(|f| f.config.as_ref())
+            .unwrap();
+        assert_eq!(cfg.software, "openssl");
+        assert_eq!(cfg.directive, "Groups");
+        assert_eq!(cfg.scope.as_deref(), Some("system_default_sect"));
+        assert_eq!(cfg.groups, ["X25519", "P-256"]);
+        assert_eq!(cfg.hybrid, Some(false));
+        // A hybrid group list is the adoption signal.
+        let f = run(
+            "etc/ssl/openssl.cnf",
+            "[system_default_sect]\nGroups = X25519MLKEM768:X25519\n",
+        );
+        assert_eq!(summary(&f), [(2, "pqc-adoption", Detection::Parsed)]);
+        // The same names in a file about something else, and in code.
+        let f = run("app/settings.ini", "[access]\nGroups = admins:operators\n");
+        assert_eq!(summary(&f), []);
+        let c = Candidate {
+            path: PathBuf::from("app/users.py"),
+            rel: "app/users.py".into(),
+            kind: FileKind::Code,
+            context: walk::path_context("app/users.py"),
+            context_fixed: false,
+        };
+        let mut f = Vec::new();
+        crate::scan::scan_text(&c, "groups = load_groups(user)\n", &mut f);
+        assert_eq!(summary(&f), []);
     }
 
     #[test]

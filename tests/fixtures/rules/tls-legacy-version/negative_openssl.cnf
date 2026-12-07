@@ -1,0 +1,4 @@
+[system_default_sect]
+# MinProtocol = TLSv1 was the value before the old clients were retired.
+MinProtocol = TLSv1.2
+CipherString = DEFAULT:@SECLEVEL=2

@@ -662,7 +662,8 @@ Each one is reported with confidence `high` and detection `parsed`:
 
 ### Server configuration
 
-nginx, Apache httpd and HAProxy configuration is read by a parser for each
+nginx, Apache httpd and HAProxy configuration, and the OpenSSL configuration
+file they inherit from (`openssl.cnf`), are read by a parser for each
 format, in any configuration file (see [What is scanned](#what-is-scanned)):
 blocks and their names, containers, sections, quoting, comments, line
 continuations. The parsers read the directives that set protocol versions,
@@ -673,6 +674,7 @@ enabled:
 |---|---|
 | nginx | `ssl_protocols`, `ssl_ciphers`, `ssl_ecdh_curve`, `ssl_conf_command` (and their `proxy_`, `grpc_`, `uwsgi_` forms) |
 | Apache httpd | `SSLProtocol`, `SSLProxyProtocol`, `SSLCipherSuite`, `SSLProxyCipherSuite`, `SSLOpenSSLConfCmd` |
+| OpenSSL (`openssl.cnf`) | `MinProtocol`, `Protocol`, `Groups`, `Curves`, `CipherString`, as `name = value` in a section such as the one `system_default` names |
 | HAProxy | `ssl-default-bind-*` and `ssl-default-server-*` (`options`, `ciphers`, `curves`), and the TLS options of `bind`, `server` and `default-server` lines (`ssl-min-ver`, `ssl-max-ver`, `force-*`, `no-*`, `ciphers`, `curves`) |
 
 | The directive | Finding |
@@ -691,6 +693,11 @@ enabled:
     `MinProtocol`, `Protocol` (from `ALL` or `-ALL`), `CipherString`.
   - A cipher entry that removes (`!RC4`, `-3DES`) or reorders (`+RC4`)
     turns nothing on.
+  - In an OpenSSL configuration file, `Groups` and `Curves` count when the
+    list names at least one group the [algorithm catalog](ALGORITHMS.md)
+    knows: `Groups = admins:operators` in some other file is not a setting.
+    A value that refers to another one (`$name`, `${section::name}`) is
+    not read.
 - **Takes over the patterns.** A parsed directive replaces the pattern
   findings of the same subject on its lines. `ssl_ciphers HIGH:!aNULL:!MD5`
   is not a use of MD5, and `SSLProtocol all -SSLv3` is TLS 1.0 even though
@@ -701,9 +708,10 @@ enabled:
   variables (`{{ protocols }}`, `${CIPHERS}`), and library defaults (no
   directive, `auto`, `DEFAULT`): what they enable depends on the build.
 - **Each finding has a `config` object:**
-  - `software` (`nginx`, `apache`, `haproxy`) and `directive`;
+  - `software` (`nginx`, `apache`, `haproxy`, `openssl`) and `directive`;
   - `scope`: the block the directive is in, such as `server example.com`,
-    `VirtualHost *:443 (example.org)` or `frontend web`;
+    `VirtualHost *:443 (example.org)`, `frontend web` or
+    `system_default_sect`;
   - `protocols` (the versions left enabled) or `groups` and `hybrid`.
 
   The confidence is `high` and the detection `parsed`. A directive
