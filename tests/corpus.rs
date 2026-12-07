@@ -561,3 +561,255 @@ fn outcomes_follow_the_verdict() {
     assert_eq!(percent(t.recall()), "75%");
     assert_eq!(percent(Tally::default().precision()), "n/a");
 }
+
+// ---------------------------------------------------------------- report
+
+/// Today's date in UTC, `YYYY-MM-DD`, from the system clock.
+fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    // Days since 1970-01-01 to a date of the Gregorian calendar.
+    let z = i64::try_from(secs / 86_400).unwrap_or(0) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+const COLUMNS: &str =
+    "Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries";
+
+fn cells(t: &Tally) -> String {
+    format!(
+        "{} | {} | {} | {} | {} | {} | {} | {}",
+        t.found,
+        t.missed,
+        t.false_alarms,
+        percent(t.precision()),
+        percent(t.recall()),
+        t.listed,
+        t.not_listed,
+        t.false_entries,
+    )
+}
+
+fn breakdown<K: std::fmt::Display>(s: &mut String, first: &str, rows: &BTreeMap<K, Tally>) {
+    let _ = writeln!(s, "| {first} | {COLUMNS} |");
+    let _ = writeln!(s, "|---|---|---|---|---|---|---|---|---|");
+    for (name, t) in rows {
+        let _ = writeln!(s, "| {name} | {} |", cells(t));
+    }
+    s.push('\n');
+}
+
+/// The disagreements of one kind, as a table.
+fn disagreements(s: &mut String, title: &str, intro: &str, rows: &[&Scored]) {
+    if rows.is_empty() {
+        return;
+    }
+    let _ = writeln!(s, "#### {title} ({})\n", rows.len());
+    let _ = writeln!(s, "{intro}\n");
+    let _ = writeln!(s, "| Rule | Language | The line | Where |");
+    let _ = writeln!(s, "|---|---|---|---|");
+    for r in rows {
+        let l = &r.label;
+        let path = format!("{}/{}", r.project, l.file);
+        let (text, anchor) = match l.line {
+            Some(n) => (format!("{path}:{n}"), format!("#L{n}")),
+            None => (path.clone(), String::new()),
+        };
+        let _ = writeln!(
+            s,
+            "| `{}` | {} | {} | [{text}](../corpus/{}/{path}{anchor}) |",
+            l.rule,
+            language(&l.file),
+            l.why.replace('|', "\\|"),
+            r.set,
+        );
+    }
+    s.push('\n');
+}
+
+/// `docs/ACCURACY.md`, with the given date.
+fn render(date: &str) -> String {
+    let mut problems = Vec::new();
+    let mut unlabelled = Vec::new();
+    let projects: Vec<Project> = SETS.iter().flat_map(|s| load(s, &mut problems)).collect();
+    let scored: Vec<Scored> = projects
+        .iter()
+        .flat_map(|p| score(p, &mut unlabelled))
+        .collect();
+    let mut s = String::new();
+    s.push_str("# Accuracy\n\n");
+    s.push_str("<!-- Generated from `corpus/` by `tests/corpus.rs`; do not edit by hand. After changing detection or the corpus run `SCORAS_PQC_BLESS=1 cargo test --test corpus`. -->\n\n");
+    let _ = writeln!(
+        s,
+        "How often `scoras-pqc scan` is right on the [labelled corpus](../corpus/README.md): synthetic projects in which every line that the scanner reports, or should report, has a label written by hand. Measured with Scoras PQC {} on {date}.\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    s.push_str("Detection is pattern-based. It reports things that are not problems and it misses problems; the numbers below say how many on this corpus, and [where](#where-the-scanner-is-wrong). They are not a certification or an audit, and they are not the rate of error on other code (see [Limits](#limits)).\n\n");
+
+    s.push_str("## Reading the numbers\n\n");
+    s.push_str("| Term | Meaning |\n|---|---|\n");
+    s.push_str("| Found | A line labelled as a problem, reported above `info` |\n");
+    s.push_str(
+        "| Missed | A line labelled as a problem, not reported or reported at `info` only |\n",
+    );
+    s.push_str("| False alarm | A line that is not a problem, reported above `info` |\n");
+    s.push_str("| Precision | Found / (found + false alarms): of the findings reported as a problem, the share that is one |\n");
+    s.push_str("| Recall | Found / (found + missed): of the problems in the corpus, the share that is reported as one |\n");
+    s.push_str("| Listed, not listed | A real use that is not a weakness (a checksum, a post-quantum algorithm), reported at `info` or not reported |\n");
+    s.push_str("| False entry | A line with nothing to report, reported at `info` |\n");
+    s.push_str("| n/a | Nothing to divide by: the rule reported no problem, or the corpus has none for it |\n\n");
+
+    s.push_str("## Summary\n\n");
+    let _ = writeln!(s, "| Set | Projects | Files | Labels scored | {COLUMNS} |");
+    s.push_str("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    for set in SETS {
+        let of_set: Vec<&Project> = projects.iter().filter(|p| p.set == *set).collect();
+        let files: BTreeSet<(&str, &str)> = of_set
+            .iter()
+            .flat_map(|p| p.labels.iter().map(|l| (p.name.as_str(), l.file.as_str())))
+            .collect();
+        let mut total = Tally::default();
+        let mut count = 0;
+        for x in scored.iter().filter(|x| x.set == *set) {
+            total.add(x.outcome);
+            count += 1;
+        }
+        let _ = writeln!(
+            s,
+            "| `{set}` | {} | {} | {count} | {} |",
+            of_set.len(),
+            files.len(),
+            cells(&total)
+        );
+    }
+    s.push('\n');
+
+    for set in SETS {
+        let of_set: Vec<Scored> = scored.iter().filter(|x| x.set == *set).cloned().collect();
+        let quiet = of_set
+            .iter()
+            .filter(|x| x.outcome == Outcome::Quiet)
+            .count();
+        let traps = of_set
+            .iter()
+            .filter(|x| x.label.verdict == Verdict::None)
+            .count();
+        let either = projects
+            .iter()
+            .filter(|p| p.set == *set)
+            .flat_map(|p| &p.labels)
+            .filter(|l| l.verdict == Verdict::Either)
+            .count();
+        let _ = writeln!(s, "## The `{set}` set\n");
+        let _ = writeln!(
+            s,
+            "Of the {traps} lines labelled as nothing to report, {quiet} are not reported. {either} more labels are matters of convention (an import, a type in a signature) and are left out of the score.\n"
+        );
+        s.push_str("### By rule\n\n");
+        breakdown(
+            &mut s,
+            "Rule",
+            &tally(&of_set, |x| format!("`{}`", x.label.rule)),
+        );
+        s.push_str("### By language\n\n");
+        breakdown(
+            &mut s,
+            "Language",
+            &tally(&of_set, |x| language(&x.label.file)),
+        );
+        s.push_str("### Where the scanner is wrong\n\n");
+        s.push_str("Every line of this set on which the scanner and the label disagree.\n\n");
+        let of = |keep: &dyn Fn(&Scored) -> bool| -> Vec<&Scored> {
+            let mut rows: Vec<&Scored> = of_set.iter().filter(|x| keep(x)).collect();
+            rows.sort_by(|a, b| {
+                (&a.label.rule, &a.project, &a.label.file, a.label.line).cmp(&(
+                    &b.label.rule,
+                    &b.project,
+                    &b.label.file,
+                    b.label.line,
+                ))
+            });
+            rows
+        };
+        disagreements(
+            &mut s,
+            "Problems not reported",
+            "The label says problem and the scanner reports nothing on the line.",
+            &of(&|x| x.outcome == Outcome::Missed && x.reported == Reported::Nothing),
+        );
+        disagreements(
+            &mut s,
+            "Problems reported at info only",
+            "The label says problem and the scanner lists the line as inventory.",
+            &of(&|x| x.outcome == Outcome::Missed && x.reported == Reported::Inventory),
+        );
+        disagreements(
+            &mut s,
+            "Reported as a problem, and not one",
+            "The scanner reports the line above `info`; the label says inventory or nothing.",
+            &of(&|x| x.outcome == Outcome::FalseAlarm),
+        );
+        disagreements(
+            &mut s,
+            "Inventory entries not listed",
+            "The label says inventory and the scanner reports nothing on the line.",
+            &of(&|x| x.outcome == Outcome::NotListed),
+        );
+        disagreements(
+            &mut s,
+            "Listed, with nothing to list",
+            "The scanner reports the line at `info`; the label says nothing to report.",
+            &of(&|x| x.outcome == Outcome::FalseEntry),
+        );
+    }
+
+    s.push_str("## Limits\n\n");
+    s.push_str("- The corpus is synthetic and written by the maintainers of the scanner. It has the cases they thought of. The numbers say which known cases work, and whether a version is better or worse than the one before. On other code the scanner meets cases nobody wrote down, so expect it to be wrong more often than here.\n");
+    s.push_str("- The corpus is small. A rule with five labels moves twenty points with one of them: read the counts before the percentages.\n");
+    s.push_str("- A label is about one line and one rule. The severity above `info`, the algorithm named in the finding and the remediation text are not measured.\n");
+    s.push_str("- Only `scan` is measured. The rules of the `tls` command come from a handshake and are tested against local servers (`tests/tls_local.rs`).\n");
+    s.push_str("- A label is a judgement. [corpus/README.md](../corpus/README.md#rules-for-labelling) has the rules it follows; a label that looks wrong is a welcome issue.\n\n");
+    s.push_str("## Reproducing\n\n");
+    s.push_str("```sh\ncargo test --test corpus -- --nocapture                # the tables and every disagreement\nSCORAS_PQC_BLESS=1 cargo test --test corpus            # rewrite this document\n```\n\n");
+    s.push_str("`tests/corpus.rs` fails when this document and the corpus disagree, so a change in detection that moves a number shows in the same pull request.\n");
+    s
+}
+
+#[test]
+fn the_accuracy_report_is_up_to_date() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/ACCURACY.md");
+    if std::env::var_os("SCORAS_PQC_BLESS").is_some() {
+        std::fs::write(&path, render(&today())).unwrap();
+        return;
+    }
+    // The date is the day the document was written: compare without it, and
+    // without carriage returns, so a CRLF checkout does not fail.
+    let date = regex::Regex::new(r" on \d{4}-\d{2}-\d{2}\.").unwrap();
+    let actual = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    let actual = date.replace(&actual, " on 0000-00-00.");
+    assert!(
+        actual == render("0000-00-00"),
+        "docs/ACCURACY.md is out of date with the corpus or the scanner; run: SCORAS_PQC_BLESS=1 cargo test --test corpus"
+    );
+}
+
+#[test]
+fn the_date_is_a_date() {
+    let d = today();
+    let parts: Vec<u32> = d.split('-').map(|p| p.parse().unwrap()).collect();
+    assert!(
+        parts[0] >= 2026 && (1..=12).contains(&parts[1]) && (1..=31).contains(&parts[2]),
+        "{d}"
+    );
+}
