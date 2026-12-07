@@ -164,7 +164,7 @@ to be asked first.
 ```text
 $ scoras-pqc version
 Scoras PQC 0.1.0
-Post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.
+Cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by Scoras Digital.
 TLS backend: rustls + aws-lc-rs (offers X25519MLKEM768, X25519, secp256r1, secp384r1 in this order)
 Target: x86_64-linux
 License: Apache-2.0 | https://github.com/scoras-labs/scoras-pqc

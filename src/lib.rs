@@ -3,8 +3,8 @@
 
 //! # Scoras PQC
 //!
-//! Post-quantum readiness scanner for code and TLS endpoints, maintained by
-//! Scoras Digital.
+//! Cryptographic inventory and post-quantum readiness for code, configuration
+//! and TLS endpoints, maintained by Scoras Digital.
 //!
 //! The library behind the `scoras-pqc` binary. It inventories source trees for
 //! quantum-vulnerable and weak cryptography (read-only, offline) and probes TLS

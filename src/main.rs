@@ -361,7 +361,9 @@ fn out_dir_inside_root(root: &Path, out: &Path) -> Option<String> {
 
 fn print_version() {
     out!("{TOOL_NAME} {VERSION}");
-    out!("Post-quantum readiness scanner for code and TLS endpoints, by {VENDOR}.");
+    out!(
+        "Cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by {VENDOR}."
+    );
     out!(
         "TLS backend: rustls + aws-lc-rs (offers {} in this order)",
         probe::OFFERED_GROUPS.join(", ")

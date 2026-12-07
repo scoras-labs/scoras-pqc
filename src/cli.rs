@@ -10,16 +10,18 @@ use scoras_pqc::i18n::Lang;
 use scoras_pqc::model::Severity;
 use scoras_pqc::output::Format;
 
-const ABOUT: &str =
-    "Scoras PQC: post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.";
+const ABOUT: &str = "Scoras PQC: cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by Scoras Digital.";
 
 const LONG_ABOUT: &str = "\
-Scoras PQC: post-quantum readiness scanner for code and TLS endpoints, by Scoras Digital.
+Scoras PQC: cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints,
+by Scoras Digital.
 
-  scan  inventories a source tree for quantum-vulnerable and weak cryptography
+  scan  inventories source code and configuration for quantum-vulnerable and
+        weak cryptography, hard-coded keys and secrets, and insecure TLS settings
         (read-only, offline; secrets are redacted in every output).
   tls   probes TLS endpoints like a browser and reports whether they negotiate
-        the hybrid post-quantum key exchange X25519MLKEM768 (handshake only).
+        the hybrid post-quantum key exchange X25519MLKEM768, plus the
+        certificate key, signature and expiry (handshake only).
 
 Detection is pattern-based and has false positives. Results are not a
 certification or an audit.";
