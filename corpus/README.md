@@ -100,13 +100,26 @@ scanner and the labels disagree are in
 directory.
 
 `tests/corpus.rs` checks that the labels are sound, that every finding has
-one, that every rule of `scan` has a label and that the document is up to
-date. It does not require the scanner to agree with the labels.
+one, that every rule of `scan` has a label, that the document is up to date
+and that the score has not fallen below [the floor](#the-floor). It does not
+require the scanner to agree with each label.
 
 ```sh
 cargo test --test corpus -- --nocapture       # the score and every disagreement
-SCORAS_PQC_BLESS=1 cargo test --test corpus   # rewrite docs/ACCURACY.md
+SCORAS_PQC_BLESS=1 cargo test --test corpus   # rewrite docs/ACCURACY.md, raise the baseline
 ```
+
+### The floor
+
+[`baseline.toml`](baseline.toml) records the precision and the recall of the
+`calibration` set. The test fails when either falls below the recorded number
+by more than the tolerance in the file (two percentage points), so a change
+that makes detection worse does not pass the checks unnoticed.
+
+The command above raises the recorded numbers when the score improves and
+never lowers them. A lower score is accepted only by editing the file by
+hand, with the reason in the pull request: new labels for cases the scanner
+does not handle yet, or a finding that was counted as right and is not.
 
 ## What the corpus does not say
 

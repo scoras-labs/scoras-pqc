@@ -780,26 +780,30 @@ fn render(date: &str) -> String {
     s.push_str("- A label is a judgement. [corpus/README.md](../corpus/README.md#rules-for-labelling) has the rules it follows; a label that looks wrong is a welcome issue.\n\n");
     s.push_str("## Reproducing\n\n");
     s.push_str("```sh\ncargo test --test corpus -- --nocapture                # the tables and every disagreement\nSCORAS_PQC_BLESS=1 cargo test --test corpus            # rewrite this document\n```\n\n");
-    s.push_str("`tests/corpus.rs` fails when this document and the corpus disagree, so a change in detection that moves a number shows in the same pull request.\n");
+    s.push_str("`tests/corpus.rs` fails when this document and the corpus disagree, so a change in detection that moves a number shows in the same pull request. It also fails when the precision or the recall of the `calibration` set falls below the score recorded in [corpus/baseline.toml](../corpus/baseline.toml) by more than the tolerance set there.\n");
     s
 }
 
 #[test]
 fn the_accuracy_report_is_up_to_date() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/ACCURACY.md");
-    if std::env::var_os("SCORAS_PQC_BLESS").is_some() {
-        std::fs::write(&path, render(&today())).unwrap();
-        return;
-    }
-    // The date is the day the document was written: compare without it, and
+    // The date is the day the numbers last changed: compare without it, and
     // without carriage returns, so a CRLF checkout does not fail.
     let date = regex::Regex::new(r" on \d{4}-\d{2}-\d{2}\.").unwrap();
     let actual = std::fs::read_to_string(&path)
         .unwrap_or_default()
         .replace("\r\n", "\n");
     let actual = date.replace(&actual, " on 0000-00-00.");
+    let current = actual == render("0000-00-00");
+    if std::env::var_os("SCORAS_PQC_BLESS").is_some() {
+        // Nothing but the date would change: keep the date of the numbers.
+        if !current {
+            std::fs::write(&path, render(&today())).unwrap();
+        }
+        return;
+    }
     assert!(
-        actual == render("0000-00-00"),
+        current,
         "docs/ACCURACY.md is out of date with the corpus or the scanner; run: SCORAS_PQC_BLESS=1 cargo test --test corpus"
     );
 }
@@ -812,4 +816,148 @@ fn the_date_is_a_date() {
         parts[0] >= 2026 && (1..=12).contains(&parts[1]) && (1..=31).contains(&parts[2]),
         "{d}"
     );
+}
+
+// ----------------------------------------------------------------- floor
+
+/// `corpus/baseline.toml`: the score a set may not fall below.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Baseline {
+    /// How far below the recorded score a set may be, in absolute terms
+    /// (0.02 is two percentage points).
+    tolerance: f64,
+    /// The recorded score of each set that has a floor.
+    #[serde(rename = "set")]
+    sets: BTreeMap<String, Floor>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Floor {
+    precision: f64,
+    recall: f64,
+}
+
+const BASELINE_HEADER: &str = "\
+# The score that a set of the corpus may not fall below, beyond the tolerance
+# (0.02 is two percentage points). tests/corpus.rs fails when it does.
+#
+# `SCORAS_PQC_BLESS=1 cargo test --test corpus` raises these numbers when
+# detection improves and never lowers them. Accepting a lower score is an
+# edit by hand, with the reason in the pull request: the corpus grew, or a
+# finding that was counted as right turned out to be wrong.
+";
+
+fn baseline_path() -> PathBuf {
+    corpus().join("baseline.toml")
+}
+
+fn read_baseline() -> Baseline {
+    let text = std::fs::read_to_string(baseline_path()).expect("corpus/baseline.toml");
+    toml::from_str(&text).expect("corpus/baseline.toml")
+}
+
+fn write_baseline(b: &Baseline) {
+    let mut s = String::from(BASELINE_HEADER);
+    let _ = writeln!(s, "tolerance = {}", b.tolerance);
+    for (set, floor) in &b.sets {
+        let _ = writeln!(
+            s,
+            "\n[set.{set}]\nprecision = {:.4}\nrecall = {:.4}",
+            floor.precision, floor.recall
+        );
+    }
+    std::fs::write(baseline_path(), s).unwrap();
+}
+
+/// The precision and recall of a set now, to four decimal places, as the
+/// baseline stores them.
+fn score_of(set: &str) -> Floor {
+    let mut problems = Vec::new();
+    let mut unlabelled = Vec::new();
+    let mut total = Tally::default();
+    for x in all(&mut problems, &mut unlabelled) {
+        if x.set == set {
+            total.add(x.outcome);
+        }
+    }
+    let round = |v: Option<f64>| (v.unwrap_or(0.0) * 10_000.0).round() / 10_000.0;
+    Floor {
+        precision: round(total.precision()),
+        recall: round(total.recall()),
+    }
+}
+
+/// What is wrong with a score, given the recorded one and the tolerance.
+fn below(set: &str, now: Floor, recorded: Floor, tolerance: f64) -> Vec<String> {
+    let mut out = Vec::new();
+    for (name, now, recorded) in [
+        ("precision", now.precision, recorded.precision),
+        ("recall", now.recall, recorded.recall),
+    ] {
+        if now < recorded - tolerance - 1e-9 {
+            out.push(format!(
+                "{set}: {name} is {:.1}%, below the recorded {:.1}% by more than {:.0} points",
+                now * 100.0,
+                recorded * 100.0,
+                tolerance * 100.0
+            ));
+        }
+    }
+    out
+}
+
+#[test]
+fn the_calibration_set_does_not_fall_below_its_baseline() {
+    let mut baseline = read_baseline();
+    assert!(
+        (0.0..=0.1).contains(&baseline.tolerance),
+        "tolerance {} is not between 0 and 0.1",
+        baseline.tolerance
+    );
+    assert!(
+        baseline.sets.contains_key("calibration"),
+        "corpus/baseline.toml has no [set.calibration]"
+    );
+    let bless = std::env::var_os("SCORAS_PQC_BLESS").is_some();
+    let mut failures = Vec::new();
+    let mut raised = false;
+    for (set, recorded) in &mut baseline.sets {
+        assert!(SETS.contains(&set.as_str()), "`{set}` is not a set");
+        let now = score_of(set);
+        failures.extend(below(set, now, *recorded, baseline.tolerance));
+        if bless && (now.precision > recorded.precision || now.recall > recorded.recall) {
+            recorded.precision = recorded.precision.max(now.precision);
+            recorded.recall = recorded.recall.max(now.recall);
+            raised = true;
+        }
+    }
+    if raised {
+        write_baseline(&baseline);
+    }
+    assert!(
+        failures.is_empty(),
+        "\n{}\nIf the lower score is right, edit corpus/baseline.toml by hand and say why in the pull request.",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn a_score_below_the_tolerance_fails() {
+    let recorded = Floor {
+        precision: 0.90,
+        recall: 0.70,
+    };
+    let score = |precision, recall| Floor { precision, recall };
+    assert!(below("s", score(0.90, 0.70), recorded, 0.02).is_empty());
+    assert!(below("s", score(0.95, 0.80), recorded, 0.02).is_empty());
+    // Inside the tolerance.
+    assert!(below("s", score(0.88, 0.68), recorded, 0.02).is_empty());
+    let low = below("s", score(0.87, 0.70), recorded, 0.02);
+    assert_eq!(low.len(), 1, "{low:?}");
+    assert!(low[0].contains("precision is 87.0%"), "{low:?}");
+    let low = below("s", score(0.95, 0.60), recorded, 0.02);
+    assert!(low[0].contains("recall is 60.0%"), "{low:?}");
+    assert_eq!(below("s", score(0.5, 0.5), recorded, 0.02).len(), 2);
 }

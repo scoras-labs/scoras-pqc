@@ -86,7 +86,8 @@ data model.
    ([corpus/README.md](corpus/README.md)). Then regenerate
    [docs/ACCURACY.md](docs/ACCURACY.md) with
    `SCORAS_PQC_BLESS=1 cargo test --test corpus`: its diff shows what the
-   change found, lost or stopped reporting.
+   change found, lost or stopped reporting. The test fails if precision or
+   recall falls more than two points below `corpus/baseline.toml`.
 6. Scan a few real open-source repositories and check for new false positives.
    Describe what you tested in the pull request (how many repositories, which
    languages), without naming them or publishing findings about their code.

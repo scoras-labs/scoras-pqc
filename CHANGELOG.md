@@ -23,6 +23,11 @@ is removed or its meaning changes.
   on which the scanner and the labels disagree, and the limits of the
   measurement. A test fails when the document and the corpus differ, so a
   change in detection that moves a number shows in the same pull request.
+- `corpus/baseline.toml` records the precision and recall of the calibration
+  set of the corpus. The tests, and so the CI, fail when either falls more
+  than two percentage points below the recorded number. Regenerating the
+  accuracy document raises the baseline when detection improves and never
+  lowers it.
 - nginx, Apache httpd and HAProxy configuration is read by a parser for each
   format (blocks, containers, sections, quoting, comments, continuations).
   The directives that set protocol versions, key-exchange groups and cipher
