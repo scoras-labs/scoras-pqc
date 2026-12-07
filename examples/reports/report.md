@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T02:57:05Z |
+| Generated | 2026-12-07T03:03:04Z |
 | Version | Scoras PQC 0.1.0-rc.1 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
@@ -115,7 +115,7 @@ Severity is migration priority, not exploitability. Within each level, key estab
 
 **Family:** `hygiene.hash` · **Confidence:** Medium · **Quantum status:** weakened · **Classical status:** broken · **Replace with:** SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords
 
-**Remediation:** Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. Non-security uses (checksums, cache keys) can be suppressed in .pqcignore.
+**Remediation:** Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. A line that shows a non-security use (checksum, ETag, cache key, usedforsecurity=False) is reported at info severity with usage non-security; HMAC, Git object ids and digest values written down are not reported.
 
 **References:** [NIST SP 800-131A Rev. 2 (algorithm transitions)](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) · [NIST SP 800-131A Rev. 3, initial public draft](https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd)
 

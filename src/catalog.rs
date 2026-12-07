@@ -478,8 +478,8 @@ pub static RULES: &[RuleMeta] = &[
             pt: "Função de hash fraca (MD5, MD4, SHA-1)",
         },
         remediation: Text {
-            en: "Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. Non-security uses (checksums, cache keys) can be suppressed in .pqcignore.",
-            pt: "Use SHA-256/384/512 ou SHA-3 para fins de segurança e um KDF de senhas (PBKDF2, scrypt, Argon2) para senhas. O SHA-1 já é proibido para geração de assinaturas digitais; o SP 800-131A Rev. 3 (rascunho) propõe encerrar todo uso de SHA-1 após 2030. Usos sem fim de segurança (checksums, chaves de cache) podem ser suprimidos no .pqcignore.",
+            en: "Use SHA-256/384/512 or SHA-3 for security purposes, and a password KDF (PBKDF2, scrypt, Argon2) for passwords. SHA-1 is already disallowed for digital signature generation; SP 800-131A Rev. 3 (draft) proposes ending every SHA-1 use after 2030. A line that shows a non-security use (checksum, ETag, cache key, usedforsecurity=False) is reported at info severity with usage non-security; HMAC, Git object ids and digest values written down are not reported.",
+            pt: "Use SHA-256/384/512 ou SHA-3 para fins de segurança e um KDF de senhas (PBKDF2, scrypt, Argon2) para senhas. O SHA-1 já é proibido para geração de assinaturas digitais; o SP 800-131A Rev. 3 (rascunho) propõe encerrar todo uso de SHA-1 após 2030. Uma linha que mostra uso sem fim de segurança (checksum, ETag, chave de cache, usedforsecurity=False) aparece com severidade info e usage non-security; HMAC, ids de objeto do Git e valores de digest anotados não são reportados.",
         },
         references: &[SP_800_131A, SP_800_131A_R3],
         family: "hygiene.hash",

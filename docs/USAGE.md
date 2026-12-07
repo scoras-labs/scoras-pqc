@@ -200,7 +200,7 @@ Pattern-based detection with false positives; not a certification or audit.
 |---|---|---|
 | `report.md` | `scan` | Summary by severity and category, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
-| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint`. New columns are only appended. |
+| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint,usage`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
 | `tls-measurements.csv` | `tls` | One row per handshake. |
@@ -282,6 +282,27 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 | `replacement` | Short recommended replacement, for cryptographic assets. |
 | `deadline` | `deprecated_after`, `disallowed_after` (years) and `source`, for quantum-vulnerable public-key cryptography (NIST IR 8547: after 2030 and after 2035). |
 | `fingerprint` | Stable identity of the finding across runs, 32 hex characters (see below). |
+| `usage` | `security`, `non-security` or `unknown`, for weak hashes (`weak-hash`): see [Security and non-security use](#security-and-non-security-use). Omitted for other rules. |
+
+### Security and non-security use
+
+MD5 and SHA-1 are often used where they protect nothing: checksums, ETags,
+cache keys, deduplication. For `weak-hash`, the words on the line decide:
+
+1. `usedforsecurity=False` (or `usedForSecurity: false`): `non-security`, as
+   the code declares;
+2. a security word (`password`, `token`, `secret`, `signature`, `sign`,
+   `verify`, `auth`, `credential`, `session`, `salt`, `nonce`, `cert` and
+   variants): `security`, even if a non-security word is also there;
+3. a non-security word (`checksum`, `etag`, `cache`, `fingerprint`, `dedup`,
+   `content_hash`, `Content-MD5` and variants): `non-security`;
+4. otherwise `unknown`.
+
+Identifiers are split at `_`, `-`, `.` and camelCase, so `fileChecksum`
+contains `checksum` but `assignee` does not contain `sign`. A `non-security`
+finding is reported at **info** severity, so it never fails `--fail-on`; it
+stays in the inventory. HMAC (with any hash), Git object ids and digest values
+written down (`"sha1": "5178..."`) are not reported at all.
 
 ### Fingerprints
 

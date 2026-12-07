@@ -9,6 +9,7 @@ pub mod cfg_test;
 pub mod file_rules;
 pub mod redact;
 pub mod rules;
+pub mod usage;
 pub mod walk;
 
 use std::path::{Path, PathBuf};
@@ -16,7 +17,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::model::{Category, Context, Finding, Severity};
+use crate::model::{Category, Context, Finding, Severity, Usage};
 use crate::{algorithms, catalog};
 use rules::LINE_RULES;
 use walk::{Candidate, FileKind};
@@ -251,6 +252,14 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
         }
         f.category = category;
         f.severity = severity;
+        if rule.classify_usage {
+            let u = usage::classify(line);
+            f.usage = Some(u);
+            // A non-security use protects nothing: inventory, not a problem.
+            if u == Usage::NonSecurity {
+                f.severity = Severity::Info;
+            }
+        }
         f.file = Some(c.rel.clone());
         f.line = Some(line_no);
         f.context = Some(context);
@@ -431,6 +440,36 @@ mod tests {
             r#"password = "S3cr3tValue99xyz""#,
         );
         assert_eq!(e[0].severity, Severity::High);
+    }
+
+    #[test]
+    fn non_security_hash_use_is_info() {
+        use crate::model::Usage;
+        let f = run(
+            "src/cache.py",
+            FileKind::Code,
+            "etag = hashlib.md5(body).hexdigest()\n",
+        );
+        assert_eq!(f[0].rule, "weak-hash");
+        assert_eq!(f[0].usage, Some(Usage::NonSecurity));
+        assert_eq!(f[0].severity, Severity::Info);
+        let f = run(
+            "src/auth.py",
+            FileKind::Code,
+            "h = hashlib.md5(password).hexdigest()\n",
+        );
+        assert_eq!(f[0].usage, Some(Usage::Security));
+        assert_eq!(f[0].severity, Severity::Medium);
+        let f = run(
+            "src/a.py",
+            FileKind::Code,
+            "d = hashlib.sha1(data).hexdigest()\n",
+        );
+        assert_eq!(f[0].usage, Some(Usage::Unknown));
+        assert_eq!(f[0].severity, Severity::Medium);
+        // Rules that do not classify usage leave it out.
+        let f = run("src/kex.py", FileKind::Code, "k = ec.ECDH()\n");
+        assert_eq!(f[0].usage, None);
     }
 
     #[test]

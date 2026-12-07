@@ -74,7 +74,9 @@ data model.
 3. Fixtures: at least one `tests/fixtures/rules/<id>/positive*.<ext>` (must
    fire) and at least two `negative*.<ext>` (must not fire), each negative
    covering a different benign context, in file types the scanner reads, with
-   synthetic values only. `tests/rule_fixtures.rs` enforces all of this.
+   synthetic values only. Optional `info*.<ext>` files must fire at info
+   severity only (a use that is inventory, not a problem, such as a weak hash
+   used as a checksum). `tests/rule_fixtures.rs` enforces all of this.
 4. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
 5. Scan a few real open-source repositories and check for new false positives.

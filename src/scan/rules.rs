@@ -46,6 +46,9 @@ pub struct LineRule {
     /// The match names an algorithm: look it up in [`crate::algorithms`] so
     /// the finding carries that algorithm's classification.
     pub names_algorithm: bool,
+    /// The algorithm is common outside security: classify the line with
+    /// [`super::usage`]; a non-security use is reported at info severity.
+    pub classify_usage: bool,
 }
 
 fn re(p: &str) -> Regex {
@@ -71,6 +74,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "aws-access-key-id",
@@ -79,6 +83,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "secret-in-config",
@@ -89,6 +94,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Config,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "hardcoded-secret",
@@ -99,6 +105,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         // ------------------------------------------------------------ fixed keys
         LineRule {
@@ -110,6 +117,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "hardcoded-key-bytes",
@@ -120,6 +128,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
+            classify_usage: false,
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -137,6 +146,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         LineRule {
             id: "ecdh-dh",
@@ -152,6 +162,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -175,6 +186,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         // ------------------------------------------------------------ weak algorithms
         LineRule {
@@ -188,6 +200,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         LineRule {
             id: "ecb-mode",
@@ -196,16 +209,22 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         LineRule {
             id: "weak-hash",
             re: re(r"(?i)\b(?:md4|md5|sha-?1)\b"),
+            // HMAC with MD5 or SHA-1 is not a weak use (RFC 6151); a digest
+            // value written down (lock files, manifests) and Git object ids
+            // are data, not a use. Checksums, ETags and cache keys are
+            // reported as non-security use instead (see `usage`).
             unless: Some(re(
-                r#"(?i)(?:hmac|usedforsecurity\s*=\s*false|\betag\b|checksum|\bcache|\bgit\b|content[_-]?md5|(?:md5|sha-?1)["']?\s*[:=]\s*["']?[0-9a-f]{32,40}\b)"#,
+                r#"(?i)(?:hmac|\bgit\b|(?:md5|sha-?1)["']?\s*[:=]\s*["']?[0-9a-f]{32,40}\b)"#,
             )),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: true,
         },
         // ------------------------------------------------------------ tls / ssh config
         LineRule {
@@ -221,6 +240,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "curl-insecure",
@@ -229,6 +249,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
+            classify_usage: false,
         },
         LineRule {
             id: "tls-legacy-version",
@@ -243,6 +264,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
+            classify_usage: false,
         },
         LineRule {
             id: "pqc-blocked-by-config",
@@ -255,6 +277,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
+            classify_usage: false,
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -268,6 +291,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
+            classify_usage: false,
         },
         // ------------------------------------------------------------ signals
         LineRule {
@@ -281,6 +305,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
+            classify_usage: false,
         },
     ]
 });
@@ -548,12 +573,15 @@ mod tests {
                 "h = hashlib.md5(password).hexdigest()",
                 "digest = sha1(data)",
                 r#"MessageDigest.getInstance("SHA-1")"#,
-            ],
-            &[
+                // Non-security uses still fire; the scanner reports them at
+                // info severity (see `scan::usage`).
                 "h = hashlib.md5(data, usedforsecurity=False)",
-                "mac = hmac.new(k, m, hashlib.sha1)",
                 "etag = md5(body)",
                 "file_checksum = md5(blob)",
+            ],
+            &[
+                "mac = hmac.new(k, m, hashlib.sha1)",
+                "sha1 = git.rev_parse(\"HEAD\")",
                 "commit = git_sha1(obj)",
                 "rng = SecureRandom.getInstance(\"SHA1PRNG\")",
                 "h = sha256(data)",

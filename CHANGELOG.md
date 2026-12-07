@@ -17,6 +17,13 @@ is removed or its meaning changes.
   test directory. `report.md` lists findings outside production code in their
   own section; `findings.json` adds `summary.by_context`.
 - `--fail-on-all-contexts` for `scan`.
+- `usage` for weak hashes (`weak-hash`): `security` next to passwords, tokens,
+  signatures, verification or authentication; `non-security` for checksums,
+  ETags, cache keys, fingerprints, deduplication or `usedforsecurity=False`;
+  otherwise `unknown`. Non-security uses are reported at info severity, so they
+  never fail `--fail-on`, instead of being dropped; HMAC, Git object ids and
+  digest values written down are still not reported. JSON field and CSV
+  column.
 - Every finding is classified from the rule catalog, in JSON, CSV and the
   Markdown report: `family` (`domain.topic`, for example
   `pqc.key-establishment`; rule ids are unchanged), `confidence` (`high` for a

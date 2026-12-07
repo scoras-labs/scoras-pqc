@@ -45,6 +45,7 @@ pub fn findings(findings: &[Finding]) -> std::io::Result<String> {
         "quantum_status",
         "classical_status",
         "fingerprint",
+        "usage",
     ])?;
     for f in findings {
         let cwe = crate::catalog::rule(&f.rule)
@@ -83,6 +84,7 @@ pub fn findings(findings: &[Finding]) -> std::io::Result<String> {
                 .unwrap_or("")
                 .to_string(),
             f.fingerprint.clone(),
+            f.usage.map(|u| u.as_str()).unwrap_or("").to_string(),
         ])?;
     }
     finish(w)
@@ -161,11 +163,11 @@ mod tests {
         let mut lines = out.lines();
         assert_eq!(
             lines.next().unwrap(),
-            "severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint"
+            "severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint,usage"
         );
         assert_eq!(
             lines.next().unwrap(),
-            "high,quantum-vulnerable,rsa,CWE-327,\"a,b.py\",3,,,\"key = RSA.generate(2048) # \"\"x\"\"\",medium,pqc.key-establishment,production,key-establishment,RSA,vulnerable,,"
+            "high,quantum-vulnerable,rsa,CWE-327,\"a,b.py\",3,,,\"key = RSA.generate(2048) # \"\"x\"\"\",medium,pqc.key-establishment,production,key-establishment,RSA,vulnerable,,,"
         );
     }
 }

@@ -4,8 +4,10 @@
 //! Every static detection rule ships with at least one positive and two
 //! negative fixtures (AGENTS.md). Layout:
 //! `tests/fixtures/rules/<rule-id>/positive*.<ext>` must produce at least one
-//! finding of that rule; `negative*.<ext>` must produce none. TLS rules are
-//! covered end to end in `tls_local.rs`.
+//! finding of that rule; `negative*.<ext>` must produce none; `info*.<ext>`
+//! (optional) must produce findings of that rule at info severity only, for
+//! uses that are inventory rather than a problem (a weak hash used as a
+//! checksum). TLS rules are covered end to end in `tls_local.rs`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -53,7 +55,7 @@ fn every_static_rule_has_positive_and_negative_fixtures() {
         );
         for n in &names {
             assert!(
-                n.starts_with("positive") || n.starts_with("negative"),
+                n.starts_with("positive") || n.starts_with("negative") || n.starts_with("info"),
                 "unexpected fixture name {id}/{n}"
             );
             assert!(
@@ -71,11 +73,13 @@ fn fixtures_fire_exactly_as_labelled() {
         let dir = fixtures().join("rules").join(id);
         let result = scan::scan(&dir, &ScanOptions::default()).expect("fixture scan");
         let mut by_file: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        let mut severities: BTreeMap<String, Vec<Severity>> = BTreeMap::new();
         for f in &result.findings {
-            by_file
-                .entry(f.file.clone().unwrap_or_default())
-                .or_default()
-                .push(f.rule.as_str());
+            let file = f.file.clone().unwrap_or_default();
+            if f.rule == id {
+                severities.entry(file.clone()).or_default().push(f.severity);
+            }
+            by_file.entry(file).or_default().push(f.rule.as_str());
         }
         for entry in std::fs::read_dir(&dir).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
@@ -86,6 +90,14 @@ fn fixtures_fire_exactly_as_labelled() {
             }
             if name.starts_with("negative") && fired {
                 failures.push(format!("{id}/{name}: `{id}` must not fire"));
+            }
+            if name.starts_with("info") {
+                let sev = severities.get(&name).cloned().unwrap_or_default();
+                if sev.is_empty() || sev.iter().any(|s| *s != Severity::Info) {
+                    failures.push(format!(
+                        "{id}/{name}: expected `{id}` at info only, got {sev:?}"
+                    ));
+                }
             }
         }
     }

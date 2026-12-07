@@ -182,7 +182,7 @@ RC4, DES, 3DES, Blowfish, modo ECB, MD5 e SHA-1 em contexto de segurança.
 - Severidade: Média · CWE: [CWE-328](https://cwe.mitre.org/data/definitions/328.html) · Comando: `scan`
 - Família: `hygiene.hash` · Confiança: Média · Situação quântica: enfraquecido · Situação clássica: quebrado · Substituir por: SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas
 - Fixtures: [`tests/fixtures/rules/weak-hash/`](../../tests/fixtures/rules/weak-hash/)
-- Correção: Use SHA-256/384/512 ou SHA-3 para fins de segurança e um KDF de senhas (PBKDF2, scrypt, Argon2) para senhas. O SHA-1 já é proibido para geração de assinaturas digitais; o SP 800-131A Rev. 3 (rascunho) propõe encerrar todo uso de SHA-1 após 2030. Usos sem fim de segurança (checksums, chaves de cache) podem ser suprimidos no .pqcignore.
+- Correção: Use SHA-256/384/512 ou SHA-3 para fins de segurança e um KDF de senhas (PBKDF2, scrypt, Argon2) para senhas. O SHA-1 já é proibido para geração de assinaturas digitais; o SP 800-131A Rev. 3 (rascunho) propõe encerrar todo uso de SHA-1 após 2030. Uma linha que mostra uso sem fim de segurança (checksum, ETag, chave de cache, usedforsecurity=False) aparece com severidade info e usage non-security; HMAC, ids de objeto do Git e valores de digest anotados não são reportados.
 - Referências: [NIST SP 800-131A Rev. 2 (algorithm transitions)](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) · [NIST SP 800-131A Rev. 3, initial public draft](https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd)
 
 

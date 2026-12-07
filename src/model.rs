@@ -267,6 +267,31 @@ impl QuantumStatus {
     }
 }
 
+/// Whether a weak primitive protects anything. Set by rules whose
+/// algorithms are common outside security (weak hashes); see
+/// `scan::usage`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Usage {
+    /// Next to passwords, tokens, signatures, verification or authentication.
+    Security,
+    /// A checksum, ETag, cache key, fingerprint or deduplication digest, or
+    /// declared with `usedforsecurity=False`.
+    NonSecurity,
+    /// Nothing on the line says either way.
+    Unknown,
+}
+
+impl Usage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Security => "security",
+            Self::NonSecurity => "non-security",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 /// Standing of an asset against classical attacks, today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -359,6 +384,9 @@ pub struct Finding {
     /// Stable identity across runs (see `fingerprint`).
     #[serde(default)]
     pub fingerprint: String,
+    /// Security or non-security use, for rules that classify it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<Usage>,
 }
 
 impl Finding {
@@ -384,6 +412,7 @@ impl Finding {
             replacement: None,
             deadline: None,
             fingerprint: String::new(),
+            usage: None,
         }
     }
 
@@ -432,6 +461,9 @@ mod tests {
         }
         for c in Context::ALL {
             same(c, c.as_str());
+        }
+        for u in [Usage::Security, Usage::NonSecurity, Usage::Unknown] {
+            same(u, u.as_str());
         }
         for p in [
             Primitive::KeyEstablishment,
