@@ -34,6 +34,16 @@ is removed or its meaning changes.
   named) and the second when the line also had `no-tls-tickets`.
 - In a file with a parsed server directive, algorithm names on comment lines
   are no longer reported (secrets still are).
+- In Python, JavaScript, TypeScript and Go, an algorithm name inside a string
+  is no longer reported as a use when the string is text: a sentence
+  (`log.info("... still negotiates X25519 ...")`), a regular expression
+  (`re.compile(r"x25519|ecdh")`, `/ecdsa|ed25519/i`) or JSX text. These gave
+  findings at the rule's severity, `high` for key exchange.
+- A name in a string that the code around it does not use as a cryptographic
+  parameter (a keyword in a list, a label) is now inventory, at `info`
+  severity and `low` confidence. Parameters (`algorithms=["RS256"]`,
+  `KEX_ALGORITHMS = [...]`), command lines and directives in strings are
+  reported as before.
 
 ## [0.2.0] - 2026-12-07
 

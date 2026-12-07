@@ -12,7 +12,9 @@ use std::sync::LazyLock;
 
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
-use super::{Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, sha};
+use super::{
+    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, literal, sha,
+};
 use crate::model::Context;
 
 /// The Go detector.
@@ -290,7 +292,13 @@ impl Detector for Go {
         text.contains("crypto/")
     }
 
-    fn analyze(&self, rel: &str, text_all: &str, context: Context) -> Option<Analysis> {
+    fn analyze(
+        &self,
+        rel: &str,
+        text_all: &str,
+        context: Context,
+        matches: &[usize],
+    ) -> Option<Analysis> {
         if text_all.len() > MAX_AST_BYTES {
             return None;
         }
@@ -306,7 +314,10 @@ impl Detector for Go {
 
         let mut bound: HashMap<String, String> = HashMap::new();
         let mut calls: Vec<(Node<'_>, Node<'_>, Node<'_>)> = Vec::new();
-        let mut analysis = Analysis::default();
+        let mut analysis = Analysis {
+            literals: literal::roles(root, text_all, &literal::GO, matches),
+            ..Analysis::default()
+        };
         let mut cursor = QueryCursor::new();
         let mut matches = cursor.matches(&QUERY, root, src);
         while let Some(m) = matches.next() {
@@ -381,7 +392,7 @@ mod tests {
     use crate::{algorithms, catalog};
 
     fn analyze(src: &str) -> Analysis {
-        Go.analyze("main.go", src, Context::Production)
+        Go.analyze("main.go", src, Context::Production, &[])
             .expect("parses")
     }
 
@@ -488,7 +499,10 @@ func f() {
     #[test]
     fn files_that_do_not_parse_are_left_to_the_patterns() {
         let src = "package p\nimport \"crypto/md5\"\nfunc f( {\n";
-        assert!(Go.analyze("broken.go", src, Context::Production).is_none());
+        assert!(
+            Go.analyze("broken.go", src, Context::Production, &[])
+                .is_none()
+        );
     }
 
     #[test]

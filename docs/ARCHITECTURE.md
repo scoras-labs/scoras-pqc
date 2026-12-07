@@ -199,8 +199,21 @@ flowchart TD
     E --> G[Replaces the pattern findings of the<br/>same category on the lines of the call]
     A --> H{about code, and the match<br/>is in a comment or docstring?}
     H -->|yes| I[dropped]
-    H -->|no| J[kept]
+    H -->|no| K{in a string?}
+    K -->|no| J[kept]
+    K -->|sentence, regular expression,<br/>markup text| I
+    K -->|command, directive, or a value the code<br/>around it names as cryptographic| J
+    K -->|any other short value| L[kept as inventory:<br/>severity info, confidence low]
 ```
+
+A line that names an algorithm several times counts for the strongest of its
+matches: a call next to a sentence about it is a use. What a string is to the
+code around it is decided in `scan/ast/literal.rs`, from the tree and the text
+of the file alone: the words of the string, whether it is a registered
+identifier (`RS256`, `ssh-rsa`), then the names around it (callee, keyword,
+key, assignment target, compared operand, returning function, class). The
+node kinds of each grammar are in one table per language (`PYTHON`,
+`JAVASCRIPT`, `GO`).
 
 The tree findings reuse the pattern rule ids and build their evidence the same
 way, so fingerprints, baselines and `.pqcignore` entries keep working when a

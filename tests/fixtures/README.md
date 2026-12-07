@@ -3,7 +3,9 @@
 Every static detection rule has a directory under `rules/<rule-id>/`:
 
 - `positive*.<ext>` must produce at least one finding of that rule;
-- `negative*.<ext>` must produce none.
+- `negative*.<ext>` must produce none;
+- `info*.<ext>` (optional) must produce findings of that rule at info
+  severity only: uses that are inventory, not a problem.
 
 `tests/rule_fixtures.rs` enforces both, checks that every static rule in the
 catalog has at least one of each, and that every fixture uses a file type the

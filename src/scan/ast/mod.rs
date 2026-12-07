@@ -16,10 +16,16 @@
 //!   settings, post-quantum names) whose match is inside a comment or a
 //!   docstring is dropped: naming an algorithm there is not using it.
 //!   Secrets are kept wherever they are;
+//! - a pattern finding about code whose match is inside a string depends on
+//!   what the string is (see [`literal`]): a sentence or a regular expression
+//!   is dropped like a comment; a name that nothing around it uses as a
+//!   cryptographic parameter becomes inventory (severity `info`, confidence
+//!   `low`); a parameter, a command or a directive is kept as it is;
 //! - every other pattern finding is kept as it is.
 
 pub mod go;
 pub mod javascript;
+pub mod literal;
 pub mod python;
 
 use std::ops::{Range, RangeInclusive};
@@ -31,6 +37,7 @@ use super::usage;
 use super::walk::FileKind;
 use crate::model::{Category, Confidence, Context, Detection, Finding, Severity, Usage};
 use crate::{algorithms, catalog};
+use literal::Role;
 
 /// Files larger than this are left to the pattern rules.
 pub const MAX_AST_BYTES: usize = 2 * 1024 * 1024;
@@ -44,6 +51,9 @@ pub struct Analysis {
     pub spans: Vec<RangeInclusive<usize>>,
     /// Byte ranges of the text that is not code: comments and docstrings.
     pub non_code: Vec<Range<usize>>,
+    /// For each pattern match inside a string (by byte offset), what the
+    /// string is to the code around it.
+    pub literals: Vec<(usize, literal::Role)>,
 }
 
 impl Analysis {
@@ -80,9 +90,17 @@ pub trait Detector: Sync {
     /// not parsed.
     fn may_find(&self, text: &str) -> bool;
 
-    /// Analyze one file. `None` when the file does not parse cleanly: the
+    /// Analyze one file. `matches` are the byte offsets of the pattern
+    /// matches about code (see [`pattern_offsets`]), to tell what the strings
+    /// that hold them are. `None` when the file does not parse cleanly: the
     /// pattern rules then apply alone.
-    fn analyze(&self, rel: &str, text: &str, context: Context) -> Option<Analysis>;
+    fn analyze(
+        &self,
+        rel: &str,
+        text: &str,
+        context: Context,
+        matches: &[usize],
+    ) -> Option<Analysis>;
 }
 
 /// Whether to parse a file whose pattern findings are `found`.
@@ -212,13 +230,35 @@ fn line_starts(text: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Where the pattern of `f`'s rule matches in the file, as a byte offset.
-fn match_offset(f: &Finding, text: &str, starts: &[usize]) -> Option<usize> {
-    let line_no = f.line?;
-    let start = *starts.get(line_no - 1)?;
+/// A line can name an algorithm several times; this many are looked at.
+const MAX_MATCHES_PER_LINE: usize = 8;
+
+/// Where the pattern of `f`'s rule matches on its line, as byte offsets in
+/// the file.
+fn match_offsets(f: &Finding, text: &str, starts: &[usize]) -> Vec<usize> {
+    let Some(start) = f.line.and_then(|n| starts.get(n - 1).copied()) else {
+        return Vec::new();
+    };
     let line = text[start..].lines().next().unwrap_or("");
-    let rule = LINE_RULES.iter().find(|r| r.id == f.rule)?;
-    Some(start + rule.re.find(line)?.start())
+    let Some(rule) = LINE_RULES.iter().find(|r| r.id == f.rule) else {
+        return Vec::new();
+    };
+    rule.re
+        .find_iter(line)
+        .take(MAX_MATCHES_PER_LINE)
+        .map(|m| start + m.start())
+        .collect()
+}
+
+/// Byte offsets of the matches of the pattern findings about code, for
+/// [`Detector::analyze`].
+pub fn pattern_offsets(text: &str, pattern: &[Finding]) -> Vec<usize> {
+    let starts = line_starts(text);
+    pattern
+        .iter()
+        .filter(|f| about_code(f.category))
+        .flat_map(|f| match_offsets(f, text, &starts))
+        .collect()
 }
 
 /// Combine the pattern findings of one file with its syntax analysis.
@@ -227,6 +267,7 @@ pub fn merge(text: &str, pattern: &mut Vec<Finding>, analysis: Analysis) {
         findings,
         spans,
         non_code,
+        literals,
     } = analysis;
     debug_assert_eq!(findings.len(), spans.len());
     // One finding per category and line, as the pattern rules do.
@@ -240,14 +281,44 @@ pub fn merge(text: &str, pattern: &mut Vec<Finding>, analysis: Analysis) {
         }
     }
     let starts = line_starts(text);
-    let in_non_code = |at: usize| non_code.iter().any(|r| r.contains(&at));
-    pattern.retain(|f| {
+    // What a match is: text (a comment, a docstring, a sentence in a
+    // string), a name in a string that nothing uses, or code.
+    let role = |at: usize| {
+        if non_code.iter().any(|r| r.contains(&at)) {
+            return Role::Text;
+        }
+        literals
+            .iter()
+            .find(|(o, _)| *o == at)
+            .map_or(Role::Use, |(_, r)| *r)
+    };
+    pattern.retain_mut(|f| {
         let replaced = f.line.is_some_and(|line| {
             tree.iter()
                 .any(|(t, span)| t.category == f.category && span.contains(&line))
         });
-        !replaced
-            && !(about_code(f.category) && match_offset(f, text, &starts).is_some_and(in_non_code))
+        if replaced {
+            return false;
+        }
+        if !about_code(f.category) {
+            return true;
+        }
+        // The line counts for the strongest of its matches: one call next
+        // to a comment that names the same algorithm is a use.
+        match match_offsets(f, text, &starts).into_iter().map(role).max() {
+            Some(Role::Text) => false,
+            Some(Role::Name) => {
+                if LINE_RULES
+                    .iter()
+                    .any(|r| r.id == f.rule && r.names_algorithm)
+                {
+                    f.severity = Severity::Info;
+                    f.confidence = Confidence::Low;
+                }
+                true
+            }
+            Some(Role::Use) | None => true,
+        }
     });
     pattern.extend(tree.into_iter().map(|(f, _)| f));
 }

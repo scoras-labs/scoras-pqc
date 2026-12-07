@@ -257,7 +257,12 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         && !minified
         && let Some(detector) = ast::detector_for(&c.rel)
         && ast::worth_parsing(detector, text, &out[first..])
-        && let Some(analysis) = detector.analyze(&c.rel, text, context)
+        && let Some(analysis) = detector.analyze(
+            &c.rel,
+            text,
+            context,
+            &ast::pattern_offsets(text, &out[first..]),
+        )
     {
         let mut found = out.split_off(first);
         ast::merge(text, &mut found, analysis);
@@ -444,6 +449,60 @@ mod tests {
         // The same lines in a language without a syntax detector keep the
         // pattern findings.
         assert!(!run("src/digest.rb", FileKind::Code, src).is_empty());
+    }
+
+    #[test]
+    fn names_in_sentences_and_regular_expressions_are_not_uses() {
+        let src = "import logging\nimport re\n\nTOPIC = re.compile(r\"hybrid tls|x25519|ecdh\", re.I)\nlogging.info(\"The handshake still negotiates X25519 on this host\")\nNOTE = \"Signatures use Ed25519 on every release of this package\"\n";
+        assert!(run("src/topics.py", FileKind::Code, src).is_empty());
+        // The same lines in a language without a syntax detector keep the
+        // pattern findings.
+        assert!(!run("src/topics.rb", FileKind::Code, src).is_empty());
+    }
+
+    #[test]
+    fn a_name_that_nothing_uses_is_inventory() {
+        use crate::model::{Confidence, Detection};
+        let f = run(
+            "src/topics.py",
+            FileKind::Code,
+            "TOPICS = [\"ECDHE\", \"handshake\", \"draft\"]\n",
+        );
+        assert_eq!(rules(&f), [("ecdh-dh", 1, Detection::Pattern)]);
+        assert_eq!(f[0].severity, Severity::Info);
+        assert_eq!(f[0].confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn parameters_in_strings_are_uses() {
+        use crate::model::{Confidence, Detection};
+        let f = run(
+            "src/kex.py",
+            FileKind::Code,
+            "KEX_ALGORITHMS = [\"curve25519-sha256\", \"ecdh-sha2-nistp256\"]\n",
+        );
+        assert_eq!(rules(&f), [("ecdh-dh", 1, Detection::Pattern)]);
+        assert_eq!(f[0].severity, Severity::High);
+        assert_eq!(f[0].confidence, Confidence::Medium);
+        // A JOSE identifier is a parameter wherever it is written.
+        let f = run(
+            "src/auth.ts",
+            FileKind::Code,
+            "const accepted = ['RS256'];\n",
+        );
+        assert_eq!(rules(&f), [("ecdsa-eddsa-dsa", 1, Detection::Pattern)]);
+        assert_eq!(f[0].severity, Severity::Medium);
+    }
+
+    #[test]
+    fn a_call_next_to_text_about_it_is_a_use() {
+        let f = run(
+            "src/kex.js",
+            FileKind::Code,
+            "log('x25519 is the curve of this key exchange today'); const k = makeEcdh.createECDH(curve);\n",
+        );
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].severity, Severity::High);
     }
 
     #[test]
