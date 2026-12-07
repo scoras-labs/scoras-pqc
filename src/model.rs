@@ -433,7 +433,8 @@ pub struct Certificate {
 /// format: which directive, where, and what it leaves enabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigSetting {
-    /// The software the file configures: `nginx`, `apache` or `haproxy`.
+    /// The software the file configures: `nginx`, `apache`, `haproxy` or
+    /// `openssl`.
     pub software: String,
     /// The directive as written (`ssl_protocols`, `SSLProtocol`, `bind`).
     pub directive: String,

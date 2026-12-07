@@ -463,7 +463,8 @@
           "enum": [
             "nginx",
             "apache",
-            "haproxy"
+            "haproxy",
+            "openssl"
           ],
           "description": "The software the file configures."
         },

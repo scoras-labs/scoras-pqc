@@ -292,7 +292,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         LineRule {
             id: "pqc-blocked-by-config",
             re: re(concat!(
-                r"(?:\bssl_ecdh_curve\s+\S|(?i:^\s*(?:Groups|Curves)\s*=\s*\S)|SSLOpenSSLConfCmd\s+(?:Groups|Curves)\s+\S",
+                r"(?:\bssl_ecdh_curve\s+\S|SSLOpenSSLConfCmd\s+(?:Groups|Curves)\s+\S",
                 r"|\bssl-default-(?:bind|server)-curves\s+\S|(?i:^\s*KexAlgorithms\s+[^\s+\-^])",
                 r"|\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{|jdk\.tls\.namedGroups\s*=|\becdhCurve\s*:\s*\S|\bset_ecdh_curve\s*\()",
             )),
@@ -727,7 +727,6 @@ mod tests {
             "pqc-blocked-by-config",
             &[
                 "ssl_ecdh_curve X25519:prime256v1:secp384r1;",
-                "Groups = X25519:P-256",
                 "KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256",
                 "CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},",
                 "jdk.tls.namedGroups=x25519,secp256r1",
@@ -735,7 +734,10 @@ mod tests {
             ],
             &[
                 "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
-                "Groups = X25519MLKEM768:X25519",
+                // `Groups =` is read by the OpenSSL configuration parser:
+                // as a pattern it matched any variable of that name.
+                "Groups = X25519:P-256",
+                "groups = [g for g in user.groups if g.active]",
                 "KexAlgorithms mlkem768x25519-sha256,curve25519-sha256",
                 "KexAlgorithms +diffie-hellman-group14-sha256",
                 "KexAlgorithms -diffie-hellman-group1-sha1",

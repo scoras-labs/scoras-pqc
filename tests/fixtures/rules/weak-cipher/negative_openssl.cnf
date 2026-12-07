@@ -1,0 +1,3 @@
+[system_default_sect]
+MinProtocol = TLSv1.2
+CipherString = DEFAULT:!RC4:!3DES:!DES:@SECLEVEL=2
