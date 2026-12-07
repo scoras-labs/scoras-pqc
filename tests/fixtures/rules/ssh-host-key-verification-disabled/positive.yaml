@@ -1,0 +1,3 @@
+steps:
+  - name: restart
+    run: ssh -o StrictHostKeyChecking=no deploy@staging.example.com 'sudo systemctl restart app'

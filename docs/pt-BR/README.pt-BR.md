@@ -138,7 +138,7 @@ Os fluxogramas completos estão em [ARCHITECTURE.md](../ARCHITECTURE.md).
 | Segredos (sempre ocultados) | `private-key-block`, `aws-access-key-id`, `secret-in-config`, `hardcoded-secret` | Alta |
 | Chaves e nonces fixos | `hardcoded-key-or-nonce`, `hardcoded-key-bytes` | Alta |
 | Algoritmos fracos ou legados | `weak-cipher`, `ecb-mode`, `weak-hash` | Alta |
-| Configuração de TLS e SSH | `tls-verification-disabled`, `curl-insecure`, `tls-legacy-version`, `pqc-blocked-by-config` | Alta |
+| Configuração de TLS e SSH | `tls-verification-disabled`, `curl-insecure`, `ssh-host-key-verification-disabled`, `tls-legacy-version`, `pqc-blocked-by-config` | Alta |
 | Cifra sem autenticação | `cbc-ctr-without-mac` | Média |
 | Alegação pós-quântica não verificada | `fake-pqc` | Média |
 | Aleatoriedade fraca | `weak-randomness` | Média |

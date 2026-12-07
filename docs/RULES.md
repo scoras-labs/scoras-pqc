@@ -2,7 +2,7 @@
 
 <!-- Generated from `src/catalog.rs` by `tests/docs_sync.rs`; do not edit by hand. After changing the catalog run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-Scoras PQC ships **26 rules**: 22 for `scan` (static, offline) and 4 for `tls` (live probe).
+Scoras PQC ships **27 rules**: 23 for `scan` (static, offline) and 4 for `tls` (live probe).
 
 Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake, call resolved from a syntax tree, or key or certificate parsed from its file; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. A finding whose matched text names an algorithm in the [algorithm catalog](ALGORITHMS.md) carries that algorithm's classification instead. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.
 
@@ -29,6 +29,7 @@ Severity is migration priority, not exploitability. Within each level, key estab
 | [`fake-pqc`](#fake-pqc) | Unverified post-quantum claims | Medium | none | `scan` |
 | [`tls-verification-disabled`](#tls-verification-disabled) | TLS and SSH configuration | High | [CWE-295](https://cwe.mitre.org/data/definitions/295.html) | `scan` |
 | [`curl-insecure`](#curl-insecure) | TLS and SSH configuration | Medium | [CWE-295](https://cwe.mitre.org/data/definitions/295.html) | `scan` |
+| [`ssh-host-key-verification-disabled`](#ssh-host-key-verification-disabled) | TLS and SSH configuration | High | [CWE-322](https://cwe.mitre.org/data/definitions/322.html) | `scan` |
 | [`tls-legacy-version`](#tls-legacy-version) | TLS and SSH configuration | Medium | [CWE-326](https://cwe.mitre.org/data/definitions/326.html) | `scan` |
 | [`pqc-blocked-by-config`](#pqc-blocked-by-config) | TLS and SSH configuration | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`weak-randomness`](#weak-randomness) | Weak randomness | Medium | [CWE-338](https://cwe.mitre.org/data/definitions/338.html) | `scan` |
@@ -261,6 +262,16 @@ Disabled certificate verification, legacy protocol versions and group lists that
 - Fixtures: [`tests/fixtures/rules/curl-insecure/`](../tests/fixtures/rules/curl-insecure/)
 - Remediation: Remove -k/--insecure and pass --cacert with the right CA bundle for internal hosts.
 - References: [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)
+
+#### `ssh-host-key-verification-disabled`
+
+**SSH host key verification disabled**
+
+- Severity: High · CWE: [CWE-322](https://cwe.mitre.org/data/definitions/322.html) · Command: `scan`
+- Family: `transport.verification` · Confidence: Medium
+- Fixtures: [`tests/fixtures/rules/ssh-host-key-verification-disabled/`](../tests/fixtures/rules/ssh-host-key-verification-disabled/)
+- Remediation: Verify the host key: record the server's key in a known-hosts file (provisioned with the machine, or collected once over a trusted channel) and keep StrictHostKeyChecking at yes, or accept-new for hosts seen for the first time. In SSH libraries, load the known hosts and reject unknown keys instead of accepting any. A client that accepts any host key can be sent to an impostor server, and then the key exchange, classic or post-quantum, protects nothing.
+- References: [NIST IR 7966 (access management with SSH)](https://csrc.nist.gov/pubs/ir/7966/final)
 
 #### `tls-legacy-version`
 

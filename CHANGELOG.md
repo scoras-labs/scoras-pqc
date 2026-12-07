@@ -23,6 +23,15 @@ is removed or its meaning changes.
 - Files in `sites-available` and `sites-enabled` directories are scanned as
   configuration, with or without an extension, and so are templates of
   configuration files (`nginx.conf.j2`, `haproxy.cfg.tmpl`).
+- New rule `ssh-host-key-verification-disabled` (high, CWE-322): an SSH
+  client that accepts any host key. It reports `StrictHostKeyChecking` set
+  to `no` or `off` (on a command line, in `ssh_config`, or in a library that
+  takes the same option), a known-hosts file set to `/dev/null`,
+  `host_key_checking = False` and `ANSIBLE_HOST_KEY_CHECKING=False`, and the
+  calls of SSH libraries that say the same (`AutoAddPolicy` and
+  `WarningPolicy`, `InsecureIgnoreHostKey()`, `PromiscuousVerifier`,
+  `known_hosts=None`, `verify_host_key: :never`). `accept-new` and `ask`
+  are not reported: they still refuse a key that changed.
 
 ### Fixed
 

@@ -96,6 +96,10 @@ pub mod refs {
         name: "NIST SP 800-52 Rev. 2 (TLS)",
         url: "https://csrc.nist.gov/pubs/sp/800/52/r2/final",
     };
+    pub const IR_7966: Reference = Reference {
+        name: "NIST IR 7966 (access management with SSH)",
+        url: "https://csrc.nist.gov/pubs/ir/7966/final",
+    };
     pub const SP_800_232: Reference = Reference {
         name: "NIST SP 800-232 (Ascon)",
         url: "https://csrc.nist.gov/pubs/sp/800/232/final",
@@ -588,6 +592,30 @@ pub static RULES: &[RuleMeta] = &[
             pt: "Remova -k/--insecure e use --cacert com o pacote de CAs correto para hosts internos.",
         },
         references: &[SP_800_52],
+        family: "transport.verification",
+        confidence: Confidence::Medium,
+        detection: Detection::Pattern,
+        primitive: Some(Primitive::Protocol),
+        algorithm: None,
+        quantum: None,
+        classical: None,
+        replacement: None,
+        deadline: None,
+    },
+    RuleMeta {
+        id: "ssh-host-key-verification-disabled",
+        category: Category::TlsConfig,
+        severity: Severity::High,
+        cwe: Some("CWE-322"),
+        title: Text {
+            en: "SSH host key verification disabled",
+            pt: "Verificação da chave de host SSH desligada",
+        },
+        remediation: Text {
+            en: "Verify the host key: record the server's key in a known-hosts file (provisioned with the machine, or collected once over a trusted channel) and keep StrictHostKeyChecking at yes, or accept-new for hosts seen for the first time. In SSH libraries, load the known hosts and reject unknown keys instead of accepting any. A client that accepts any host key can be sent to an impostor server, and then the key exchange, classic or post-quantum, protects nothing.",
+            pt: "Verifique a chave de host: registre a chave do servidor num arquivo known_hosts (provisionado com a máquina, ou coletado uma vez por um canal confiável) e mantenha StrictHostKeyChecking em yes, ou accept-new para hosts vistos pela primeira vez. Em bibliotecas SSH, carregue os hosts conhecidos e rejeite chaves desconhecidas em vez de aceitar qualquer uma. Um cliente que aceita qualquer chave de host pode ser levado a um servidor impostor, e então a troca de chaves, clássica ou pós-quântica, não protege nada.",
+        },
+        references: &[IR_7966],
         family: "transport.verification",
         confidence: Confidence::Medium,
         detection: Detection::Pattern,

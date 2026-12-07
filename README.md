@@ -174,7 +174,7 @@ The complete pipelines, module map and data model are in
 | Secrets (always redacted) | `private-key-block`, `aws-access-key-id`, `secret-in-config`, `hardcoded-secret` | High |
 | Hard-coded keys and nonces | `hardcoded-key-or-nonce`, `hardcoded-key-bytes` | High |
 | Weak or legacy algorithms | `weak-cipher`, `ecb-mode`, `weak-hash` | High |
-| TLS and SSH configuration | `tls-verification-disabled`, `curl-insecure`, `tls-legacy-version`, `pqc-blocked-by-config` | High |
+| TLS and SSH configuration | `tls-verification-disabled`, `curl-insecure`, `ssh-host-key-verification-disabled`, `tls-legacy-version`, `pqc-blocked-by-config` | High |
 | Unauthenticated encryption | `cbc-ctr-without-mac` | Medium |
 | Unverified post-quantum claims | `fake-pqc` | Medium |
 | Weak randomness | `weak-randomness` | Medium |
@@ -316,7 +316,7 @@ repository, files that
 |---|---|
 | [INSTALL](docs/INSTALL.md) | Prebuilt binaries, building from source on Linux, macOS and Windows |
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
-| [RULES](docs/RULES.md) | All 26 rules with severity, CWE, remediation and references |
+| [RULES](docs/RULES.md) | All 27 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
