@@ -335,7 +335,7 @@
         "value": "Pattern-based detection with false positives; not a certification or audit."
       }
     ],
-    "timestamp": "2026-12-07T04:26:49Z",
+    "timestamp": "2026-12-07T22:29:36Z",
     "tools": {
       "components": [
         {
@@ -353,7 +353,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:40edc8bb-afeb-8241-b5e2-69315476c488",
+  "serialNumber": "urn:uuid:d150e2af-721d-87e3-ac34-a10b80280ffb",
   "specVersion": "1.6",
   "version": 1
 }

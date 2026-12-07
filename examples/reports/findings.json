@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T14:56:27Z",
+  "generated_at": "2026-12-07T22:29:36Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -90,7 +90,7 @@
         "locations": 1
       }
     ],
-    "duration_seconds": 0.366
+    "duration_seconds": 0.219
   },
   "findings": [
     {
@@ -514,7 +514,7 @@
       "context": "production",
       "fingerprint": "6c4ba4cd533ef049077f3c4b4a531141",
       "title": "Post-quantum algorithm named but never used",
-      "remediation": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.",
+      "remediation": "The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors and does cryptography (encryption, key agreement, signatures or key generation), but contains no post-quantum encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim. A file that only writes about these algorithms and protects nothing is not reported.",
       "references": [
         {
           "name": "NIST FIPS 203 (ML-KEM)",

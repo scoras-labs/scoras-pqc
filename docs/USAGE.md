@@ -85,6 +85,12 @@ Files are classified by extension or name:
 Some rules apply only to configuration files (for example `secret-in-config`,
 which covers MCP and agent configuration such as `mcp.json`); whole-file rules
 (`fake-pqc`, `cbc-ctr-without-mac`) apply only to code files outside test paths.
+`fake-pqc` needs three things in the same file: the name of a post-quantum
+algorithm, a cryptographic operation written as code (a call or a type of an
+API for encryption, key agreement, signatures or key generation, or a command
+such as `openssl enc`), and no post-quantum call. A file that only writes
+about these algorithms (a prompt, notes, a table of algorithm names) protects
+nothing and is not reported.
 
 ### What is skipped
 

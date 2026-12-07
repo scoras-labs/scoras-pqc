@@ -234,7 +234,7 @@ A file names a post-quantum algorithm but never calls one.
 - Severity: Medium · CWE: none · Command: `scan`
 - Family: `pqc.claim` · Confidence: Low
 - Fixtures: [`tests/fixtures/rules/fake-pqc/`](../tests/fixtures/rules/fake-pqc/)
-- Remediation: The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.
+- Remediation: The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors and does cryptography (encryption, key agreement, signatures or key generation), but contains no post-quantum encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim. A file that only writes about these algorithms and protects nothing is not reported.
 - References: [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
 
 

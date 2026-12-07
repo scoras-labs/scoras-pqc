@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T14:56:27Z |
+| Generated | 2026-12-07T22:29:36Z |
 | Version | Scoras PQC 0.2.0 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
@@ -15,7 +15,7 @@
 | Baseline | none |
 | .gitignore | applied (Git repository) |
 | Configuration file | none |
-| Duration | 0.37 s |
+| Duration | 0.22 s |
 
 ## Summary
 
@@ -183,7 +183,7 @@ Every algorithm the findings name, in all contexts, post-quantum and hybrid firs
 
 **Family:** `pqc.claim` · **Confidence:** Low
 
-**Remediation:** The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors but contains no encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim.
+**Remediation:** The file names ML-KEM, ML-DSA, SLH-DSA, FN-DSA, HQC or their predecessors and does cryptography (encryption, key agreement, signatures or key generation), but contains no post-quantum encapsulation, key generation, signing or hybrid-group call. Confirm that the post-quantum path actually runs (official test vectors, interop with an independent implementation) or correct the claim. A file that only writes about these algorithms and protects nothing is not reported.
 
 **References:** [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST FIPS 204 (ML-DSA)](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 205 (SLH-DSA)](https://csrc.nist.gov/pubs/fips/205/final)
 
