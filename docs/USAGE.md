@@ -461,6 +461,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | `high` | A key or certificate parsed from its file (see [Keys and certificates](#keys-and-certificates)) | `classical-certificate`, `classical-public-key`, and `private-key-block` and `pqc-adoption` for parsed keys |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
+| `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go |
 
 Confidence is shown next to severity in every report and **never changes the
 severity**: `--fail-on` always uses the severity, so a low-confidence finding
@@ -510,13 +511,45 @@ into a syntax tree, and the two levels are combined per file:
 - An algorithm, mode, randomness, TLS or post-quantum name inside a comment
   (or a Python docstring) is not a use and is not reported. Secrets are
   reported wherever they are.
+- The same name inside a **string** depends on what the string is:
+  - **Text** is not a use and is not reported, like a comment: a sentence (a
+    log message, a description, an error), a regular expression
+    (`re.compile(...)`, `/.../`, `new RegExp(...)`, `regexp.MustCompile(...)`)
+    and markup text (JSX).
+  - **Code or configuration kept in a string** is reported as before: a
+    command line (`"ssh-keygen -t rsa -b 4096"`), a directive
+    (`"ssl_protocols TLSv1 TLSv1.1"`), a call (`"SELECT md5(password) ..."`).
+    A string over several lines is read line by line.
+  - **A short value** is a use when the code around it names it as a
+    cryptographic parameter:
+    - the function it is passed to (`set_ciphers(...)`, `jwt.decode(...)`);
+    - its keyword or key (`algorithms=`, `"alg":`, `namedCurve:`), or another
+      key of the same object;
+    - the variable or constant it is assigned to or compared with
+      (`KEX_ALGORITHMS = [...]`, `keyType === ...`, `case` of a `switch`);
+    - the function that returns it, or the class it is an attribute of
+      (`name = "3DES"` in `class TripleDES(BlockCipherAlgorithm)`);
+    - a command-line tool or a flag next to it in a list
+      (`["openssl", "genpkey", "-algorithm", "ED25519"]`);
+    - an import (`require('.../ed25519')`).
+
+    An identifier that a protocol or a library registers always counts,
+    whatever is around it: JOSE and WebCrypto names (`RS256`, `RSA-OAEP`),
+    OpenSSH names (`ssh-rsa`, `ecdh-sha2-nistp256`), TLS cipher suites,
+    signature algorithm names (`sha256WithRSAEncryption`), cipher names
+    (`des-ede3-cbc`, `DES/CBC/PKCS5Padding`) and named curves (`prime256v1`).
+    A bare algorithm name (`X25519`, `MD5`) is not one.
+  - **Any other short value** (a keyword in a list, a label) stays in the
+    report as inventory: severity `info`, confidence `low`. A value is not
+    followed to another statement, so look at these when the list feeds a
+    cryptographic call somewhere else.
 - Some files are left to the patterns alone, as are all other languages:
   - a file that does not parse;
   - a file larger than 2 MB;
   - minified code (a line longer than 2,000 bytes).
 
   A file is parsed only when it names one of these libraries or has a pattern
-  finding a comment could explain.
+  finding a comment or a string could explain.
 
 ### Keys and certificates
 

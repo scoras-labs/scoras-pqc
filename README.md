@@ -299,7 +299,7 @@ repository, files that
 
 - Detection is pattern-based. In Python, JavaScript, TypeScript and Go, calls
   to the main cryptographic libraries are also resolved from the syntax tree,
-  and names in comments are ignored; keys and certificates are parsed. It finds what is written, not what runs: it does not follow data
+  and names in comments and in text (sentences, regular expressions) are ignored; keys and certificates are parsed. It finds what is written, not what runs: it does not follow data
   flow, and it reports false positives. Pair it with a semantic (data-flow)
   analysis tool for depth.
 - `scan` reads source, configuration, key and certificate files; it does not analyse compiled

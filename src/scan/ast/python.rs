@@ -14,7 +14,8 @@ use std::sync::LazyLock;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
 use super::{
-    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, sha, weak_hash,
+    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, literal, sha,
+    weak_hash,
 };
 use crate::model::{Context, Finding};
 
@@ -433,7 +434,13 @@ impl Detector for Python {
         MODULES.iter().any(|m| text.contains(m))
     }
 
-    fn analyze(&self, rel: &str, text_all: &str, context: Context) -> Option<Analysis> {
+    fn analyze(
+        &self,
+        rel: &str,
+        text_all: &str,
+        context: Context,
+        matches: &[usize],
+    ) -> Option<Analysis> {
         if text_all.len() > MAX_AST_BYTES {
             return None;
         }
@@ -449,7 +456,10 @@ impl Detector for Python {
 
         let mut bound: HashMap<String, String> = HashMap::new();
         let mut calls: Vec<(Node<'_>, Node<'_>, Node<'_>)> = Vec::new();
-        let mut analysis = Analysis::default();
+        let mut analysis = Analysis {
+            literals: literal::roles(root, text_all, &literal::PYTHON, matches),
+            ..Analysis::default()
+        };
         let mut cursor = QueryCursor::new();
         let mut matches = cursor.matches(&QUERY, root, src);
         while let Some(m) = matches.next() {
@@ -558,7 +568,7 @@ mod tests {
 
     fn analyze(src: &str) -> Analysis {
         Python
-            .analyze("app.py", src, Context::Production)
+            .analyze("app.py", src, Context::Production, &[])
             .expect("parses")
     }
 
@@ -723,7 +733,7 @@ c = AES.new(key, AES.MODE_GCM)
         let src = "import hashlib\ndef broken(:\n    return hashlib.md5(x)\n";
         assert!(
             Python
-                .analyze("broken.py", src, Context::Production)
+                .analyze("broken.py", src, Context::Production, &[])
                 .is_none()
         );
     }
