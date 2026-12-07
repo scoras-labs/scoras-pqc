@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
-//! Every static detection rule ships with positive and negative fixtures
-//! (AGENTS.md). Layout: `tests/fixtures/rules/<rule-id>/positive*.<ext>` must
-//! produce at least one finding of that rule; `negative*.<ext>` must produce
-//! none. TLS rules are covered end to end in `tls_local.rs`.
+//! Every static detection rule ships with at least one positive and two
+//! negative fixtures (AGENTS.md). Layout:
+//! `tests/fixtures/rules/<rule-id>/positive*.<ext>` must produce at least one
+//! finding of that rule; `negative*.<ext>` must produce none. TLS rules are
+//! covered end to end in `tls_local.rs`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -45,9 +46,10 @@ fn every_static_rule_has_positive_and_negative_fixtures() {
             names.iter().any(|n| n.starts_with("positive")),
             "rule `{id}` has no positive fixture"
         );
+        let negatives = names.iter().filter(|n| n.starts_with("negative")).count();
         assert!(
-            names.iter().any(|n| n.starts_with("negative")),
-            "rule `{id}` has no negative fixture"
+            negatives >= 2,
+            "rule `{id}` has {negatives} negative fixture(s); it needs at least two"
         );
         for n in &names {
             assert!(

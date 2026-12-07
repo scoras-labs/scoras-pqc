@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "search": {
+      "command": "search-server",
+      "env": {
+        "API_KEY": "${SEARCH_API_KEY}"
+      }
+    }
+  },
+  "client_secret": "REPLACE_WITH_YOUR_CLIENT_SECRET",
+  "password": "changeme-changeme-changeme",
+  "token_url": "https://auth.example.com/oauth2/token"
+}

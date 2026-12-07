@@ -1,0 +1,5 @@
+# Public material only. Never paste a private key block into this file.
+tls:
+  csr: |
+    -----BEGIN CERTIFICATE REQUEST-----
+  authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleOnlyNotARealKey ops@example.com

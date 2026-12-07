@@ -62,7 +62,8 @@ integrates with.
 - One step of `docs/BUILD_PLAN.md` at a time, each on its own branch and commit.
 - Every step ends with `cargo build`, `cargo test`, `cargo clippy` and
   `cargo fmt --check` green. Do not advance with a red test.
-- Every new detection rule ships with a positive and a negative fixture.
+- Every new detection rule ships with at least one positive and two negative
+  fixtures.
 - When touching an output format (SARIF, CBOM), validate against the official
   schema.
 - User-facing strings in English; a Portuguese translation lives under

@@ -70,9 +70,10 @@ data model.
 1. Metadata in `src/catalog.rs` (both languages, CWE, NIST references).
 2. Pattern in `src/scan/rules.rs` or `src/scan/file_rules.rs`, with an `unless`
    pattern for known-benign contexts and unit tests.
-3. Fixtures: `tests/fixtures/rules/<id>/positive.<ext>` (must fire) and
-   `negative.<ext>` (must not fire), in file types the scanner reads, with
-   synthetic values only. `tests/rule_fixtures.rs` enforces both.
+3. Fixtures: at least one `tests/fixtures/rules/<id>/positive*.<ext>` (must
+   fire) and at least two `negative*.<ext>` (must not fire), each negative
+   covering a different benign context, in file types the scanner reads, with
+   synthetic values only. `tests/rule_fixtures.rs` enforces all of this.
 4. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
 5. Scan a few real open-source repositories and check for new false positives.
