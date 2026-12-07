@@ -12,11 +12,12 @@ use x509_parser::asn1_rs::{Class, FromDer, Tag};
 use x509_parser::certification_request::X509CertificationRequest;
 use x509_parser::der_parser::ber::BerObject;
 use x509_parser::der_parser::der::parse_der;
+use x509_parser::objects::oid_registry;
 use x509_parser::prelude::{X509Name, parse_x509_certificate};
 use x509_parser::x509::SubjectPublicKeyInfo;
 
 use super::oid::{self, algorithm_name, curve_name};
-use super::{Encoding, Form, Key, Material, bits, shown};
+use super::{Encoding, Form, Key, Material, bits, shown, shown_up_to};
 
 const RSA: &str = "1.2.840.113549.1.1.1";
 const RSA_OAEP: &str = "1.2.840.113549.1.1.7";
@@ -116,6 +117,10 @@ fn certificate(der: &[u8], encoding: Encoding) -> Option<Material> {
         &cert.signature_algorithm.algorithm.to_id_string(),
     ));
     m.subject = common_name(cert.subject());
+    m.subject_name = name(cert.subject());
+    m.issuer_name = name(cert.issuer());
+    m.serial = Some(shown_up_to(&cert.raw_serial_as_string(), MAX_NAME)).filter(|s| !s.is_empty());
+    m.not_before = Some(cert.validity().not_before.timestamp());
     m.not_after = Some(cert.validity().not_after.timestamp());
     Some(m)
 }
@@ -128,12 +133,22 @@ fn request(der: &[u8], encoding: Encoding) -> Option<Material> {
         &req.signature_algorithm.algorithm.to_id_string(),
     ));
     m.subject = common_name(&info.subject);
+    m.subject_name = name(&info.subject);
     Some(m)
 }
 
 fn common_name(name: &X509Name<'_>) -> Option<String> {
     let cn = name.iter_common_name().next()?.as_str().ok()?;
     Some(shown(cn)).filter(|s| !s.is_empty())
+}
+
+/// Names and serial numbers longer than this are cut.
+const MAX_NAME: usize = 256;
+
+/// A distinguished name as text (`C=BR, O=Example, CN=example.com`).
+fn name(name: &X509Name<'_>) -> Option<String> {
+    let text = name.to_string_with_registry(oid_registry()).ok()?;
+    Some(shown_up_to(&text, MAX_NAME)).filter(|s| !s.is_empty())
 }
 
 /// A whole DER input that is one object.

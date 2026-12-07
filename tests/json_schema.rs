@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use scoras_pqc::model::{
-    Category, ClassicalStatus, Confidence, Context, Detection, Primitive, QuantumStatus, Severity,
-    Usage,
+    Category, CertificateKind, ClassicalStatus, Confidence, Context, Detection, Primitive,
+    QuantumStatus, Severity, Usage,
 };
 use scoras_pqc::output::{TlsReport, json};
 use scoras_pqc::scan::suppress::SuppressionStatus;
@@ -186,6 +186,10 @@ fn schema_enums_match_the_code() {
             ids(&ClassicalStatus::ALL, ClassicalStatus::as_str),
         ),
         ("usage", ids(&Usage::ALL, Usage::as_str)),
+        (
+            "certificate_kind",
+            ids(&CertificateKind::ALL, CertificateKind::as_str),
+        ),
     ];
     for (def, code) in &pairs {
         assert_eq!(&enum_values(&s, def), code, "$defs/{def}");
@@ -284,6 +288,12 @@ fn scan_report_with_every_optional_field_matches() {
         "tests/test_app.py",
         "TOKEN = \"Zx81JmVb20pLx7Rk4TsW\"\n",
     );
+    // A certificate in configuration: names and validity.
+    let cert = std::fs::read_to_string(
+        manifest().join("tests/fixtures/rules/classical-certificate/positive.yaml"),
+    )
+    .unwrap();
+    write(&root, "conf/tls.yaml", &cert);
     let base = root.join("pqc-baseline.json");
     let o = scan(&root, &out, &["--write-baseline", base.to_str().unwrap()]);
     assert_eq!(
@@ -299,6 +309,11 @@ fn scan_report_with_every_optional_field_matches() {
     let findings = first["findings"].as_array().unwrap();
     assert!(findings.iter().any(|f| f["usage"] == "non-security"));
     assert!(findings.iter().any(|f| f["context"] == "test"));
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["certificate"]["issuer"] == "CN=example.com")
+    );
     let statuses: BTreeSet<&str> = first["suppressions"]
         .as_array()
         .unwrap()

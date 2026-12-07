@@ -187,6 +187,9 @@ fn result(f: &Finding, index: Option<usize>, prefix: &str, baseline: bool) -> Va
     if let Some(rep) = &f.replacement {
         props.insert("replacement".into(), json!(rep));
     }
+    if let Some(c) = &f.certificate {
+        props.insert("certificate".into(), json!(c));
+    }
     if f.line.is_none() {
         props.insert("whole_file".into(), json!(true));
     }

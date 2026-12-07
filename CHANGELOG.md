@@ -49,6 +49,13 @@ is removed or its meaning changes.
   `parsed`, which the JSON Schemas list. Pattern findings on the base64 lines
   of a decoded PEM block are no longer reported. The TLS probe names more
   certificate algorithms (DSA, ECDSA with SHA-1, ML-KEM).
+- Certificate details: a certificate or certificate request finding has a
+  `certificate` object with its subject and issuer names, serial number,
+  validity dates, signature algorithm and format, in JSON (listed in the JSON
+  Schemas) and in SARIF `properties`. The CBOM lists each certificate as a
+  `certificate` component with its names and validity; with `--cbom-spec 1.7`
+  it also gives the serial number and links the certificate to its key's
+  algorithm.
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in

@@ -18,7 +18,10 @@
 //! the asset, never its content.
 
 use crate::keys::{self, Form, Key, Material, oid};
-use crate::model::{Category, Confidence, Context, Deadline, Detection, Finding, Severity};
+use crate::model::{
+    Category, Certificate, CertificateKind, Confidence, Context, Deadline, Detection, Finding,
+    Severity,
+};
 use crate::{algorithms, catalog, clock};
 
 use super::walk::{Candidate, FileKind};
@@ -152,6 +155,7 @@ fn certificate(m: &Material) -> Option<Finding> {
     };
     let mut f = catalog::expect(rule).finding(describe(m));
     resolve(&mut f, &key, true);
+    f.certificate = Some(details(m));
     if rule == "classical-certificate"
         && let (Some(t), Some(d)) = (m.not_after, &f.deadline)
     {
@@ -187,6 +191,23 @@ fn resolve(f: &mut Finding, key: &Key, signing: bool) {
         if parameter.is_some() {
             asset.parameter = parameter;
         }
+    }
+}
+
+/// Names and validity of a certificate or request.
+fn details(m: &Material) -> Certificate {
+    Certificate {
+        kind: match m.form {
+            Form::Request => CertificateKind::Request,
+            _ => CertificateKind::Certificate,
+        },
+        format: m.encoding.as_str().to_string(),
+        subject: m.subject_name.clone(),
+        issuer: m.issuer_name.clone(),
+        serial_number: m.serial.clone(),
+        not_before: m.not_before.map(clock::rfc3339),
+        not_after: m.not_after.map(clock::rfc3339),
+        signature_algorithm: m.signature.clone(),
     }
 }
 
@@ -422,6 +443,45 @@ mod tests {
             " (after 2035, when NIST IR 8547 disallows it)"
         );
         assert_eq!(deadline_note(1_830_297_600, &d), "");
+    }
+
+    #[test]
+    fn certificates_carry_their_names_and_validity() {
+        let m = Material {
+            signature: Some("RSA-SHA256".into()),
+            subject: Some("example.com".into()),
+            subject_name: Some("O=Example, CN=example.com".into()),
+            issuer_name: Some("CN=Example CA".into()),
+            serial: Some("01:a2".into()),
+            // 2026-01-01 and 2028-01-01, UTC.
+            not_before: Some(1_767_225_600),
+            not_after: Some(1_830_297_600),
+            ..Material::for_tests(Form::Certificate, Some(Key::Rsa(Some(2048))))
+        };
+        assert_eq!(
+            certificate(&m).unwrap().certificate,
+            Some(Certificate {
+                kind: CertificateKind::Certificate,
+                format: "PEM".into(),
+                subject: Some("O=Example, CN=example.com".into()),
+                issuer: Some("CN=Example CA".into()),
+                serial_number: Some("01:a2".into()),
+                not_before: Some("2026-01-01T00:00:00Z".into()),
+                not_after: Some("2028-01-01T00:00:00Z".into()),
+                signature_algorithm: Some("RSA-SHA256".into()),
+            })
+        );
+        let request = Material {
+            signature: Some("ECDSA-SHA256".into()),
+            subject_name: Some("CN=example.org".into()),
+            ..Material::for_tests(Form::Request, Some(Key::Ec(Some("P-256".into()))))
+        };
+        let c = certificate(&request).unwrap().certificate.unwrap();
+        assert_eq!(c.kind, CertificateKind::Request);
+        assert_eq!((c.issuer, c.not_after), (None, None));
+        // Keys have no certificate details.
+        let key = Material::for_tests(Form::PublicKey, Some(Key::Ed25519));
+        assert_eq!(public_key(&key).unwrap().certificate, None);
     }
 
     #[test]

@@ -297,6 +297,60 @@
         "source"
       ]
     },
+    "certificate_kind": {
+      "type": "string",
+      "enum": [
+        "certificate",
+        "request"
+      ],
+      "description": "An X.509 certificate or a PKCS #10 certificate signing request."
+    },
+    "certificate": {
+      "type": "object",
+      "description": "A certificate or certificate request read from a file: whom it names, who issued it and how long it is valid. Never key material.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/certificate_kind"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "PEM",
+            "DER"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject distinguished name (C=BR, O=Example, CN=example.com)."
+        },
+        "issuer": {
+          "type": "string",
+          "description": "Issuer distinguished name; certificates only."
+        },
+        "serial_number": {
+          "type": "string",
+          "description": "Serial number in hexadecimal, bytes separated by colons; certificates only."
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Start of the validity period (UTC); certificates only."
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End of the validity period (UTC); certificates only."
+        },
+        "signature_algorithm": {
+          "type": "string",
+          "description": "Signature algorithm (RSA-SHA256, ML-DSA-65), or its OID when it is not known."
+        }
+      },
+      "required": [
+        "kind",
+        "format"
+      ]
+    },
     "reference": {
       "type": "object",
       "properties": {
@@ -378,6 +432,9 @@
         },
         "usage": {
           "$ref": "#/$defs/usage"
+        },
+        "certificate": {
+          "$ref": "#/$defs/certificate"
         },
         "title": {
           "type": "string"

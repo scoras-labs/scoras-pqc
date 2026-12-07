@@ -379,6 +379,55 @@ pub struct Deadline {
     pub source: String,
 }
 
+/// What a parsed certificate is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CertificateKind {
+    /// An X.509 certificate.
+    Certificate,
+    /// A PKCS #10 certificate signing request.
+    Request,
+}
+
+impl CertificateKind {
+    pub const ALL: [CertificateKind; 2] = [Self::Certificate, Self::Request];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Certificate => "certificate",
+            Self::Request => "request",
+        }
+    }
+}
+
+/// A certificate or certificate request read from a file: whom it names, who
+/// issued it and how long it is valid. Never key material.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Certificate {
+    pub kind: CertificateKind,
+    /// `PEM` or `DER`.
+    pub format: String,
+    /// Subject distinguished name (`C=BR, O=Example, CN=example.com`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Issuer distinguished name; certificates only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issuer: Option<String>,
+    /// Serial number in hexadecimal (`01:a2:...`); certificates only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_number: Option<String>,
+    /// Start of the validity period, RFC 3339 UTC; certificates only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_before: Option<String>,
+    /// End of the validity period, RFC 3339 UTC; certificates only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_after: Option<String>,
+    /// Signature algorithm (`RSA-SHA256`, `ML-DSA-65`, or the OID when it is
+    /// not known).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature_algorithm: Option<String>,
+}
+
 /// One finding, from either the static scan or the TLS probe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
@@ -428,6 +477,9 @@ pub struct Finding {
     /// Security or non-security use, for rules that classify it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
+    /// Certificates and requests read from a file: their names and validity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<Certificate>,
 }
 
 impl Finding {
@@ -454,6 +506,7 @@ impl Finding {
             deadline: None,
             fingerprint: String::new(),
             usage: None,
+            certificate: None,
         }
     }
 

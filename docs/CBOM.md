@@ -32,6 +32,7 @@ certification or audit. `metadata.properties` carries that disclaimer.
 |---|---|---|
 | A known algorithm: the catalog name (`asset.algorithm`) is set (rules `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `classical-certificate`, `classical-public-key`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption`, `pqc-blocked-by-config`). A parsed certificate or public key counts as the algorithm of its key, with its size or curve | `algorithm` | Algorithm, primitive and parameter |
 | A protocol version from the catalog (`tls-legacy-version`) | `protocol` | Version |
+| An X.509 certificate parsed from a file (`classical-certificate`, and `pqc-adoption` for a post-quantum certificate), in addition to its key's algorithm | `certificate` | Finding |
 | A private key (`private-key-block`), in a key file or written into code or configuration | `related-crypto-material` | Finding |
 | A fixed key, IV, nonce, salt or seed (`hardcoded-key-or-nonce`, `hardcoded-key-bytes`) | `related-crypto-material` | Finding |
 
@@ -130,6 +131,18 @@ either.
 | `protocolProperties.version` | `1.0`, `1.1`, `2.0`, `3.0` |
 | `properties` | As for algorithms |
 
+## Certificates
+
+| CycloneDX field | Value |
+|---|---|
+| `bom-ref` | `crypto/certificate/<fingerprint>` |
+| `name` | The subject name, else `X.509 certificate` |
+| `certificateProperties` | `subjectName`, `issuerName`, `notValidBefore`, `notValidAfter` (when the certificate has them), `certificateFormat` `X.509`, and `certificateExtension` when the file is a `.pem`, `.crt`, `.cer` or `.der` file. With 1.7: `certificateFileExtension` in place of `certificateExtension`, `serialNumber`, and `relatedCryptographicAssets` with the bom-ref of the key's `algorithm` component |
+| `properties` | `scoras-pqc:quantum-status`, `scoras-pqc:classical-status` and `scoras-pqc:replacement` of the key, `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint` |
+
+A certificate request (CSR) is not a certificate: only its key's algorithm is
+listed.
+
 ## Related cryptographic material
 
 | CycloneDX field | Value |
@@ -143,4 +156,6 @@ either.
 
 The two versions carry the same assets. Version 1.7 adds `algorithmFamily`
 and writes the curve as `ellipticCurve`, because `curve` is deprecated in
-1.7. 1.6 is the default because more tools read it.
+1.7. For certificates, 1.7 adds the serial number and the link to the key's
+algorithm, and writes the file extension as `certificateFileExtension`,
+because `certificateExtension` is deprecated in 1.7. 1.6 is the default because more tools read it.

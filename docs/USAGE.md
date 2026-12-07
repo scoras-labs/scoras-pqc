@@ -489,6 +489,14 @@ Each one is reported with confidence `high` and detection `parsed`:
   - A JSON Web Key declared for encryption (`use: enc`, an `RSA-OAEP` or
     `ECDH-ES` algorithm) is key establishment; other keys count as signature
     keys.
+- **Certificate details.** A certificate or request finding also has a
+  `certificate` object: `kind` (`certificate` or `request`), `format` (`PEM`
+  or `DER`), and, when the file has them, `subject` and `issuer`
+  (distinguished names, such as `O=Example, CN=example.com`),
+  `serial_number`, `not_before`, `not_after` (UTC, RFC 3339) and
+  `signature_algorithm`. SARIF gives the same object in the result's
+  `properties`, and the CBOM gives each certificate as a `certificate`
+  component (see [CBOM.md](CBOM.md)).
 - **Deadlines.** A certificate valid past a NIST IR 8547 date says so in its
   evidence: after 2030 (deprecated) or after 2035 (disallowed). The date comes
   from the certificate, so the evidence and the fingerprint change when the
@@ -524,6 +532,7 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 | `deadline` | `deprecated_after`, `disallowed_after` (years) and `source`, for quantum-vulnerable public-key cryptography (NIST IR 8547: after 2030 and after 2035). |
 | `fingerprint` | Stable identity of the finding across runs, 32 hex characters (see below). |
 | `usage` | `security`, `non-security` or `unknown`, for weak hashes (`weak-hash`): see [Security and non-security use](#security-and-non-security-use). Omitted for other rules. |
+| `certificate` | Names and validity of a certificate or request read from a file (see [Keys and certificates](#keys-and-certificates)). Omitted for other findings. |
 
 ### Security and non-security use
 
@@ -746,8 +755,8 @@ Field names and enum values (`severity`: `high|medium|low|info`; `category`:
 [Classification fields](#classification-fields)) are stable within
 `schema_version` 1: fields are only added, never removed or redefined. Optional
 fields (`file`, `line`, `host`, `port`, `cwe`, `context`, `asset`,
-`quantum_status`, `classical_status`, `replacement`, `deadline`, `usage`) are
-omitted when not applicable; so are `summary.config` and `summary.baseline`
+`quantum_status`, `classical_status`, `replacement`, `deadline`, `usage`,
+`certificate`) are omitted when not applicable; so are `summary.config` and `summary.baseline`
 when no configuration file or baseline was used, and the top-level
 `suppressions` array when the tree has no inline markers.
 

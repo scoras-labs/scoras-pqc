@@ -139,6 +139,14 @@ pub struct Material {
     pub signature: Option<String>,
     /// Certificates and requests: the subject's common name.
     pub subject: Option<String>,
+    /// Certificates and requests: the whole subject name (`C=BR, CN=...`).
+    pub subject_name: Option<String>,
+    /// Certificates: the issuer's name.
+    pub issuer_name: Option<String>,
+    /// Certificates: the serial number, in hexadecimal (`01:a2:...`).
+    pub serial: Option<String>,
+    /// Certificates: the start of the validity period, in Unix seconds.
+    pub not_before: Option<i64>,
     /// Certificates: the end of the validity period, in Unix seconds.
     pub not_after: Option<i64>,
     /// JSON Web Keys: the key ID.
@@ -165,6 +173,10 @@ impl Material {
             key,
             signature: None,
             subject: None,
+            subject_name: None,
+            issuer_name: None,
+            serial: None,
+            not_before: None,
             not_after: None,
             kid: None,
             signing: None,
@@ -234,9 +246,14 @@ fn bits(bytes: &[u8]) -> Option<usize> {
 
 /// Text from a file shown in a report: printable, at most 64 characters.
 fn shown(s: &str) -> String {
+    shown_up_to(s, 64)
+}
+
+/// `s` without control characters, at most `max` characters, trimmed.
+fn shown_up_to(s: &str, max: usize) -> String {
     s.chars()
         .filter(|c| !c.is_control())
-        .take(64)
+        .take(max)
         .collect::<String>()
         .trim()
         .to_string()

@@ -49,7 +49,8 @@ CDNs and TLS libraries.
 - hard-coded secrets, private keys, cloud access keys, keys and nonces;
 - certificates and keys stored in files or written into code and
   configuration (PEM, DER, JSON Web Keys, OpenSSH), with their real algorithm,
-  key size or curve, and when a certificate outlives the NIST deadlines;
+  key size or curve, a certificate's subject, issuer and validity, and when it
+  outlives the NIST deadlines;
 - insecure TLS settings: certificate verification turned off, legacy protocol
   versions, and configuration that rules out the hybrid key exchange;
 - weak randomness, and post-quantum claims with no real implementation behind

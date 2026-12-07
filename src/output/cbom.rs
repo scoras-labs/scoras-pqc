@@ -12,7 +12,9 @@ use aws_lc_rs::digest::{Context, SHA256};
 use serde_json::{Map, Value, json};
 
 use super::{CbomSpec, DISCLAIMER, ScanReport, quantum_rank};
-use crate::model::{ClassicalStatus, Finding, Primitive, QuantumStatus};
+use crate::model::{
+    Certificate, CertificateKind, ClassicalStatus, Finding, Primitive, QuantumStatus,
+};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
 /// Property namespace for fields CycloneDX does not define.
@@ -421,6 +423,69 @@ fn material_component(f: &Finding) -> Value {
     })
 }
 
+/// Certificate file extensions, as `certificateExtension` gives them. A
+/// certificate written into another file (a YAML value) has none.
+const CERTIFICATE_EXTENSIONS: &[&str] = &["pem", "crt", "cer", "der"];
+
+/// An X.509 certificate: one component per certificate finding. `key` is the
+/// bom-ref of its key's algorithm component, when there is one.
+fn certificate_component(f: &Finding, c: &Certificate, key: Option<&str>, spec: CbomSpec) -> Value {
+    let mut cp = Map::new();
+    if let Some(s) = &c.subject {
+        cp.insert("subjectName".into(), json!(s));
+    }
+    if let Some(i) = &c.issuer {
+        cp.insert("issuerName".into(), json!(i));
+    }
+    if let Some(t) = &c.not_before {
+        cp.insert("notValidBefore".into(), json!(t));
+    }
+    if let Some(t) = &c.not_after {
+        cp.insert("notValidAfter".into(), json!(t));
+    }
+    cp.insert("certificateFormat".into(), json!("X.509"));
+    let ext = f
+        .file
+        .as_deref()
+        .and_then(|p| p.rsplit_once('.'))
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .filter(|e| CERTIFICATE_EXTENSIONS.contains(&e.as_str()));
+    match spec {
+        CbomSpec::V1_6 => {
+            if let Some(e) = ext {
+                cp.insert("certificateExtension".into(), json!(e));
+            }
+        }
+        CbomSpec::V1_7 => {
+            if let Some(e) = ext {
+                cp.insert("certificateFileExtension".into(), json!(e));
+            }
+            if let Some(n) = &c.serial_number {
+                cp.insert("serialNumber".into(), json!(n));
+            }
+            if let Some(k) = key {
+                cp.insert(
+                    "relatedCryptographicAssets".into(),
+                    json!([{ "type": "algorithm", "ref": k }]),
+                );
+            }
+        }
+    }
+    let short = &f.fingerprint[..f.fingerprint.len().min(16)];
+    let mut props = common_properties(&[f]);
+    props.extend(usage_properties(&[f]));
+    props.retain(|p| p["name"] != format!("{NS}:findings"));
+    props.push(property("fingerprint", f.fingerprint.as_str()));
+    json!({
+        "type": "cryptographic-asset",
+        "bom-ref": format!("crypto/certificate/{short}"),
+        "name": c.subject.as_deref().unwrap_or("X.509 certificate"),
+        "cryptoProperties": { "assetType": "certificate", "certificateProperties": cp },
+        "evidence": { "occurrences": [occurrence(f)] },
+        "properties": props,
+    })
+}
+
 /// `urn:uuid:` from a SHA-256 of the run, formatted as a version 8 UUID.
 fn serial_number(r: &ScanReport<'_>) -> String {
     let mut ctx = Context::new(&SHA256);
@@ -448,13 +513,16 @@ fn serial_number(r: &ScanReport<'_>) -> String {
 }
 
 /// Every component of the CBOM, in report order: algorithms and protocols by
-/// quantum status (as in the inventory), then related material by location.
+/// quantum status (as in the inventory), then certificates and related
+/// material by location.
 fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
     type Key<'a> = (u8, &'static str, &'a str, Option<&'a str>);
     let mut assets: BTreeMap<Key<'_>, Asset<'_>> = BTreeMap::new();
+    let mut certificates: Vec<(&Finding, &Certificate, Option<Key<'_>>)> = Vec::new();
     let mut material: Vec<&Finding> = Vec::new();
     for f in findings.iter().filter(|f| f.file.is_some()) {
         let Some(asset) = &f.asset else { continue };
+        let mut key = None;
         match (asset.primitive, asset.algorithm.as_deref()) {
             (Primitive::PrivateKey | Primitive::KeyMaterial, _) => material.push(f),
             (Primitive::Protocol, Some(name)) => {
@@ -471,8 +539,10 @@ fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
             }
             (p, Some(name)) if primitive(name, p).is_some() => {
                 let parameter = asset.parameter.as_deref();
+                let k = (quantum_rank(f.quantum_status), p.as_str(), name, parameter);
+                key = Some(k);
                 assets
-                    .entry((quantum_rank(f.quantum_status), p.as_str(), name, parameter))
+                    .entry(k)
                     .or_insert_with(|| Asset {
                         primitive: p,
                         name,
@@ -484,12 +554,32 @@ fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
             }
             _ => {}
         }
+        if let Some(c) = &f.certificate
+            && c.kind == CertificateKind::Certificate
+        {
+            certificates.push((f, c, key));
+        }
     }
     let mut out: Vec<Value> = assets.values().map(|a| asset_component(a, spec)).collect();
+    unique_refs(&mut out);
+    let refs: BTreeMap<Key<'_>, String> = assets
+        .keys()
+        .zip(&out)
+        .map(|(k, c)| (*k, c["bom-ref"].as_str().unwrap_or_default().to_string()))
+        .collect();
+    out.extend(certificates.into_iter().map(|(f, c, key)| {
+        let r = key.and_then(|k| refs.get(&k)).map(String::as_str);
+        certificate_component(f, c, r, spec)
+    }));
     out.extend(material.into_iter().map(material_component));
-    // bom-ref must be unique; parameters that slug the same get a suffix.
+    unique_refs(&mut out);
+    out
+}
+
+/// bom-ref must be unique; references that slug the same get a suffix.
+fn unique_refs(components: &mut [Value]) {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for c in &mut out {
+    for c in components.iter_mut() {
         let r = c["bom-ref"].as_str().unwrap_or_default().to_string();
         let n = seen.entry(r.clone()).or_insert(0);
         *n += 1;
@@ -497,7 +587,6 @@ fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
             c["bom-ref"] = json!(format!("{r}-{n}"));
         }
     }
-    out
 }
 
 /// The CBOM of a scan.

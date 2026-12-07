@@ -37,6 +37,7 @@ fn key_and_certificate_files() {
 
     let rsa = KeyPair::generate_for(&PKCS_RSA_SHA256).unwrap();
     let mut params = CertificateParams::new(vec!["example.com".to_string()]).unwrap();
+    params.not_before = date_time_ymd(2026, 1, 1);
     params.not_after = date_time_ymd(2040, 1, 1);
     params.distinguished_name = DistinguishedName::new();
     params
@@ -143,6 +144,42 @@ fn key_and_certificate_files() {
         );
         assert_eq!(detection, "parsed");
     }
+
+    // Certificates carry their names and validity, in JSON and in the CBOM.
+    for (file, format) in [("certs/ca.crt", "PEM"), ("certs/ca.der", "DER")] {
+        let f = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["file"] == file)
+            .unwrap();
+        let c = &f["certificate"];
+        assert_eq!(c["kind"], "certificate");
+        assert_eq!(c["format"], format);
+        assert_eq!(c["subject"], "CN=example.com");
+        assert_eq!(c["issuer"], "CN=example.com");
+        assert_eq!(c["not_before"], "2026-01-01T00:00:00Z");
+        assert_eq!(c["not_after"], "2040-01-01T00:00:00Z");
+        assert_eq!(c["signature_algorithm"], "RSA-SHA256");
+        assert!(c["serial_number"].as_str().is_some_and(|s| !s.is_empty()));
+    }
+    let cbom: Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("cbom.cdx.json")).unwrap()).unwrap();
+    let mut extensions: Vec<&str> = cbom["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["cryptoProperties"]["assetType"] == "certificate")
+        .map(|c| {
+            let p = &c["cryptoProperties"]["certificateProperties"];
+            assert_eq!(p["subjectName"], "CN=example.com");
+            assert_eq!(p["notValidAfter"], "2040-01-01T00:00:00Z");
+            assert_eq!(p["certificateFormat"], "X.509");
+            p["certificateExtension"].as_str().unwrap()
+        })
+        .collect();
+    extensions.sort_unstable();
+    assert_eq!(extensions, ["crt", "der"]);
 
     // No report holds any part of a private key.
     let secrets = [

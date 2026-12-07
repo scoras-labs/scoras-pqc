@@ -48,8 +48,8 @@ CDNs e bibliotecas TLS.
   código;
 - certificados e chaves guardados em arquivos ou escritos no código e na
   configuração (PEM, DER, JSON Web Keys, OpenSSH), com o algoritmo real, o
-  tamanho da chave ou a curva, e quando um certificado vale além dos prazos
-  do NIST;
+  tamanho da chave ou a curva, o titular, o emissor e a validade do
+  certificado, e quando ele vale além dos prazos do NIST;
 - TLS inseguro: verificação de certificado desligada, versões antigas do
   protocolo e configuração que impede a troca de chaves híbrida;
 - aleatoriedade fraca e alegações de criptografia pós-quântica sem
