@@ -3,6 +3,8 @@
 
 //! `scoras-pqc` binary entry point.
 
+#![forbid(unsafe_code)]
+
 mod cli;
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,5 @@
-# Runs the four gates every change must pass, plus cargo-deny when installed.
+# Runs the four gates every change must pass, plus cargo-deny and cargo-audit
+# when installed.
 # Usage (PowerShell): ./scripts/check.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
@@ -19,6 +20,12 @@ if (Get-Command cargo-deny -ErrorAction SilentlyContinue) {
     Invoke-Step "cargo deny check" { cargo deny check }
 } else {
     Write-Host "`n(cargo-deny not installed; skipped. Install with: cargo install --locked cargo-deny)"
+}
+
+if (Get-Command cargo-audit -ErrorAction SilentlyContinue) {
+    Invoke-Step "cargo audit --deny warnings" { cargo audit --deny warnings }
+} else {
+    Write-Host "`n(cargo-audit not installed; skipped. Install with: cargo install --locked cargo-audit)"
 }
 
 Write-Host "`nAll checks passed."

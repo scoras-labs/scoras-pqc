@@ -47,3 +47,7 @@ rcgen = { version = "0.14.11", default-features = false, features = ["aws_lc_rs"
 lto = true
 codegen-units = 1
 strip = true
+
+# No unsafe code in this crate, its tests or its examples (see CONTRIBUTING.md).
+[lints.rust]
+unsafe_code = "forbid"

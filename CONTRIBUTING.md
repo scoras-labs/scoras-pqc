@@ -38,7 +38,7 @@ cargo test
 Before every commit, run the gates:
 
 ```sh
-scripts/check.sh        # Linux, macOS (fmt, clippy, build, test, cargo-deny if installed)
+scripts/check.sh        # Linux, macOS (fmt, clippy, build, test; cargo-deny and cargo-audit if installed)
 ./scripts/check.ps1     # Windows PowerShell
 ```
 
@@ -109,7 +109,8 @@ languages are welcome: open an issue first to agree on the approach.
   [AGENTS.md](AGENTS.md#public-content)).
 - Update `CHANGELOG.md` under "Unreleased" for user-visible changes.
 - CI must be green: fmt, clippy, tests on Linux, macOS and Windows, the minimum
-  Rust version, the static Linux build and `cargo-deny`.
+  Rust version, the static Linux build, `cargo-deny` and `cargo-audit`.
+- No `unsafe` code: the crate forbids it (`#![forbid(unsafe_code)]`).
 
 ## In scope and out of scope
 

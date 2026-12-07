@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the four gates every change must pass, plus cargo-deny when installed.
+# Runs the four gates every change must pass, plus cargo-deny and cargo-audit
+# when installed.
 # Usage: scripts/check.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +25,13 @@ if command -v cargo-deny >/dev/null 2>&1; then
   cargo deny check
 else
   printf '\n(cargo-deny not installed; skipped. Install with: cargo install --locked cargo-deny)\n'
+fi
+
+if command -v cargo-audit >/dev/null 2>&1; then
+  step "cargo audit --deny warnings"
+  cargo audit --deny warnings
+else
+  printf '\n(cargo-audit not installed; skipped. Install with: cargo install --locked cargo-audit)\n'
 fi
 
 printf '\nAll checks passed.\n'

@@ -8,6 +8,13 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Security
+
+- `unsafe` code is forbidden in the crate (`#![forbid(unsafe_code)]`, and
+  `unsafe_code = "forbid"` for tests and examples).
+- CI also runs `cargo audit --deny warnings` against the RustSec advisory
+  database, alongside `cargo-deny`.
+
 ## [0.1.0] - Unreleased
 
 First release.

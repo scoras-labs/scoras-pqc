@@ -60,7 +60,7 @@ Out of scope:
 - false positives and missed detections: please use the
   [false positive template](https://github.com/scoras-labs/scoras-pqc/issues/new?template=false_positive.yml);
 - vulnerabilities in third-party dependencies that do not affect Scoras PQC
-  (report them upstream; we track advisories with `cargo-deny`);
+  (report them upstream; we track advisories with `cargo-deny` and `cargo-audit`);
 - findings that Scoras PQC reports in your own code: those are its purpose.
 
 ## Verifying releases

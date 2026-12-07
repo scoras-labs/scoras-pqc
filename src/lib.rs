@@ -15,6 +15,8 @@
 //! Detection is pattern-based and has false positives. Results are not a
 //! certification or an audit.
 
+#![forbid(unsafe_code)]
+
 pub mod catalog;
 pub mod clock;
 pub mod i18n;

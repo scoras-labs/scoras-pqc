@@ -341,7 +341,10 @@ report apart from timestamps and durations.
 | `serde`, `serde_json` | Typed, ordered JSON output. |
 | `rcgen` (tests only) | Generates throwaway certificates for the local TLS servers. |
 
-Licenses and advisories are checked in CI with `cargo-deny` (see `deny.toml`).
+Licenses and advisories are checked in CI with `cargo-deny` (see `deny.toml`),
+and advisories again with `cargo-audit`. The crate forbids `unsafe` code
+(`#![forbid(unsafe_code)]` in `src/lib.rs` and `src/main.rs`, and
+`unsafe_code = "forbid"` in `Cargo.toml` for tests and examples).
 
 ## Design decisions
 
