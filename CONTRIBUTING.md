@@ -62,7 +62,7 @@ cargo run -- tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 
 | `src/i18n.rs` | English and Portuguese message tables |
 | `tests/fixtures/rules/<id>/` | Positive and negative fixtures for every rule |
 | `corpus/` | Labelled corpus: synthetic projects with a label for every line reported, or that should be ([corpus/README.md](corpus/README.md)) |
-| `docs/` | User documentation; `docs/RULES.md`, `docs/ALGORITHMS.md` and their Portuguese versions are generated |
+| `docs/` | User documentation; `docs/RULES.md`, `docs/ALGORITHMS.md` and their Portuguese versions, and `docs/ACCURACY.md`, are generated |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the pipelines and the
 data model.
@@ -80,10 +80,13 @@ data model.
    used as a checksum). `tests/rule_fixtures.rs` enforces all of this.
 4. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.
-5. Run the labelled corpus, `cargo test --test corpus -- --nocapture`, and
-   compare the score with the one before the change. A finding that the
-   change adds to a corpus project needs a label; a label is never changed to
-   make the scanner agree ([corpus/README.md](corpus/README.md)).
+5. Run the labelled corpus, `cargo test --test corpus -- --nocapture`. A
+   finding that the change adds to a corpus project needs a label; a label is
+   never changed to make the scanner agree
+   ([corpus/README.md](corpus/README.md)). Then regenerate
+   [docs/ACCURACY.md](docs/ACCURACY.md) with
+   `SCORAS_PQC_BLESS=1 cargo test --test corpus`: its diff shows what the
+   change found, lost or stopped reporting.
 6. Scan a few real open-source repositories and check for new false positives.
    Describe what you tested in the pull request (how many repositories, which
    languages), without naming them or publishing findings about their code.

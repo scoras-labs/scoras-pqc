@@ -301,7 +301,9 @@ repository, files that
   to the main cryptographic libraries are also resolved from the syntax tree,
   and names in comments and in text (sentences, regular expressions) are ignored; keys and certificates are parsed. It finds what is written, not what runs: it does not follow data
   flow, and it reports false positives. Pair it with a semantic (data-flow)
-  analysis tool for depth.
+  analysis tool for depth. [docs/ACCURACY.md](docs/ACCURACY.md) has the
+  measured precision and recall on a labelled corpus, and every line the
+  scanner gets wrong there.
 - `scan` reads source, configuration, key and certificate files; it does not analyse compiled
   binaries, container images or mobile packages.
 - `tls` reports what an endpoint negotiates with a browser-like client. A server
@@ -318,6 +320,7 @@ repository, files that
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
 | [RULES](docs/RULES.md) | All 27 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
+| [ACCURACY](docs/ACCURACY.md) | Precision and recall on the labelled corpus, by rule and language, and every line the scanner gets wrong there |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |

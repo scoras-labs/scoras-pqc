@@ -6,6 +6,7 @@
 | Learn every command, flag and output file | [USAGE.md](USAGE.md) |
 | Understand a finding and how to fix it | [RULES.md](RULES.md) |
 | See how each algorithm is classified, and why | [ALGORITHMS.md](ALGORITHMS.md) |
+| Know how often the scanner is right, and where it is wrong | [ACCURACY.md](ACCURACY.md) |
 | See how the rules map to NIST standards and dates | [NIST.md](NIST.md) |
 | Map findings to a CycloneDX cryptography bill of materials | [CBOM.md](CBOM.md) |
 | Use it from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code or another agent | [AI-AGENTS.md](AI-AGENTS.md) |
@@ -38,6 +39,7 @@ flowchart LR
 ```
 
 `RULES.md` and `pt-BR/REGRAS.md` are generated from `src/catalog.rs`, and
-`ALGORITHMS.md` and `pt-BR/ALGORITMOS.md` from `catalog/algorithms.toml`; a
-test fails if they drift. Every relative link in these documents is checked by
+`ALGORITHMS.md` and `pt-BR/ALGORITMOS.md` from `catalog/algorithms.toml`, and
+`ACCURACY.md` from the labelled corpus in `corpus/`; a test fails if they
+drift. Every relative link in these documents is checked by
 `tests/docs_links.rs`.

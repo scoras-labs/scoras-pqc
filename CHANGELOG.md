@@ -18,6 +18,11 @@ is removed or its meaning changes.
   requires a label for every finding; `cargo test --test corpus -- --nocapture`
   prints precision and recall by rule, language and project, and every
   disagreement between the labels and the scanner.
+- `docs/ACCURACY.md`, generated from the corpus: precision and recall of
+  `scan` by rule and by language, with the version and the date, every line
+  on which the scanner and the labels disagree, and the limits of the
+  measurement. A test fails when the document and the corpus differ, so a
+  change in detection that moves a number shows in the same pull request.
 - nginx, Apache httpd and HAProxy configuration is read by a parser for each
   format (blocks, containers, sections, quoting, comments, continuations).
   The directives that set protocol versions, key-exchange groups and cipher

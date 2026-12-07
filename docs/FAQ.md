@@ -55,7 +55,9 @@ use `--format csv` to sort and assign in a spreadsheet; add reviewed
 ### Is a finding always a real problem?
 
 No. Detection is pattern-based: it sees what is written, not what runs, and it
-produces false positives. Treat each finding as a pointer to review. Please
+produces false positives. It also misses problems. [ACCURACY.md](ACCURACY.md)
+has the measured share of each on a labelled corpus, by rule and by language,
+and the lines it gets wrong. Treat each finding as a pointer to review. Please
 [report false positives](https://github.com/scoras-labs/scoras-pqc/issues/new?template=false_positive.yml)
 so the rules improve.
 

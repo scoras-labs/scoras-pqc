@@ -94,13 +94,18 @@ labels = [
 - **Recall** is found / (found + missed): of the problems in the corpus, the
   share that is reported as one.
 
+The current score, by rule and by language, and every line on which the
+scanner and the labels disagree are in
+[docs/ACCURACY.md](../docs/ACCURACY.md), which is generated from this
+directory.
+
 `tests/corpus.rs` checks that the labels are sound, that every finding has
-one and that every rule of `scan` has a label. It does not require the
-scanner to agree. To print the score by rule, language and project, and
-every disagreement:
+one, that every rule of `scan` has a label and that the document is up to
+date. It does not require the scanner to agree with the labels.
 
 ```sh
-cargo test --test corpus -- --nocapture
+cargo test --test corpus -- --nocapture       # the score and every disagreement
+SCORAS_PQC_BLESS=1 cargo test --test corpus   # rewrite docs/ACCURACY.md
 ```
 
 ## What the corpus does not say
