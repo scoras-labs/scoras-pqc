@@ -276,7 +276,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         && text.len() <= ast::MAX_AST_BYTES
         && let Some(format) = ast::data::format_for(&c.rel)
     {
-        let offsets = ast::pattern_offsets(text, &out[first..]);
+        let offsets = ast::pattern_offsets(text, &out[first..]).all;
         if !offsets.is_empty()
             && let Some(literals) = ast::data::roles(format, text, &offsets)
         {
@@ -524,6 +524,43 @@ mod tests {
         );
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].severity, Severity::High);
+    }
+
+    #[test]
+    fn a_weak_hash_name_that_is_not_called_is_inventory() {
+        use crate::model::{Confidence, Detection, Usage};
+        // The name of an argument and of a field: no hash is computed here.
+        let f = run(
+            "src/store.py",
+            FileKind::Code,
+            "import hashlib\n\ndef put(store, body, digest):\n    return store.upload(body, md5=digest, size=store.md5_size)\n",
+        );
+        assert_eq!(rules(&f), [("weak-hash", 4, Detection::Pattern)]);
+        assert_eq!(f[0].severity, Severity::Info);
+        assert_eq!(f[0].confidence, Confidence::Low);
+        // A call the tree does not resolve is still a use.
+        let f = run(
+            "src/store.py",
+            FileKind::Code,
+            "from vendor.digests import md5\n\ndef put(body):\n    return md5(body)\n",
+        );
+        assert!(f.iter().all(|f| f.severity == Severity::Medium), "{f:?}");
+        assert_eq!(f.len(), 2);
+        // The function says what a hash is for when the line does not.
+        let f = run(
+            "src/cache.py",
+            FileKind::Code,
+            "import hashlib\n\ndef cache_key(url):\n    return hashlib.sha1(url.encode()).hexdigest()\n\ndef build(url):\n    return hashlib.sha1(url.encode()).hexdigest()\n",
+        );
+        assert_eq!(
+            f.iter()
+                .map(|f| (f.line, f.usage, f.severity))
+                .collect::<Vec<_>>(),
+            [
+                (Some(4), Some(Usage::NonSecurity), Severity::Info),
+                (Some(7), Some(Usage::Unknown), Severity::Medium),
+            ]
+        );
     }
 
     #[test]

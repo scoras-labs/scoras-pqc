@@ -26,6 +26,7 @@
 use tree_sitter::Node;
 
 use super::super::usage;
+use super::Matches;
 
 /// What a string literal is to the code around it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -72,13 +73,24 @@ pub(crate) struct Syntax {
     /// Callees whose first argument is a regular expression: an exact name,
     /// or a prefix when it ends with a dot.
     pub regex_callees: &'static [&'static str],
+    /// Names in code: variables, fields, properties.
+    pub identifiers: &'static [&'static str],
+    /// `(kind, field)`: calls, and the field that holds what is called.
+    pub calls: &'static [(&'static str, &'static str)],
+    /// `(kind, field)`: member accesses, and the field that holds the
+    /// object (`hashlib` in `hashlib.md5`).
+    pub members: &'static [(&'static str, &'static str)],
 }
 
 pub(crate) const PYTHON: Syntax = Syntax {
     strings: &["string"],
     interpolations: &["interpolation"],
     text: &[],
-    imports: &[],
+    imports: &[
+        "import_statement",
+        "import_from_statement",
+        "future_import_statement",
+    ],
     labels: &[
         ("call", "function"),
         ("keyword_argument", "name"),
@@ -101,6 +113,9 @@ pub(crate) const PYTHON: Syntax = Syntax {
     functions: &["function_definition"],
     classes: &["class_definition"],
     regex_callees: &["re.", "regex."],
+    identifiers: &["identifier"],
+    calls: &[("call", "function")],
+    members: &[("attribute", "object")],
 };
 
 pub(crate) const JAVASCRIPT: Syntax = Syntax {
@@ -141,6 +156,17 @@ pub(crate) const JAVASCRIPT: Syntax = Syntax {
     ],
     classes: &["class_declaration", "class", "abstract_class_declaration"],
     regex_callees: &["RegExp"],
+    identifiers: &[
+        "identifier",
+        "property_identifier",
+        "shorthand_property_identifier",
+        "shorthand_property_identifier_pattern",
+    ],
+    calls: &[
+        ("call_expression", "function"),
+        ("new_expression", "constructor"),
+    ],
+    members: &[("member_expression", "object")],
 };
 
 pub(crate) const GO: Syntax = Syntax {
@@ -167,6 +193,9 @@ pub(crate) const GO: Syntax = Syntax {
     functions: &["function_declaration", "method_declaration", "func_literal"],
     classes: &[],
     regex_callees: &["regexp."],
+    identifiers: &["identifier", "field_identifier"],
+    calls: &[("call_expression", "function")],
+    members: &[("selector_expression", "operand")],
 };
 
 /// Words that make a name cryptographic: `algorithms`, `key_type`,
@@ -311,23 +340,25 @@ const MAX_SIBLINGS: usize = 24;
 /// How much of a label is read.
 const MAX_LABEL_CHARS: usize = 200;
 
-/// The role of the string that holds each of `offsets` (byte offsets of
-/// pattern matches). An offset in code, or in code interpolated into a
-/// string, is left out.
+/// The role of what holds each pattern match of `matches`: a string, or,
+/// for the matches of [`Matches::names`], a name in code. A match in code
+/// that is a use (a call, an import), or in code interpolated into a string,
+/// is left out.
 pub(crate) fn roles(
     root: Node<'_>,
     src: &str,
     syntax: &Syntax,
-    offsets: &[usize],
+    matches: &Matches,
 ) -> Vec<(usize, Role)> {
     let mut out = Vec::new();
-    for &at in offsets {
+    for &at in &matches.all {
         if out.iter().any(|(o, _)| *o == at) {
             continue;
         }
-        let Some(mut node) = root.descendant_for_byte_range(at, at) else {
+        let Some(leaf) = root.descendant_for_byte_range(at, at) else {
             continue;
         };
+        let mut node = leaf;
         let role = loop {
             let kind = node.kind();
             if syntax.interpolations.contains(&kind) {
@@ -341,6 +372,7 @@ pub(crate) fn roles(
             }
             match node.parent() {
                 Some(p) => node = p,
+                None if matches.names.contains(&at) => break name_role(leaf, src, syntax),
                 None => break None,
             }
         };
@@ -349,6 +381,76 @@ pub(crate) fn roles(
         }
     }
     out
+}
+
+/// How many statements at the top of a file are read for imports.
+const MAX_TOP_LEVEL: usize = 400;
+
+/// Whether the file imports the name of `leaf`: `from hashlib import md5`,
+/// `const md5 = require('md5')`, `import "crypto/md5"`. Such a name is the
+/// function or the module wherever it appears, also when it is passed on
+/// without being called (`derive(md5, salt, password)`).
+fn imported(leaf: Node<'_>, src: &str) -> bool {
+    let name = node_text(leaf, src);
+    let mut root = leaf;
+    while let Some(parent) = root.parent() {
+        root = parent;
+    }
+    let whole_word = |text: &str| {
+        text.match_indices(name).any(|(i, _)| {
+            let word = |c: char| c.is_alphanumeric() || c == '_';
+            !text[..i].ends_with(word) && !text[i + name.len()..].starts_with(word)
+        })
+    };
+    let mut cursor = root.walk();
+    root.named_children(&mut cursor)
+        .take(MAX_TOP_LEVEL)
+        .any(|statement| {
+            let text = node_text(statement, src);
+            (statement.kind().contains("import") || text.contains("require(")) && whole_word(text)
+        })
+}
+
+/// The role of a name in code that a pattern matched: [`Role::Name`] when
+/// it only names something (a variable, a parameter, a field of an object
+/// that is not cryptographic, a constant being defined). `None`, a use,
+/// when it is called (`md5(data)`, `self.sha1.update(b)`), imported, the
+/// object of an access (`md5.digest_size`), or a member of something
+/// cryptographic (`hashlib.sha1`, `hashes.SHA1`).
+fn name_role(leaf: Node<'_>, src: &str, syntax: &Syntax) -> Option<Role> {
+    if !syntax.identifiers.contains(&leaf.kind()) || imported(leaf, src) {
+        return None;
+    }
+    let mut child = leaf;
+    for _ in 0..MAX_DEPTH {
+        let Some(parent) = child.parent() else {
+            break;
+        };
+        let kind = parent.kind();
+        if syntax.imports.contains(&kind) {
+            return None;
+        }
+        let called = syntax.calls.iter().any(|(call, field)| {
+            *call == kind
+                && parent
+                    .child_by_field_name(field)
+                    .is_some_and(|f| holds(f, leaf))
+        });
+        let member = syntax
+            .members
+            .iter()
+            .filter(|(member, _)| *member == kind)
+            .filter_map(|(_, field)| parent.child_by_field_name(field))
+            .any(|object| holds(object, leaf) || names_cryptography(node_text(object, src)));
+        if called || member {
+            return None;
+        }
+        if is_statement(kind) {
+            break;
+        }
+        child = parent;
+    }
+    Some(Role::Name)
 }
 
 fn string_role(literal: Node<'_>, src: &str, syntax: &Syntax, at: usize) -> Role {
@@ -738,7 +840,7 @@ fn compares(node: Node<'_>) -> bool {
 
 /// The name of the function `inner` is in: its `name` field, or what the
 /// function is bound to (`const curve = () => ...`, `curve: function () {}`).
-fn function_name<'a>(inner: Node<'_>, src: &'a str, syntax: &Syntax) -> Option<&'a str> {
+pub(super) fn function_name<'a>(inner: Node<'_>, src: &'a str, syntax: &Syntax) -> Option<&'a str> {
     let mut node = inner;
     for _ in 0..MAX_DEPTH {
         node = node.parent()?;
@@ -912,9 +1014,15 @@ mod tests {
     use super::*;
     use tree_sitter::{Language, Parser};
 
-    /// The role of the string that holds the first `needle` of `src`;
-    /// `None` when that place is code.
-    fn role(language: Language, syntax: &Syntax, src: &str, needle: &str) -> Option<Role> {
+    /// The role of what holds the first `needle` of `src`: a string, or,
+    /// with `names`, a name in code. `None` when that place is a use.
+    fn role_of(
+        language: Language,
+        syntax: &Syntax,
+        src: &str,
+        needle: &str,
+        names: bool,
+    ) -> Option<Role> {
         let mut parser = Parser::new();
         parser.set_language(&language).unwrap();
         let tree = parser.parse(src, None).unwrap();
@@ -922,9 +1030,120 @@ mod tests {
         let at = src
             .find(needle)
             .unwrap_or_else(|| panic!("no {needle} in {src}"));
-        roles(tree.root_node(), src, syntax, &[at])
+        let matches = Matches {
+            all: vec![at],
+            names: if names { vec![at] } else { Vec::new() },
+        };
+        roles(tree.root_node(), src, syntax, &matches)
             .first()
             .map(|(_, r)| *r)
+    }
+
+    fn role(language: Language, syntax: &Syntax, src: &str, needle: &str) -> Option<Role> {
+        role_of(language, syntax, src, needle, false)
+    }
+
+    #[test]
+    fn names_in_code() {
+        use Role::Name;
+        let python: Language = tree_sitter_python::LANGUAGE.into();
+        let cases = [
+            // Names of things that hold a digest.
+            (
+                "session = Session(config_md5=settings.md5)\n",
+                "md5=",
+                Some(Name),
+            ),
+            (
+                "session = Session(config_md5=settings.md5)\n",
+                "md5)",
+                Some(Name),
+            ),
+            ("class Kind(Enum):\n    MD5 = 2\n", "MD5", Some(Name)),
+            (
+                "def check(self, sha1: bytes) -> bool:\n    return True\n",
+                "sha1",
+                Some(Name),
+            ),
+            ("assert md5 == expected\n", "md5", Some(Name)),
+            ("upload(body, md5=digest)\n", "md5", Some(Name)),
+            ("self.sha1 = None\n", "sha1", Some(Name)),
+            // Uses: called, imported, the object of an access, a member of
+            // something cryptographic.
+            ("h = md5(data)\n", "md5", None),
+            ("h = _md5(data).hexdigest()\n", "md5", None),
+            ("h = self.sha1.digest()\n", "sha1", None),
+            ("n = md5.digest_size\n", "md5", None),
+            ("from hashlib import md5\n", "md5", None),
+            ("run(algorithm=hashlib.sha1)\n", "sha1", None),
+            // An imported name is the function wherever it is passed on.
+            (
+                "from hashlib import md5\n\nkey = derive(md5, salt, password)\n",
+                "md5,",
+                None,
+            ),
+            (
+                "from hashlib import md5, sha1\n\nBY_LENGTH = {32: md5, 40: sha1}\n",
+                "sha1}",
+                None,
+            ),
+            ("ok = isinstance(a, hashes.SHA1)\n", "SHA1", None),
+        ];
+        for (src, needle, want) in cases {
+            assert_eq!(
+                role_of(python.clone(), &PYTHON, src, needle, true),
+                want,
+                "{src}"
+            );
+            // Without the rule saying so, a name in code is never a role.
+            assert_eq!(
+                role_of(python.clone(), &PYTHON, src, needle, false),
+                None,
+                "{src}"
+            );
+        }
+        let javascript: Language = tree_sitter_javascript::LANGUAGE.into();
+        let cases = [
+            ("const row = { md5, size };\n", "md5", Some(Name)),
+            ("if (file.sha1 !== expected) retry();\n", "sha1", Some(Name)),
+            ("const h = md5(body);\n", "md5", None),
+            ("const h = hashes.sha1(body);\n", "sha1", None),
+            ("const h = new MD5().update(body);\n", "MD5", None),
+            (
+                "const md5 = require('md5');\nconst opts = { hash: md5 };\n",
+                "md5 }",
+                None,
+            ),
+        ];
+        for (src, needle, want) in cases {
+            assert_eq!(
+                role_of(javascript.clone(), &JAVASCRIPT, src, needle, true),
+                want,
+                "{src}"
+            );
+        }
+        let go: Language = tree_sitter_go::LANGUAGE.into();
+        let cases = [
+            (
+                "package a\n\ntype File struct {\n\tSha1 string\n}\n",
+                "Sha1",
+                Some(Name),
+            ),
+            (
+                "package a\n\nfunc f(o Object) string {\n\treturn o.Md5\n}\n",
+                "Md5",
+                Some(Name),
+            ),
+            (
+                "package a\n\nfunc f(b []byte) [16]byte {\n\treturn md5.Sum(b)\n}\n",
+                "md5",
+                None,
+            ),
+            ("package a\n\nvar n = sha1.Size\n", "sha1", None),
+        ];
+        for (src, needle, want) in cases {
+            assert_eq!(role_of(go.clone(), &GO, src, needle, true), want, "{src}");
+        }
     }
 
     fn py(src: &str, needle: &str) -> Option<Role> {

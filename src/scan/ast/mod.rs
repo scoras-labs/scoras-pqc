@@ -21,6 +21,9 @@
 //!   is dropped like a comment; a name that nothing around it uses as a
 //!   cryptographic parameter becomes inventory (severity `info`, confidence
 //!   `low`); a parameter, a command or a directive is kept as it is;
+//! - a weak hash named by an identifier that is not called (`md5=...`,
+//!   `row.sha1`, `MD5 = 2`) is inventory as well: the name of a field or a
+//!   variable that holds a digest is not the computation;
 //! - every other pattern finding is kept as it is.
 //!
 //! Data files (JSON, YAML, TOML) have no calls to resolve; their tree says
@@ -95,16 +98,16 @@ pub trait Detector: Sync {
     /// not parsed.
     fn may_find(&self, text: &str) -> bool;
 
-    /// Analyze one file. `matches` are the byte offsets of the pattern
-    /// matches about code (see [`pattern_offsets`]), to tell what the strings
-    /// that hold them are. `None` when the file does not parse cleanly: the
+    /// Analyze one file. `matches` are the pattern matches about code (see
+    /// [`pattern_offsets`]), to tell what the strings and the names that
+    /// hold them are. `None` when the file does not parse cleanly: the
     /// pattern rules then apply alone.
     fn analyze(
         &self,
         rel: &str,
         text: &str,
         context: Context,
-        matches: &[usize],
+        matches: &Matches,
     ) -> Option<Analysis>;
 }
 
@@ -200,14 +203,19 @@ pub(crate) fn curve(name: &str) -> Option<&'static str> {
     })
 }
 
-/// The use of a weak hash: `non-security` when the call says so or the line
-/// reads as a checksum, which makes it inventory at info severity, as the
-/// pattern rule does.
-pub(crate) fn hash_usage(f: &mut Finding, declared_non_security: bool, line: &str) {
+/// The use of a weak hash: `non-security` when the call says so, or the line
+/// or the function it is in reads as a checksum, which makes it inventory at
+/// info severity, as the pattern rule does.
+pub(crate) fn hash_usage(
+    f: &mut Finding,
+    declared_non_security: bool,
+    line: &str,
+    function: Option<&str>,
+) {
     let u = if declared_non_security {
         Usage::NonSecurity
     } else {
-        usage::classify(line)
+        usage::classify_in(line, function)
     };
     f.usage = Some(u);
     if u == Usage::NonSecurity {
@@ -255,15 +263,34 @@ fn match_offsets(f: &Finding, text: &str, starts: &[usize]) -> Vec<usize> {
         .collect()
 }
 
-/// Byte offsets of the matches of the pattern findings about code, for
+/// Where the pattern rules about code matched in a file, as byte offsets.
+#[derive(Debug, Default)]
+pub struct Matches {
+    /// Every match: what a string that holds one is decides the finding.
+    pub all: Vec<usize>,
+    /// The matches of the rules whose algorithm is common outside security
+    /// (weak hashes). `md5` and `sha1` are everyday names of fields and
+    /// variables that hold a digest, so for these a match in a name that is
+    /// not called is inventory, not a use (see [`literal`]).
+    pub names: Vec<usize>,
+}
+
+/// The matches of the pattern findings about code, for
 /// [`Detector::analyze`].
-pub fn pattern_offsets(text: &str, pattern: &[Finding]) -> Vec<usize> {
+pub fn pattern_offsets(text: &str, pattern: &[Finding]) -> Matches {
     let starts = line_starts(text);
-    pattern
-        .iter()
-        .filter(|f| about_code(f.category))
-        .flat_map(|f| match_offsets(f, text, &starts))
-        .collect()
+    let mut out = Matches::default();
+    for f in pattern.iter().filter(|f| about_code(f.category)) {
+        let offsets = match_offsets(f, text, &starts);
+        if LINE_RULES
+            .iter()
+            .any(|r| r.id == f.rule && r.classify_usage)
+        {
+            out.names.extend(&offsets);
+        }
+        out.all.extend(offsets);
+    }
+    out
 }
 
 /// Combine the pattern findings of one file with its syntax analysis.

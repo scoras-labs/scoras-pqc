@@ -13,7 +13,8 @@ use std::sync::LazyLock;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
 use super::{
-    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, literal, sha,
+    Analysis, Detector, MAX_AST_BYTES, Matches, Site, call_lines, curve, finding, hash_usage,
+    literal, sha,
 };
 use crate::model::Context;
 
@@ -297,7 +298,7 @@ impl Detector for Go {
         rel: &str,
         text_all: &str,
         context: Context,
-        matches: &[usize],
+        matches: &Matches,
     ) -> Option<Analysis> {
         if text_all.len() > MAX_AST_BYTES {
             return None;
@@ -377,7 +378,8 @@ impl Detector for Go {
             };
             let mut f = finding(s.rule, s.algorithm, parameter, &site);
             if s.rule == "weak-hash" {
-                hash_usage(&mut f, false, line);
+                let function = literal::function_name(args, text_all, &literal::GO);
+                hash_usage(&mut f, false, line, function);
             }
             analysis.push(f, span);
         }
@@ -392,7 +394,7 @@ mod tests {
     use crate::{algorithms, catalog};
 
     fn analyze(src: &str) -> Analysis {
-        Go.analyze("main.go", src, Context::Production, &[])
+        Go.analyze("main.go", src, Context::Production, &Matches::default())
             .expect("parses")
     }
 
@@ -500,7 +502,7 @@ func f() {
     fn files_that_do_not_parse_are_left_to_the_patterns() {
         let src = "package p\nimport \"crypto/md5\"\nfunc f( {\n";
         assert!(
-            Go.analyze("broken.go", src, Context::Production, &[])
+            Go.analyze("broken.go", src, Context::Production, &Matches::default())
                 .is_none()
         );
     }

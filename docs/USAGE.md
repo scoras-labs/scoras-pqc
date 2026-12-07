@@ -467,7 +467,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | `high` | A key or certificate parsed from its file (see [Keys and certificates](#keys-and-certificates)) | `classical-certificate`, `classical-public-key`, and `private-key-block` and `pqc-adoption` for parsed keys |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
-| `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)), or in a value of a data file that no key names as cryptographic (see [Data files](#data-files)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go, and in JSON, YAML and TOML files |
+| `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)), in a value of a data file that no key names as cryptographic (see [Data files](#data-files)), or, for a weak hash, in a name that is not called (see [Security and non-security use](#security-and-non-security-use)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go, and in JSON, YAML and TOML files |
 
 Confidence is shown next to severity in every report and **never changes the
 severity**: `--fail-on` always uses the severity, so a low-confidence finding
@@ -740,17 +740,38 @@ cache keys, deduplication. For `weak-hash`, the words on the line decide:
 1. `usedforsecurity=False` (or `usedForSecurity: false`): `non-security`, as
    the code declares;
 2. a security word (`password`, `token`, `secret`, `signature`, `sign`,
-   `verify`, `auth`, `credential`, `session`, `salt`, `nonce`, `cert` and
-   variants): `security`, even if a non-security word is also there;
+   `verify`, `auth`, `credential`, `session`, `salt`, `nonce`, `csrf`, `cert`
+   and variants): `security`, even if a non-security word is also there;
 3. a non-security word (`checksum`, `etag`, `cache`, `fingerprint`, `dedup`,
-   `content_hash`, `Content-MD5` and variants): `non-security`;
-4. otherwise `unknown`.
+   `content_hash`, `Content-MD5` and variants), or a word that says the hash
+   names something (`id`, `uuid`, `slug`): `non-security`;
+4. a digest cut to 16 characters or fewer (`.hexdigest()[:12]`,
+   `.digest('hex').slice(0, 12)`) or reduced to a bucket
+   (`int(..., 16) % 10`): `non-security`, because what is left identifies or
+   distributes and protects nothing;
+5. otherwise `unknown`.
+
+In Python, JavaScript, TypeScript and Go, when the line of a hash call says
+nothing, the name of the function it is in can: a hash computed in
+`cache_key()`, `etag_for()` or `fingerprint()` is a `non-security` use. A
+function name never makes a use a `security` one, and never undoes a
+security word on the line.
 
 Identifiers are split at `_`, `-`, `.` and camelCase, so `fileChecksum`
 contains `checksum` but `assignee` does not contain `sign`. A `non-security`
 finding is reported at **info** severity, so it never fails `--fail-on`; it
 stays in the inventory. HMAC (with any hash), Git object ids and digest values
 written down (`"sha1": "5178..."`) are not reported at all.
+
+In the same four languages, `md5` and `sha1` are also everyday names of
+fields, arguments and variables that hold a digest. A match in such a name
+is not the computation: `upload(body, md5=digest)`, `row.sha1 == expected`,
+`MD5 = 2` in an enumeration. These are reported as inventory, at **info**
+severity and `low` confidence. A name is still a use when it is called
+(`md5(data)`, `self.sha1.update(b)`), imported in the file (so
+`derive(md5, salt, password)` after `from hashlib import md5` counts), the
+object of an access (`md5.digest_size`), or a member of something
+cryptographic (`hashlib.sha1`, `hashes.SHA1`).
 
 ### Cryptographic inventory
 

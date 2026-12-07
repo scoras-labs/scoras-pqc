@@ -14,8 +14,8 @@ use std::sync::LazyLock;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
 use super::{
-    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, literal, sha,
-    weak_hash,
+    Analysis, Detector, MAX_AST_BYTES, Matches, Site, call_lines, curve, finding, hash_usage,
+    literal, sha, weak_hash,
 };
 use crate::model::{Context, Finding};
 
@@ -439,7 +439,7 @@ impl Detector for Python {
         rel: &str,
         text_all: &str,
         context: Context,
-        matches: &[usize],
+        matches: &Matches,
     ) -> Option<Analysis> {
         if text_all.len() > MAX_AST_BYTES {
             return None;
@@ -557,7 +557,10 @@ impl Detector for Python {
 fn classify_hash_use(f: &mut Finding, args: Node<'_>, line: &str, src: &[u8]) {
     let declared =
         argument(args, None, "usedforsecurity", src).is_some_and(|n| n.kind() == "false");
-    hash_usage(f, declared, line);
+    let function = std::str::from_utf8(src)
+        .ok()
+        .and_then(|s| literal::function_name(args, s, &literal::PYTHON));
+    hash_usage(f, declared, line, function);
 }
 
 #[cfg(test)]
@@ -568,7 +571,7 @@ mod tests {
 
     fn analyze(src: &str) -> Analysis {
         Python
-            .analyze("app.py", src, Context::Production, &[])
+            .analyze("app.py", src, Context::Production, &Matches::default())
             .expect("parses")
     }
 
@@ -733,7 +736,7 @@ c = AES.new(key, AES.MODE_GCM)
         let src = "import hashlib\ndef broken(:\n    return hashlib.md5(x)\n";
         assert!(
             Python
-                .analyze("broken.py", src, Context::Production, &[])
+                .analyze("broken.py", src, Context::Production, &Matches::default())
                 .is_none()
         );
     }

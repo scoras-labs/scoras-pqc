@@ -10,9 +10,17 @@
 //!    because the code says so;
 //! 2. a security word (password, token, signature, verify, auth, ...):
 //!    security, even when a non-security word is also present;
-//! 3. a non-security word (checksum, etag, cache, fingerprint, dedup, ...):
-//!    non-security;
-//! 4. otherwise unknown.
+//! 3. a non-security word (checksum, etag, cache, fingerprint, dedup, id,
+//!    ...): non-security;
+//! 4. a digest cut short (`hexdigest()[:12]`) or reduced to a bucket
+//!    (`int(..., 16) % 10`): non-security, because what is left is an
+//!    identifier, not a digest;
+//! 5. otherwise unknown.
+//!
+//! When the line says nothing, the name of the function it is in can
+//! ([`classify_in`]): a hash computed in `cache_key()` or `fingerprint()` is
+//! a non-security use. A function name never makes a use a security one: a
+//! line without a security word stays unknown.
 //!
 //! Words are compared after splitting identifiers at `_`, `-`, `.` and
 //! camelCase boundaries, so `fileChecksum` and `file_checksum` both contain
@@ -50,6 +58,9 @@ const SECURITY: &[&str] = &[
     "otp",
     "cert",
     "certificate",
+    "cnonce",
+    "csrf",
+    "xsrf",
 ];
 
 /// Single words, and two-word phrases written as one (`contenthash` for
@@ -72,6 +83,34 @@ const NON_SECURITY: &[&str] = &[
     "contentmd5",
     "filehash",
 ];
+
+/// A hash that names something: an identifier, not a protection. These
+/// count on the line of the hash, not in the name of the function around
+/// it, where they say too little (`get_user_id`).
+const NAMING: &[&str] = &["id", "ids", "uid", "uuid", "guid", "slug"];
+
+/// `id_sha1`, `id-md5`: the name of an object identifier of the algorithm
+/// itself, which says nothing about what the hash is for.
+static OBJECT_IDENTIFIER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bid[_-]([a-z])").expect("valid pattern"));
+
+/// Whether the line says the hash names something.
+fn naming(line: &str) -> bool {
+    words(&OBJECT_IDENTIFIER.replace_all(line, "$1"))
+        .iter()
+        .any(|x| NAMING.contains(&x.as_str()))
+}
+
+/// A digest cut to at most 16 characters, or reduced modulo a number: what
+/// is left identifies or distributes, it does not protect.
+static NOT_A_DIGEST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r#"(?:hexdigest\(\)|digest\(\s*["']hex["']\s*\))\s*"#,
+        r"(?:\[\s*(?:0\s*)?:\s*(?:[1-9]|1[0-6])\s*\]|\.(?:slice|substring|substr)\(\s*0\s*,\s*(?:[1-9]|1[0-6])\s*\))",
+        r"|\bint\([^\n]*hexdigest\(\)\s*,\s*16\s*\)\s*%",
+    ))
+    .expect("valid pattern")
+});
 
 /// Lowercase words of a line: identifiers split at non-alphanumerics and
 /// camelCase boundaries (`ETagValue` gives `etag`, `value`).
@@ -111,15 +150,33 @@ pub fn classify(line: &str) -> Usage {
     if w.iter().any(|x| SECURITY.contains(&x.as_str())) {
         return Usage::Security;
     }
-    let pairs = w.windows(2).map(|p| format!("{}{}", p[0], p[1]));
-    if w.iter()
-        .cloned()
-        .chain(pairs)
-        .any(|x| NON_SECURITY.contains(&x.as_str()))
-    {
+    if checksum(&w) || naming(line) || NOT_A_DIGEST.is_match(line) {
         return Usage::NonSecurity;
     }
     Usage::Unknown
+}
+
+/// Whether the words say checksum, cache key, fingerprint and the like.
+fn checksum(w: &[String]) -> bool {
+    let pairs = w.windows(2).map(|p| format!("{}{}", p[0], p[1]));
+    w.iter()
+        .cloned()
+        .chain(pairs)
+        .any(|x| NON_SECURITY.contains(&x.as_str()))
+}
+
+/// Classify the use of the primitive on `line`, inside the function named
+/// `function`. The name counts only when the line says nothing, and only
+/// towards a non-security use.
+pub fn classify_in(line: &str, function: Option<&str>) -> Usage {
+    let named = |name: &str| {
+        let w = words(name);
+        checksum(&w) && !w.iter().any(|x| SECURITY.contains(&x.as_str()))
+    };
+    match (classify(line), function) {
+        (Usage::Unknown, Some(name)) if named(name) => Usage::NonSecurity,
+        (usage, _) => usage,
+    }
 }
 
 #[cfg(test)]
@@ -171,9 +228,54 @@ mod tests {
             // Substrings of other words do not count.
             ("assignee = md5(name)", Unknown),
             ("cacheless = sha1(x)", Unknown),
+            // A hash that names something.
+            (
+                "doc_id = hashlib.sha1(text.encode()).hexdigest()",
+                NonSecurity,
+            ),
+            ("const slug = md5(title)", NonSecurity),
+            ("session_id = md5(seed)", Security),
+            ("link = '--build-id=sha1'", NonSecurity),
+            // The object identifier of the algorithm is not a thing it names.
+            ("info['digestAlgorithm']['algorithm'] = id_sha1", Unknown),
+            ("digest_algorithm = lookup('id-md5')", Unknown),
+            // A digest cut short, or reduced to a bucket.
+            ("h = hashlib.sha1(text).hexdigest()[:12]", NonSecurity),
+            ("h = hashlib.sha1(text).hexdigest()[0:8]", NonSecurity),
+            (
+                "const h = createHash('sha1').update(s).digest('hex').slice(0, 10)",
+                NonSecurity,
+            ),
+            (
+                "held = int(hashlib.sha1(row).hexdigest(), 16) % 5 == 0",
+                NonSecurity,
+            ),
+            ("h = hashlib.sha1(text).hexdigest()[:32]", Unknown),
+            ("cnonce = hashlib.sha1(seed).hexdigest()[:16]", Security),
+            ("h = hashlib.sha1(text).hexdigest()[8:]", Unknown),
         ];
         for (line, want) in cases {
             assert_eq!(classify(line), want, "{line}");
         }
+    }
+
+    #[test]
+    fn the_function_names_the_use() {
+        use Usage::*;
+        let line = "return hashlib.sha1(raw.encode()).hexdigest()";
+        assert_eq!(classify_in(line, Some("cache_key")), NonSecurity);
+        assert_eq!(classify_in(line, Some("_fingerprint")), NonSecurity);
+        assert_eq!(classify_in(line, Some("contentHash")), NonSecurity);
+        assert_eq!(classify_in(line, Some("build")), Unknown);
+        assert_eq!(classify_in(line, Some("get_user_id")), Unknown);
+        assert_eq!(classify_in(line, Some("session_cache_key")), Unknown);
+        assert_eq!(classify_in(line, None), Unknown);
+        // A function name does not make a use a security one, and does not
+        // undo what the line says.
+        assert_eq!(classify_in(line, Some("sign_request")), Unknown);
+        assert_eq!(
+            classify_in("return md5(password).hexdigest()", Some("cache_key")),
+            Security
+        );
     }
 }
