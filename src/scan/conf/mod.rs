@@ -49,6 +49,10 @@ pub enum Setting {
     /// A list that only removes algorithms from the defaults: what it
     /// names is not in use.
     Removes,
+    /// TLS 1.3 is left disabled, and with it every hybrid key exchange,
+    /// which exists only in TLS 1.3. The versions that stay enabled, when
+    /// the directive says them.
+    WithoutTls13(Vec<Version>),
 }
 
 impl Setting {
@@ -62,6 +66,7 @@ impl Setting {
             }
             Self::Ciphers(_) => &["weak-cipher", "weak-hash", "ecb-mode"],
             Self::Signatures(_) => &["rsa", "ecdsa-eddsa-dsa"],
+            Self::WithoutTls13(_) => &[],
             Self::NoHybrid | Self::Removes => &[
                 "pqc-blocked-by-config",
                 "ecdh-dh",
@@ -137,11 +142,30 @@ pub fn may_configure_tls(text: &str) -> bool {
     .any(|m| text.contains(m))
 }
 
+/// A set of protocol versions without TLS 1.3 also rules out the hybrid
+/// key exchange: say so next to the versions.
+pub(crate) fn without_tls13(settings: &mut Vec<Setting>) {
+    let lacking: Vec<Vec<Version>> = settings
+        .iter()
+        .filter_map(|s| match s {
+            Setting::Protocols(v) if !v.is_empty() && !v.contains(&Version::Tls13) => {
+                Some(v.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    settings.extend(lacking.into_iter().map(Setting::WithoutTls13));
+}
+
 /// Every TLS directive the parsers understand, in the order of the parsers.
 pub fn directives(text: &str) -> Vec<Directive> {
     let mut d = nginx::directives(text);
     d.extend(apache::directives(text));
     d.extend(haproxy::directives(text));
+    for directive in &mut d {
+        without_tls13(&mut directive.settings);
+    }
+    // The OpenSSL file reads `MinProtocol` and `MaxProtocol` together.
     d.extend(cnf::directives(text));
     d.extend(ssh::directives(text));
     d
@@ -228,6 +252,10 @@ fn setting(d: &Directive, s: &Setting) -> ConfigSetting {
         // What the defaults add to these methods is not in the file.
         Setting::KeyExchange(g) => out.groups.clone_from(g),
         Setting::NoHybrid => out.hybrid = Some(false),
+        Setting::WithoutTls13(v) => {
+            out.protocols = v.iter().map(|v| v.as_str().to_string()).collect();
+            out.hybrid = Some(false);
+        }
         Setting::Ciphers(_) | Setting::Signatures(_) | Setting::Removes => {}
     }
     out
@@ -292,7 +320,9 @@ fn findings(
                 out.push(f);
             }
         }
-        Setting::NoHybrid => out.push(base(c, context, d, "pqc-blocked-by-config", line)),
+        Setting::NoHybrid | Setting::WithoutTls13(_) => {
+            out.push(base(c, context, d, "pqc-blocked-by-config", line));
+        }
         Setting::Removes => {}
         Setting::Signatures(names) => {
             // One finding for the list, named after the algorithm that is
@@ -456,6 +486,8 @@ mod tests {
             [
                 (2, "ecdh-dh", Detection::Parsed),
                 (2, "pqc-blocked-by-config", Detection::Parsed),
+                // No TLS 1.3 on this server: no hybrid key exchange.
+                (6, "pqc-blocked-by-config", Detection::Parsed),
                 (6, "tls-legacy-version", Detection::Parsed),
                 (7, "ecdh-dh", Detection::Pattern),
                 (7, "weak-cipher", Detection::Parsed),
@@ -553,6 +585,67 @@ Groups = X25519:P-256
         let mut f = Vec::new();
         crate::scan::scan_text(&c, "groups = load_groups(user)\n", &mut f);
         assert_eq!(summary(&f), []);
+    }
+
+    #[test]
+    fn without_tls_1_3_there_is_no_hybrid_key_exchange() {
+        let blocked = |rel: &str, text: &str| {
+            let f = run(rel, text);
+            f.iter()
+                .filter(|f| f.rule == "pqc-blocked-by-config")
+                .map(|f| {
+                    let cfg = f.config.as_ref().unwrap();
+                    assert_eq!(cfg.hybrid, Some(false), "{rel}");
+                    (f.line.unwrap(), cfg.protocols.join(" "))
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            blocked("nginx.conf", "server {\n    ssl_protocols TLSv1.2;\n}\n"),
+            [(2, "TLSv1.2".to_string())]
+        );
+        assert_eq!(
+            blocked(
+                "nginx.conf",
+                "server {\n    ssl_protocols TLSv1.2 TLSv1.3;\n}\n"
+            ),
+            []
+        );
+        assert_eq!(
+            blocked(
+                "apache/ssl.conf",
+                "SSLProtocol -all +TLSv1.2\nSSLProxyProtocol all -TLSv1.3\n"
+            ),
+            [
+                (1, "TLSv1.2".to_string()),
+                (2, "TLSv1.0 TLSv1.1 TLSv1.2".to_string())
+            ]
+        );
+        assert_eq!(
+            blocked("apache/ssl.conf", "SSLOpenSSLConfCmd MaxProtocol TLSv1.2\n"),
+            [(1, String::new())]
+        );
+        assert_eq!(
+            blocked(
+                "haproxy.cfg",
+                "global\n    ssl-default-bind-options ssl-min-ver TLSv1.2 ssl-max-ver TLSv1.2\n\nfrontend web\n    bind :443 ssl crt /etc/site.pem no-tlsv13\n    bind :8443 ssl crt /etc/site.pem ssl-min-ver TLSv1.2\n"
+            ),
+            [(2, "TLSv1.2".to_string()), (5, String::new())]
+        );
+        assert_eq!(
+            blocked(
+                "etc/ssl/openssl.cnf",
+                "[system_default_sect]\nMinProtocol = TLSv1.2\nMaxProtocol = TLSv1.2\n"
+            ),
+            [(3, "TLSv1.2".to_string())]
+        );
+        assert_eq!(
+            blocked(
+                "etc/ssl/openssl.cnf",
+                "[system_default_sect]\nMinProtocol = TLSv1.2\n"
+            ),
+            []
+        );
     }
 
     #[test]

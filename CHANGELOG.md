@@ -23,6 +23,13 @@ is removed or its meaning changes.
 - Files in `sites-available` and `sites-enabled` directories are scanned as
   configuration, with or without an extension, and so are templates of
   configuration files (`nginx.conf.j2`, `haproxy.cfg.tmpl`).
+- A server or client configuration that leaves TLS 1.3 disabled is reported
+  as `pqc-blocked-by-config`: the hybrid post-quantum groups exist only in
+  TLS 1.3. This covers a version list without it (`ssl_protocols TLSv1.2`,
+  `SSLProtocol -all +TLSv1.2`), a maximum below it (`ssl-max-ver TLSv1.2`,
+  `MaxProtocol = TLSv1.2`) and `no-tlsv13`. The `config` object has the
+  versions left enabled and `hybrid: false`. The title of the rule is now
+  "Configuration rules out the hybrid post-quantum key exchange".
 - The OpenSSL configuration file (`openssl.cnf`) is read by a parser:
   `MinProtocol`, `Protocol`, `Groups`, `Curves` and `CipherString` in a
   section give the same findings as the server directives, with `software`

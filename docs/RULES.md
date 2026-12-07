@@ -285,12 +285,12 @@ Disabled certificate verification, legacy protocol versions and group lists that
 
 #### `pqc-blocked-by-config`
 
-**Key-exchange list pinned to classic groups only**
+**Configuration rules out the hybrid post-quantum key exchange**
 
 - Severity: Medium · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Command: `scan`
 - Family: `pqc.key-establishment` · Confidence: Medium · Quantum status: vulnerable · Replace with: X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH) · Deadline: deprecated after 2030, disallowed after 2035 (NIST IR 8547)
 - Fixtures: [`tests/fixtures/rules/pqc-blocked-by-config/`](../tests/fixtures/rules/pqc-blocked-by-config/)
-- Remediation: This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.
+- Remediation: This setting pins TLS groups or SSH key-exchange algorithms to classic ones, or leaves TLS 1.3 disabled, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback. The hybrid groups exist only in TLS 1.3: where a protocol list or a maximum version leaves it out, enable it.
 - References: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)
 
 

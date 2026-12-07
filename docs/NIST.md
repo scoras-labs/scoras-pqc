@@ -117,8 +117,8 @@ rustls and Go 1.24+. In SSH the equivalent is `mlkem768x25519-sha256`
 - treats configuration lines that already include a hybrid group as a positive
   signal (`pqc-adoption`) rather than as a classic finding;
 - flags configuration that pins TLS groups or SSH key exchange to classic
-  algorithms only (`pqc-blocked-by-config`), because it prevents a hybrid
-  handshake even when both sides support one.
+  algorithms only, or that leaves TLS 1.3 disabled (`pqc-blocked-by-config`),
+  because it prevents a hybrid handshake even when both sides support one.
 
 Post-quantum certificate signatures (ML-DSA, SLH-DSA) are not yet broadly
 available in the public Web PKI. The probe reports the certificate's key and

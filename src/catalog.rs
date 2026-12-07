@@ -659,12 +659,12 @@ pub static RULES: &[RuleMeta] = &[
         severity: Severity::Medium,
         cwe: Some("CWE-327"),
         title: Text {
-            en: "Key-exchange list pinned to classic groups only",
-            pt: "Lista de troca de chaves fixada só em grupos clássicos",
+            en: "Configuration rules out the hybrid post-quantum key exchange",
+            pt: "Configuração impede a troca de chaves híbrida pós-quântica",
         },
         remediation: Text {
-            en: "This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.",
-            pt: "Esta configuração fixa os grupos TLS ou os algoritmos de troca de chaves do SSH em opções clássicas, o que impede um handshake híbrido pós-quântico mesmo quando os dois lados o suportam. Coloque X25519MLKEM768 em primeiro lugar no TLS (suportado por OpenSSL 3.5+, BoringSSL, rustls e Go 1.24+) ou mlkem768x25519-sha256 no SSH (OpenSSH 9.9+), mantendo os grupos clássicos só como alternativa.",
+            en: "This setting pins TLS groups or SSH key-exchange algorithms to classic ones, or leaves TLS 1.3 disabled, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback. The hybrid groups exist only in TLS 1.3: where a protocol list or a maximum version leaves it out, enable it.",
+            pt: "Esta configuração fixa os grupos TLS ou os algoritmos de troca de chaves do SSH em opções clássicas, ou deixa o TLS 1.3 desligado, o que impede um handshake híbrido pós-quântico mesmo quando os dois lados o suportam. Coloque X25519MLKEM768 em primeiro lugar no TLS (suportado por OpenSSL 3.5+, BoringSSL, rustls e Go 1.24+) ou mlkem768x25519-sha256 no SSH (OpenSSH 9.9+), mantendo os grupos clássicos só como alternativa. Os grupos híbridos só existem no TLS 1.3: onde uma lista de protocolos ou uma versão máxima o deixa de fora, ative-o.",
         },
         references: &[IR_8547, FIPS_203, SP_800_227],
         family: "pqc.key-establishment",
