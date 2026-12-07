@@ -1,0 +1,73 @@
+description = "A device agent in C and Rust: TLS client, keys, digests, settings."
+
+[[file]]
+path = "src/tls.c"
+labels = [
+  { at = '#include <openssl/md5.h>', rule = "*", verdict = "either", why = "include" },
+  { at = '#include <openssl/rsa.h>', rule = "*", verdict = "either", why = "include" },
+  { at = 'device_key[16] = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines" },
+  { at = 'pairing_key[16] = {0x2b', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source" },
+  { at = 'SSL_CTX_set_min_proto_version(ctx, TLS1_VERSION);', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 as the minimum" },
+  { at = 'SSL_VERIFY_NONE', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = '"AES128-SHA:DES-CBC3-SHA"', rule = "weak-cipher", verdict = "problem", why = "Triple DES suite enabled" },
+  { at = 'TLS1_3_VERSION', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3 as the minimum" },
+  { at = 'SSL_VERIFY_PEER', rule = "tls-verification-disabled", verdict = "none", why = "certificate verification on" },
+  { at = '"X25519MLKEM768:X25519"', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = '"X25519MLKEM768:X25519"', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of a hybrid one" },
+  { at = 'MD5((const unsigned char *)path', rule = "weak-hash", verdict = "inventory", why = "cache tag of a path" },
+  { at = 'EVP_sha1()', rule = "weak-hash", verdict = "problem", why = "SHA-1 in a signature" },
+  { at = 'EVP_RSA_gen(2048)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'srand(time(NULL));', rule = "*", verdict = "either", why = "seed of the generator used on the next line" },
+  { at = 'return rand();', rule = "weak-randomness", verdict = "problem", why = "nonce from rand()" },
+  { at = 'unsigned int token = rand();', rule = "weak-randomness", verdict = "problem", why = "session token from rand()" },
+  { at = 'return 200 + rand() % 100;', rule = "weak-randomness", verdict = "none", why = "blink interval of a light" },
+]
+
+[[file]]
+path = "agent/src/crypto.rs"
+labels = [
+  { at = 'use ed25519_dalek::', rule = "*", verdict = "either", why = "import" },
+  { at = 'use md5::', rule = "*", verdict = "either", why = "import" },
+  { at = 'use rsa::', rule = "*", verdict = "either", why = "import" },
+  { at = 'use sha1::Sha1;', rule = "*", verdict = "either", why = "import" },
+  { at = 'use x25519_dalek::', rule = "*", verdict = "either", why = "import" },
+  { at = 'const PAIRING_KEY: [u8; 32] = [0x42; 32];', rule = "hardcoded-key-bytes", verdict = "problem", why = "constant key" },
+  { at = 'const API_TOKEN: &str =', rule = "hardcoded-secret", verdict = "problem", why = "token written in the source" },
+  { at = 'pub fn new_identity() -> RsaPrivateKey {', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'pub fn wrap(public: &RsaPublicKey', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'RsaPrivateKey::new(', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'Pkcs1v15Encrypt, key)', rule = "rsa", verdict = "problem", why = "RSA PKCS #1 v1.5 encryption" },
+  { at = 'secret.diffie_hellman(peer)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'Md5::digest(body)', rule = "weak-hash", verdict = "inventory", why = "name of a stored object" },
+  { at = 'Sha1::digest(password.as_bytes())', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+]
+
+[[file]]
+path = "agent/src/net.rs"
+labels = [
+  { at = '.danger_accept_invalid_certs(true)', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = '.danger_accept_invalid_certs(false)', rule = "tls-verification-disabled", verdict = "none", why = "certificate verification on" },
+  { at = 'reqwest::tls::Version::TLS_1_2', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum" },
+  { at = 'kx_group::X25519MLKEM768,', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'kx_group::X25519,', rule = "*", verdict = "either", why = "classical group kept as the fallback of a hybrid one" },
+]
+
+[[file]]
+path = "agent/Cargo.toml"
+labels = [
+  { at = 'ed25519-dalek = "2"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+  { at = 'md5 = "0.7"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+  { at = 'rsa = "0.9"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+  { at = 'sha1 = "0.10"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+  { at = 'x25519-dalek = "2"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+]
+
+[[file]]
+path = "config/agent.toml"
+labels = [
+  { at = 'verify_tls = false', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = 'min_tls_version = "1.0"', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 as the minimum" },
+  { at = 'token = "agt-', rule = "hardcoded-secret", verdict = "problem", why = "token in the file" },
+  { at = 'signature = "ed25519"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "the setting that selects Ed25519 signatures" },
+  { at = 'checksum = "sha1"', rule = "weak-hash", verdict = "inventory", why = "SHA-1 selected for checksums" },
+]

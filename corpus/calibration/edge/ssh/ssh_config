@@ -1,0 +1,11 @@
+Host bastion
+    HostName bastion.example.com
+    User deploy
+    IdentityFile ~/.ssh/deploy
+
+Host *.internal.example.com
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+
+Host build-*
+    StrictHostKeyChecking accept-new

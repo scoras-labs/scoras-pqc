@@ -1,0 +1,79 @@
+description = "A Go gateway: TLS listeners, keys, SSH deploys, records on disk."
+
+[[file]]
+path = "internal/tlsconf/tlsconf.go"
+labels = [
+  { at = 'MinVersion:   tls.VersionTLS12,', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum" },
+  { at = 'tls.X25519MLKEM768,', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'CurvePreferences: []tls.CurveID{', rule = "pqc-blocked-by-config", verdict = "none", why = "the list, on the next lines, starts with a hybrid group" },
+  { at = 'tls.X25519,', rule = "*", verdict = "either", why = "classical group kept as the fallback of a hybrid one" },
+  { at = 'MinVersion:       tls.VersionTLS10,', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 as the minimum" },
+  { at = 'MaxVersion:       tls.VersionTLS12,', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = '[]tls.CurveID{tls.CurveP256, tls.CurveP384}', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = '[]tls.CurveID{tls.CurveP256, tls.CurveP384}', rule = "ecdh-dh", verdict = "problem", why = "ECDH groups for the key exchange" },
+  { at = 'tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,', rule = "weak-cipher", verdict = "problem", why = "Triple DES cipher suite" },
+  { at = 'tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,', rule = "*", verdict = "either", why = "a TLS 1.2 suite with a classical key exchange, the best that version has" },
+  { at = 'MinVersion: tls.VersionTLS13}', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3 only" },
+  { at = 'InsecureSkipVerify: true', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+]
+
+[[file]]
+path = "internal/auth/keys.go"
+labels = [
+  { at = '"crypto/ecdsa"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/ed25519"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/elliptic"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/rsa"', rule = "*", verdict = "either", why = "import" },
+  { at = 'func NewServerKey()', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'func NewClientKey()', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'func NewNodeKey()', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'func Sign(key', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'func Unwrap(key', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'rsa.GenerateKey(rand.Reader, 3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'ecdsa.GenerateKey(elliptic.P256(), rand.Reader)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation" },
+  { at = 'ed25519.GenerateKey(rand.Reader)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'ecdsa.SignASN1(', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'rsa.DecryptOAEP(', rule = "rsa", verdict = "problem", why = "RSA-OAEP decryption" },
+]
+
+[[file]]
+path = "internal/store/store.go"
+labels = [
+  { at = '"crypto/md5"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/sha1"', rule = "*", verdict = "either", why = "import" },
+  { at = 'sum := md5.Sum(body)', rule = "weak-hash", verdict = "inventory", why = "name of a stored object" },
+  { at = 'sha1.Sum([]byte(salt + password))', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'rand.Intn(1000*attempt)', rule = "weak-randomness", verdict = "none", why = "retry jitter" },
+  { at = 'letters[rand.Intn(len(letters))]', rule = "weak-randomness", verdict = "problem", why = "invitation code from math/rand" },
+  { at = 'token := rand.Int63()', rule = "weak-randomness", verdict = "problem", why = "session token from math/rand" },
+]
+
+[[file]]
+path = "internal/sshx/sshx.go"
+labels = [
+  { at = 'ssh.InsecureIgnoreHostKey()', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key not checked" },
+  { at = 'HostKeyCallback:   callback,', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "host key checked against known_hosts" },
+  { at = 'ssh.KeyAlgoED25519', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "host keys limited to Ed25519 signatures" },
+]
+
+[[file]]
+path = "internal/box/box.go"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "Triple DES in CBC mode with no authentication of the ciphertext" },
+  { at = '"crypto/des"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/rc4"', rule = "*", verdict = "either", why = "import" },
+  { at = 'var masterKey = []byte{', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source" },
+  { at = 'des.NewTripleDESCipher(key)', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+  { at = 'rc4.NewCipher(key)', rule = "weak-cipher", verdict = "problem", why = "RC4" },
+]
+
+[[file]]
+path = "cmd/gateway/main.go"
+labels = [
+  { at = 'const defaultAdminToken =', rule = "hardcoded-secret", verdict = "problem", why = "token written in the source" },
+  { at = 'var apiKey = os.Getenv(', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'flag.String("jwt-alg"', rule = "*", verdict = "either", why = "the default of a flag and its help text" },
+  { at = 'flag.String("password"', rule = "hardcoded-secret", verdict = "none", why = "help text of a flag" },
+  { at = 'legacy MD5 checksums are still accepted', rule = "weak-hash", verdict = "none", why = "log message" },
+]

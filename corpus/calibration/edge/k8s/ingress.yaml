@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingress-nginx-controller
+data:
+  ssl-protocols: "TLSv1 TLSv1.1 TLSv1.2"
+  ssl-ciphers: "ECDHE-RSA-AES128-GCM-SHA256:DES-CBC3-SHA"
+  ssl-ecdh-curve: "prime256v1"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-db
+type: Opaque
+stringData:
+  username: app
+  password: "k8s-6Vb1Nf8Hd3Js5Kq7Zt2Lm"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop-tls
+type: kubernetes.io/tls
+stringData:
+  tls.key: |
+    -----BEGIN PRIVATE KEY-----
+    (the body of the key was removed from this sample)
+    -----END PRIVATE KEY-----
+  tls.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIBizCCATGgAwIBAgIUNr2tnlH12J+R+bpfBVRr7gK0vkkwCgYIKoZIzj0EAwIw
+    GzEZMBcGA1UEAwwQc2hvcC5leGFtcGxlLmNvbTAeFw0yNjEyMDcyMzE3MTFaFw0z
+    NjEyMDQyMzE3MTFaMBsxGTAXBgNVBAMMEHNob3AuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATIkv8+vUA2Tb67Wq61eBkBFQ1MbBU4w2SC9aeb
+    pxFCDTkvw7fvhuCo7Tnliw0upvsXNthQKEAWxif1YWLShSPCo1MwUTAdBgNVHQ4E
+    FgQUoajLPE2i+fPXhznR2To8J4FrDuQwHwYDVR0jBBgwFoAUoajLPE2i+fPXhznR
+    2To8J4FrDuQwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiA4Fhoo
+    MJDuMP0iPAsij1FB0SKExJ6XlXreklempsVZPgIhAMbpERrTIo3lckakPtGzHFLZ
+    BFtyphFIrBBab0+H71a7
+    -----END CERTIFICATE-----

@@ -10,6 +10,14 @@ is removed or its meaning changes.
 
 ### Added
 
+- A labelled corpus in `corpus/`: six synthetic projects (Python, JavaScript
+  and TypeScript, Go, Java, C, Rust, shell, server and application
+  configuration, key files) with a hand-written label for every line that
+  `scan` reports or should report: a problem, an inventory entry, nothing, or
+  a matter of convention. `tests/corpus.rs` keeps the labels sound and
+  requires a label for every finding; `cargo test --test corpus -- --nocapture`
+  prints precision and recall by rule, language and project, and every
+  disagreement between the labels and the scanner.
 - nginx, Apache httpd and HAProxy configuration is read by a parser for each
   format (blocks, containers, sections, quoting, comments, continuations).
   The directives that set protocol versions, key-exchange groups and cipher

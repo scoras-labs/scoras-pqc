@@ -1,0 +1,63 @@
+description = "A Java ledger: digests, ciphers, keys, TLS client, application properties."
+
+[[file]]
+path = "src/main/java/com/example/ledger/crypto/Hashing.java"
+labels = [
+  { at = 'MessageDigest.getInstance("MD5")', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'MessageDigest.getInstance("SHA-1")', rule = "weak-hash", verdict = "inventory", why = "file checksum" },
+]
+
+[[file]]
+path = "src/main/java/com/example/ledger/crypto/Ciphers.java"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "Triple DES in CBC mode with no authentication of the ciphertext" },
+  { at = 'STATIC_IV = new byte[]', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed initialization vector" },
+  { at = 'EXPORT_KEY = "0123', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source" },
+  { at = 'Cipher.getInstance("AES/ECB/PKCS5Padding")', rule = "ecb-mode", verdict = "problem", why = "AES in ECB mode" },
+  { at = 'Cipher.getInstance("DESede/CBC/PKCS5Padding")', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+  { at = 'new SecretKeySpec(EXPORT_KEY.getBytes(), "DESede")', rule = "*", verdict = "either", why = "the key of the cipher reported on the line above" },
+  { at = 'Cipher.getInstance("AES");', rule = "ecb-mode", verdict = "problem", why = "AES with no mode, which the default provider runs in ECB" },
+]
+
+[[file]]
+path = "src/main/java/com/example/ledger/crypto/Keys.java"
+labels = [
+  { at = 'KeyPairGenerator.getInstance("RSA")', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'KeyPairGenerator.getInstance("EC")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "elliptic-curve key generation" },
+  { at = 'new ECGenParameterSpec("secp256r1")', rule = "*", verdict = "either", why = "the curve of the key created on the line above" },
+  { at = 'Signature.getInstance("SHA1withRSA")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature" },
+  { at = 'Signature.getInstance("SHA1withRSA")', rule = "weak-hash", verdict = "problem", why = "SHA-1 in a signature" },
+  { at = 'Signature.getInstance("SHA256withECDSA")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'KeyAgreement.getInstance("ECDH")', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+  { at = 'Random random = new Random();', rule = "weak-randomness", verdict = "problem", why = "password reset code from java.util.Random" },
+  { at = 'String token = Long.toHexString(new Random().nextLong());', rule = "weak-randomness", verdict = "problem", why = "session token from java.util.Random" },
+  { at = 'new SecureRandom().nextBytes(salt);', rule = "weak-randomness", verdict = "none", why = "salt from SecureRandom" },
+  { at = 'new Random().nextInt(500)', rule = "weak-randomness", verdict = "none", why = "retry delay" },
+]
+
+[[file]]
+path = "src/main/java/com/example/ledger/net/Http.java"
+labels = [
+  { at = 'public void checkServerTrusted(', rule = "tls-verification-disabled", verdict = "problem", why = "a trust manager that accepts every certificate" },
+  { at = 'SSLContext.getInstance("TLSv1")', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 context" },
+  { at = 'ANY_HOST = (hostname, session) -> true', rule = "tls-verification-disabled", verdict = "problem", why = "a verifier that accepts every host name" },
+  { at = 'SSLContext.getInstance("TLSv1.3")', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3 context" },
+]
+
+[[file]]
+path = "src/main/resources/application.properties"
+labels = [
+  { at = 'spring.datasource.password=', rule = "secret-in-config", verdict = "problem", why = "database password in the file" },
+  { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 enabled" },
+  { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'server.ssl.ciphers=TLS_RSA_WITH_AES_128_CBC_SHA', rule = "rsa", verdict = "problem", why = "a suite with RSA key transport" },
+  { at = 'server.ssl.key-store-password=${KEYSTORE_PASSWORD}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'jwt.signature-algorithm=RS256', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "the setting that selects RSA signatures" },
+  { at = 'ledger.export.checksum=MD5', rule = "weak-hash", verdict = "inventory", why = "MD5 selected for checksums" },
+]
+
+[[file]]
+path = "src/test/java/com/example/ledger/KeysTest.java"
+labels = [
+  { at = 'PASSWORD = "integration-test-pw"', rule = "hardcoded-secret", verdict = "problem", why = "password literal in a test" },
+]

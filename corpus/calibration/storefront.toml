@@ -1,0 +1,79 @@
+description = "A Node.js store: sessions, payments, image cache, texts of the interface."
+
+[[file]]
+path = "src/auth/session.ts"
+labels = [
+  { at = 'Math.random().toString(36)', rule = "weak-randomness", verdict = "problem", why = "session identifier from Math.random" },
+  { at = 'const token = Math.random()', rule = "weak-randomness", verdict = "problem", why = "CSRF token from Math.random" },
+  { at = '{ algorithm: "RS256"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature of a token" },
+  { at = '{ algorithm: "HS256" }', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "HMAC, not a public-key signature" },
+  { at = '{ algorithms: ["RS256"] }', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature verification" },
+  { at = 'crypto.createHash("sha1").update(password)', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+]
+
+[[file]]
+path = "src/catalog/images.js"
+labels = [
+  { at = 'crypto.createHash("md5").update(buffer)', rule = "weak-hash", verdict = "inventory", why = "entity tag of an image" },
+  { at = '.slice(0, 16)', rule = "weak-hash", verdict = "inventory", why = "cache key" },
+  { at = 'const md5 = crypto.createHash("md5");', rule = "weak-hash", verdict = "inventory", why = "detection of duplicate files" },
+  { at = 'md5.update(fs.readFileSync(file));', rule = "*", verdict = "either", why = "a variable named after the hash" },
+  { at = 'md5.digest("base64")', rule = "*", verdict = "either", why = "a variable named after the hash" },
+  { at = 'Math.random() - 0.5', rule = "weak-randomness", verdict = "none", why = "shuffling a list on the screen" },
+  { at = 'Math.random() * 0xffffff', rule = "weak-randomness", verdict = "none", why = "a random color" },
+]
+
+[[file]]
+path = "src/payments/gateway.ts"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "Triple DES in CBC mode with no authentication of the ciphertext" },
+  { at = 'const MERCHANT_SECRET =', rule = "hardcoded-secret", verdict = "problem", why = "secret written in the source" },
+  { at = 'process.env.GATEWAY_API_KEY', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = '{ rejectUnauthorized: false }', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = 'rejectUnauthorized: true', rule = "tls-verification-disabled", verdict = "none", why = "certificate verification on" },
+  { at = 'rejectUnauthorized: true', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum" },
+  { at = 'minVersion: "TLSv1", ciphers:', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 as the minimum" },
+  { at = 'minVersion: "TLSv1", ciphers:', rule = "weak-cipher", verdict = "problem", why = "Triple DES cipher suite" },
+  { at = '"aes-128-ecb"', rule = "ecb-mode", verdict = "problem", why = "AES in ECB mode" },
+  { at = '"des-ede3-cbc"', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+  { at = 'generateKeyPairSync("rsa"', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'generateKeyPairSync("ed25519")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'crypto.createECDH("prime256v1")', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+]
+
+[[file]]
+path = "src/locales/en.json"
+labels = [
+  { at = '"security.tls":', rule = "tls-legacy-version", verdict = "none", why = "text of the interface" },
+  { at = '"security.keys":', rule = "secret-in-config", verdict = "none", why = "text of the interface" },
+  { at = '"security.rsa":', rule = "rsa", verdict = "none", why = "text of the interface" },
+  { at = '"security.rsa":', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "text of the interface" },
+  { at = '"checkout.card.md5":', rule = "weak-hash", verdict = "none", why = "text of the interface" },
+  { at = '"password": "Password"', rule = "secret-in-config", verdict = "none", why = "text of the interface" },
+  { at = '"token": "Verification code', rule = "secret-in-config", verdict = "none", why = "text of the interface" },
+]
+
+[[file]]
+path = "src/server.js"
+labels = [
+  { at = 'process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off for the whole process" },
+  { at = 'const SESSION_SECRET =', rule = "hardcoded-secret", verdict = "problem", why = "a secret written as the default value" },
+  { at = 'const adminPassword =', rule = "hardcoded-secret", verdict = "problem", why = "password written in the source" },
+  { at = 'const passwordPolicy =', rule = "hardcoded-secret", verdict = "none", why = "a text about passwords" },
+  { at = 'const tokenEndpoint =', rule = "hardcoded-secret", verdict = "none", why = "an address" },
+]
+
+[[file]]
+path = "package.json"
+labels = [
+  { at = '"test": "NODE_TLS_REJECT_UNAUTHORIZED=0 jest"', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off for the test run" },
+  { at = '"md5": "^2.3.0"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+  { at = '"node-rsa": "^1.1.1"', rule = "*", verdict = "either", why = "a dependency named after the algorithm" },
+]
+
+[[file]]
+path = "test/session.test.ts"
+labels = [
+  { at = 'const password = "test-password-123";', rule = "hardcoded-secret", verdict = "problem", why = "password literal in a test" },
+  { at = 'const secret = "0123456789abcdef', rule = "hardcoded-secret", verdict = "problem", why = "key literal in a test" },
+]
