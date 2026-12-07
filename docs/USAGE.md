@@ -662,9 +662,10 @@ Each one is reported with confidence `high` and detection `parsed`:
 
 ### Server configuration
 
-nginx, Apache httpd and HAProxy configuration, and the OpenSSL configuration
-file they inherit from (`openssl.cnf`), are read by a parser for each
-format, in any configuration file (see [What is scanned](#what-is-scanned)):
+nginx, Apache httpd and HAProxy configuration, the OpenSSL configuration
+file they inherit from (`openssl.cnf`), and OpenSSH configuration
+(`sshd_config`, `ssh_config`) are read by a parser for each format, in any
+configuration file (see [What is scanned](#what-is-scanned)):
 blocks and their names, containers, sections, quoting, comments, line
 continuations. The parsers read the directives that set protocol versions,
 key-exchange groups and cipher strings, and say what each one leaves
@@ -675,14 +676,16 @@ enabled:
 | nginx | `ssl_protocols`, `ssl_ciphers`, `ssl_ecdh_curve`, `ssl_conf_command` (and their `proxy_`, `grpc_`, `uwsgi_` forms) |
 | Apache httpd | `SSLProtocol`, `SSLProxyProtocol`, `SSLCipherSuite`, `SSLProxyCipherSuite`, `SSLOpenSSLConfCmd` |
 | OpenSSL (`openssl.cnf`) | `MinProtocol`, `Protocol`, `Groups`, `Curves`, `CipherString`, as `name = value` in a section such as the one `system_default` names |
+| OpenSSH (`sshd_config`, `ssh_config`) | `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms` (and `PubkeyAcceptedKeyTypes`), `HostbasedAcceptedAlgorithms`, `CASignatureAlgorithms`, `Ciphers`, in `Host` and `Match` blocks |
 | HAProxy | `ssl-default-bind-*` and `ssl-default-server-*` (`options`, `ciphers`, `curves`), and the TLS options of `bind`, `server` and `default-server` lines (`ssl-min-ver`, `ssl-max-ver`, `force-*`, `no-*`, `ciphers`, `curves`) |
 
 | The directive | Finding |
 |---|---|
 | Leaves SSL 3.0, TLS 1.0 or TLS 1.1 enabled | `tls-legacy-version` |
-| Allows only classical key-exchange groups | `ecdh-dh` and `pqc-blocked-by-config` |
-| Allows a hybrid or post-quantum group (`X25519MLKEM768`) | `pqc-adoption` |
+| Allows only classical key-exchange groups or methods | `ecdh-dh` and `pqc-blocked-by-config` |
+| Allows a hybrid or post-quantum group or method (`X25519MLKEM768`, `mlkem768x25519-sha256`) | `pqc-adoption` |
 | Turns on RC4, DES, 3DES or RC2 | `weak-cipher` |
+| Lists classical signature algorithms for host or user keys (OpenSSH) | `ecdsa-eddsa-dsa` |
 
 - **What each directive means.**
   - Apache's `all` is TLS 1.0 to 1.3; a version written without `+` or `-`
@@ -698,6 +701,22 @@ enabled:
     knows: `Groups = admins:operators` in some other file is not a setting.
     A value that refers to another one (`$name`, `${section::name}`) is
     not read.
+- **OpenSSH algorithm lists.** A list replaces the defaults of the
+  installed OpenSSH, or changes them when it starts with `+`, `-` or `^`:
+
+  | List | Meaning | Finding |
+  |---|---|---|
+  | `KexAlgorithms a,b` | Only these methods | `pqc-adoption` if one is hybrid; otherwise `ecdh-dh` and `pqc-blocked-by-config` |
+  | `KexAlgorithms +a` or `^a` | Added to the defaults, or put first | `ecdh-dh` for a classical method (the defaults stay, so no `pqc-blocked-by-config`); `pqc-adoption` for a hybrid one |
+  | `KexAlgorithms -a` | Removed from the defaults (wildcards allowed) | None, unless every hybrid method is removed: then `pqc-blocked-by-config` |
+  | `HostKeyAlgorithms a,b`, `+a`, `^a` | Signature algorithms enabled | One `ecdsa-eddsa-dsa`, named after DSA or RSA when the list has them |
+  | `HostKeyAlgorithms -a` | Removed | None |
+  | `Ciphers ...` | As above | `weak-cipher` for `3des-cbc` and `arcfour` when enabled |
+
+  The defaults are those of the installed version: since OpenSSH 9.0 they
+  include a hybrid key exchange, which is why a list that only adds or
+  reorders is not reported as ruling it out. On an older OpenSSH, check
+  `ssh -Q kex`.
 - **Takes over the patterns.** A parsed directive replaces the pattern
   findings of the same subject on its lines. `ssl_ciphers HIGH:!aNULL:!MD5`
   is not a use of MD5, and `SSLProtocol all -SSLv3` is TLS 1.0 even though
@@ -708,11 +727,14 @@ enabled:
   variables (`{{ protocols }}`, `${CIPHERS}`), and library defaults (no
   directive, `auto`, `DEFAULT`): what they enable depends on the build.
 - **Each finding has a `config` object:**
-  - `software` (`nginx`, `apache`, `haproxy`, `openssl`) and `directive`;
+  - `software` (`nginx`, `apache`, `haproxy`, `openssl`, `openssh`) and
+    `directive`;
   - `scope`: the block the directive is in, such as `server example.com`,
-    `VirtualHost *:443 (example.org)`, `frontend web` or
-    `system_default_sect`;
-  - `protocols` (the versions left enabled) or `groups` and `hybrid`.
+    `VirtualHost *:443 (example.org)`, `frontend web`,
+    `system_default_sect` or `Match User backup`;
+  - `protocols` (the versions left enabled) or `groups` (key-exchange
+    groups, or methods in OpenSSH) and `hybrid`. `hybrid` is absent when the
+    list only adds to defaults the file does not show.
 
   The confidence is `high` and the detection `parsed`. A directive
   inherited from an enclosing block is reported once, where it is written.
