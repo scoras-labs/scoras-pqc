@@ -44,6 +44,16 @@ is removed or its meaning changes.
   severity and `low` confidence. Parameters (`algorithms=["RS256"]`,
   `KEX_ALGORITHMS = [...]`), command lines and directives in strings are
   reported as before.
+- In JSON, YAML and TOML files, an algorithm name is no longer reported as a
+  use when it is text: a comment, a description, a prompt, a question, a
+  regular expression. The keys above a value decide: a value under a key
+  that names cryptography (`ciphers`, `tls: {min: ...}`, a `[server.tls]`
+  table) is a setting and is reported as before, and so are command lines,
+  directives and registered identifiers (`RS256`, `ssh-rsa`) under any key,
+  including scripts and server configuration kept in blocks of text. A
+  short value that no key names (a keyword in a list, a tag) is inventory,
+  at `info` severity and `low` confidence. Keys, secrets and the parts of a
+  file that do not parse are reported as before.
 
 ## [0.2.0] - 2026-12-07
 

@@ -461,7 +461,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | `high` | A key or certificate parsed from its file (see [Keys and certificates](#keys-and-certificates)) | `classical-certificate`, `classical-public-key`, and `private-key-block` and `pqc-adoption` for parsed keys |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
-| `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go |
+| `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)), or in a value of a data file that no key names as cryptographic (see [Data files](#data-files)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go, and in JSON, YAML and TOML files |
 
 Confidence is shown next to severity in every report and **never changes the
 severity**: `--fail-on` always uses the severity, so a low-confidence finding
@@ -519,7 +519,8 @@ into a syntax tree, and the two levels are combined per file:
   - **Code or configuration kept in a string** is reported as before: a
     command line (`"ssh-keygen -t rsa -b 4096"`), a directive
     (`"ssl_protocols TLSv1 TLSv1.1"`), a call (`"SELECT md5(password) ..."`).
-    A string over several lines is read line by line.
+    A string over several lines is read line by line; a short line that is
+    the end of a sentence wrapped over lines is text with the rest of it.
   - **A short value** is a use when the code around it names it as a
     cryptographic parameter:
     - the function it is passed to (`set_ciphers(...)`, `jwt.decode(...)`);
@@ -550,6 +551,49 @@ into a syntax tree, and the two levels are combined per file:
 
   A file is parsed only when it names one of these libraries or has a pattern
   finding a comment or a string could explain.
+
+### Data files
+
+JSON, YAML and TOML files hold settings (`ssl_protocols: TLSv1`) and text (a
+description, a prompt, a question with its expected answer) in the same
+syntax. The scan reads their structure, and the keys above a value say what
+an algorithm, mode, randomness, TLS or post-quantum name in it is:
+
+- **A comment** is not a use and is not reported.
+- **A value whose own key names cryptography** is a setting and is reported
+  as before, whatever it looks like: `ciphers`, `tls_min_version`,
+  `kexAlgorithms`, `jwt_algorithm`. A key that says its value is text
+  (`ssl_description`, `tls_notes`) does not count.
+- **Any other value** is read as a [string in code](#syntax-trees) is:
+  - a sentence or a regular expression is text, and is not reported;
+  - a command line, a directive or an assignment is reported as before
+    (`run: openssl genrsa ...`, `- SSL_PROTOCOLS=TLSv1`). Text over several
+    lines is read line by line, so a script in a workflow or a server
+    configuration in a `ConfigMap` keeps its findings, and the sentences
+    and `#` comments around them do not give any;
+  - a registered identifier (`RS256`, `ssh-rsa`, a TLS cipher suite) is
+    reported as before.
+- **A short value** is a use when:
+  - a key above it, at any level, names cryptography (`tls: {min: TLSv1}`,
+    a `[server.tls]` table);
+  - it sits next to a tool or a flag in a list (`[ssh-keygen, -t, ecdsa]`);
+  - another key of its record is a cryptographic parameter
+    (`{name: ECDSA, curve: P-256}`);
+  - its record names the setting (`name: SSL_PROTOCOLS` next to
+    `value: TLSv1`, as in a container's `env` list).
+- **Any other short value** (a keyword in a list, a tag, a title) stays in
+  the report as inventory: severity `info`, confidence `low`.
+
+What stays as it was:
+
+- **Keys.** A key that names an algorithm (`md5: ...`, `enable_3des: true`)
+  is reported as before.
+- **Secrets**, wherever they are.
+- **What does not parse.** A template (`{{ ... }}` in a YAML or JSON file)
+  keeps its pattern findings in the part that does not parse; so does a file
+  larger than 2 MB.
+- **Other configuration formats** (`.env`, `.ini`, `.properties`, XML, HCL),
+  which are read line by line.
 
 ### Keys and certificates
 

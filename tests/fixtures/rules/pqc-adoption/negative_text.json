@@ -1,0 +1,4 @@
+{
+  "question": "When should a team move its handshakes to ML-KEM-768 and what does it cost?",
+  "notes": "The answer should name X25519MLKEM768 as the hybrid group most servers offer first"
+}

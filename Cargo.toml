@@ -43,6 +43,12 @@ tree-sitter-go = "0.25.0"
 tree-sitter-javascript = "0.25.0"
 tree-sitter-python = "0.25.0"
 tree-sitter-typescript = "0.23.2"
+# Structure of data files (the keys above a value, comments, blocks of
+# text), with positions, for JSON, YAML and TOML. Parsers with serde give
+# values without positions; YAML is not a format to parse by hand.
+tree-sitter-json = "0.24.8"
+tree-sitter-toml-ng = "0.7.0"
+tree-sitter-yaml = "0.7.2"
 webpki-roots = "1.0"
 x509-parser = "0.18"
 # SHA-256 for finding fingerprints. Already in the tree as the rustls crypto

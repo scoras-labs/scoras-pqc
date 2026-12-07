@@ -368,7 +368,11 @@ fn string_role(literal: Node<'_>, src: &str, syntax: &Syntax, at: usize) -> Role
         TextKind::Embedded => Role::Use,
         TextKind::Short => {
             let whole = unquote(src.get(literal.byte_range()).unwrap_or(""));
-            if registered_identifier(whole) || labelled(literal, src, syntax) {
+            if registered_identifier(whole) {
+                Role::Use
+            } else if in_a_sentence(src, literal.byte_range(), at) {
+                Role::Text
+            } else if labelled(literal, src, syntax) {
                 Role::Use
             } else {
                 Role::Name
@@ -377,8 +381,43 @@ fn string_role(literal: Node<'_>, src: &str, syntax: &Syntax, at: usize) -> Role
     }
 }
 
+/// Lines of a paragraph looked at around a short line.
+const MAX_PARAGRAPH_LINES: usize = 8;
+
+/// Whether the short line of `at`, in the text `within` of several lines, is
+/// a piece of a sentence that wraps: the lines around it, up to a blank line
+/// or to a line of code or configuration, read as prose together with it.
+pub(super) fn in_a_sentence(src: &str, within: std::ops::Range<usize>, at: usize) -> bool {
+    let Some(text) = src.get(within.clone()) else {
+        return false;
+    };
+    if !text.contains('\n') || !within.contains(&at) {
+        return false;
+    }
+    let mut offset = 0;
+    let mut lines: Vec<&str> = Vec::new();
+    let mut own = 0;
+    for line in text.split('\n') {
+        if (offset..=offset + line.len()).contains(&(at - within.start)) {
+            own = lines.len();
+        }
+        offset += line.len() + 1;
+        lines.push(line.trim());
+    }
+    let ends = |l: &str| l.is_empty() || text_kind(unquote(l)) == TextKind::Embedded;
+    let mut first = own;
+    while first > 0 && own - first < MAX_PARAGRAPH_LINES && !ends(lines[first - 1]) {
+        first -= 1;
+    }
+    let mut last = own;
+    while last + 1 < lines.len() && last - own < MAX_PARAGRAPH_LINES && !ends(lines[last + 1]) {
+        last += 1;
+    }
+    first < last && text_kind(unquote(&lines[first..=last].join(" "))) == TextKind::Prose
+}
+
 /// A string without its quotes and prefix letters (`r"..."`, `b'...'`).
-fn unquote(s: &str) -> &str {
+pub(super) fn unquote(s: &str) -> &str {
     const QUOTES: [char; 3] = ['"', '\'', '`'];
     let s = s.trim();
     let start = match s.find(QUOTES) {
@@ -434,7 +473,7 @@ fn transformation(s: &str) -> bool {
 /// - cipher transformations and names: `DES/CBC/PKCS5Padding`,
 ///   `des-ede3-cbc`;
 /// - named curves: `prime256v1`, `secp384r1`.
-fn registered_identifier(s: &str) -> bool {
+pub(super) fn registered_identifier(s: &str) -> bool {
     if s.is_empty() || s.contains(char::is_whitespace) {
         return false;
     }
@@ -477,7 +516,7 @@ fn registered_identifier(s: &str) -> bool {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum TextKind {
+pub(super) enum TextKind {
     /// A regular expression.
     Pattern,
     /// A sentence.
@@ -489,7 +528,7 @@ enum TextKind {
 }
 
 /// A command-line flag: `-t`, `--insecure`.
-fn is_flag(word: &str) -> bool {
+pub(super) fn is_flag(word: &str) -> bool {
     let rest = word.strip_prefix("--").or_else(|| word.strip_prefix('-'));
     rest.and_then(|r| r.chars().next())
         .is_some_and(|c| c.is_ascii_alphabetic())
@@ -497,7 +536,7 @@ fn is_flag(word: &str) -> bool {
 
 /// A command-line tool, as written at the start of a command (lowercase:
 /// `SSH` starts a sentence, `ssh` a command).
-fn is_tool(word: &str) -> bool {
+pub(super) fn is_tool(word: &str) -> bool {
     TOOLS.contains(&word.rsplit('/').next().unwrap_or(word))
 }
 
@@ -584,7 +623,7 @@ fn without_tags(s: &str) -> String {
 const SENTENCE_WORDS: usize = 8;
 
 /// What one line of a string reads as.
-fn text_kind(line: &str) -> TextKind {
+pub(super) fn text_kind(line: &str) -> TextKind {
     let line = without_placeholders(line);
     let words: Vec<&str> = line.split_whitespace().collect();
     let Some(first) = words.first() else {
@@ -642,7 +681,7 @@ fn text_kind(line: &str) -> TextKind {
 }
 
 /// Whether a name (an identifier, a key, a callee) is cryptographic.
-fn names_cryptography(text: &str) -> bool {
+pub(super) fn names_cryptography(text: &str) -> bool {
     let head: String = text.chars().take(MAX_LABEL_CHARS).collect();
     usage::words(&head).iter().any(|w| {
         VOCABULARY.contains(&w.as_str())
@@ -651,11 +690,11 @@ fn names_cryptography(text: &str) -> bool {
     })
 }
 
-fn node_text<'a>(n: Node<'_>, src: &'a str) -> &'a str {
+pub(super) fn node_text<'a>(n: Node<'_>, src: &'a str) -> &'a str {
     src.get(n.byte_range()).unwrap_or("")
 }
 
-fn holds(outer: Node<'_>, inner: Node<'_>) -> bool {
+pub(super) fn holds(outer: Node<'_>, inner: Node<'_>) -> bool {
     outer.start_byte() <= inner.start_byte() && inner.end_byte() <= outer.end_byte()
 }
 
@@ -668,7 +707,7 @@ fn field<'t>(node: Node<'t>, name: &str) -> Option<Node<'t>> {
 }
 
 /// The other named children of `parent`, up to [`MAX_SIBLINGS`].
-fn siblings<'t>(parent: Node<'t>, child: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn siblings<'t>(parent: Node<'t>, child: Node<'t>) -> Vec<Node<'t>> {
     let mut cursor = parent.walk();
     parent
         .named_children(&mut cursor)
@@ -961,6 +1000,24 @@ mod tests {
     }
 
     #[test]
+    fn sentences_that_wrap() {
+        let check = |text: &str, needle: &str| {
+            let at = text.find(needle).expect("needle in the text");
+            in_a_sentence(text, 0..text.len(), at)
+        };
+        // The last line of a paragraph is short on its own.
+        let wrapped = "The client certificates may be signed with a legacy\nSHA-1 message digest.";
+        assert!(check(wrapped, "SHA-1"));
+        // One line, a list of names, or a line next to a command: not prose.
+        assert!(!check("SHA-1 message digest.", "SHA-1"));
+        assert!(!check("ECDHE-RSA-AES128-SHA\nDES-CBC3-SHA\nRC4-SHA", "DES"));
+        assert!(!check("openssl dgst -sha256 a.tar\nmd5 fallback", "md5"));
+        // A blank line ends the paragraph.
+        let apart = "The old clients are few and they are going away.\n\nX25519 only";
+        assert!(!check(apart, "X25519"));
+    }
+
+    #[test]
     fn markup_tags() {
         assert_eq!(
             without_tags("<p>See <a href=\"x\">the guide</a>.</p>"),
@@ -1153,6 +1210,11 @@ mod tests {
                 Some(Name),
             ),
             ("print(\"x25519\")\n", "x25519", Some(Name)),
+            (
+                "HELP = \"\"\"The service accepts keys of two kinds, the old\nRSA ones and Ed25519.\n\"\"\"\n",
+                "Ed25519",
+                Some(Text),
+            ),
             ("m.add_string(\"ssh-dss\")\n", "ssh-dss", Some(Use)),
             (
                 "if keytype == \"ed25519\":\n    pass\n",

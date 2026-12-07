@@ -1,0 +1,4 @@
+# 3DES was removed in the last release.
+[package]
+name = "cipher-notes"
+description = "A short history of block ciphers, from DES and Blowfish to the ones used today"

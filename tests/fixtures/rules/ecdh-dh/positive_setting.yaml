@@ -1,0 +1,14 @@
+# Settings of a service: the keys say what the values are.
+ssh:
+  kex_algorithms:
+    - curve25519-sha256
+    - ecdh-sha2-nistp256
+tls:
+  groups: [X25519, secp384r1]
+jobs:
+  keys:
+    steps:
+      - name: Key agreement parameters
+        run: |
+          set -e
+          openssl genpkey -algorithm X25519 -out agreement.pem

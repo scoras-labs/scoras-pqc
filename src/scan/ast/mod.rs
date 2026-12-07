@@ -22,7 +22,12 @@
 //!   cryptographic parameter becomes inventory (severity `info`, confidence
 //!   `low`); a parameter, a command or a directive is kept as it is;
 //! - every other pattern finding is kept as it is.
+//!
+//! Data files (JSON, YAML, TOML) have no calls to resolve; their tree says
+//! what the comment or the value that holds a pattern match is (see
+//! [`data`]), and the same merge applies.
 
+pub mod data;
 pub mod go;
 pub mod javascript;
 pub mod literal;

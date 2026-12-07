@@ -1,0 +1,12 @@
+{
+  "jwt": {
+    "issuer": "https://auth.example.com",
+    "algorithms": ["ES256"]
+  },
+  "signing": {
+    "method": "ed25519"
+  },
+  "scripts": {
+    "keys": "ssh-keygen -t ecdsa -b 384 -f ./id_host"
+  }
+}
