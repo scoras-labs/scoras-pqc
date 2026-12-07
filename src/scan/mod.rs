@@ -223,8 +223,10 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         Vec::new()
     };
     let first = out.len();
+    let mut minified = false;
     for (n, line) in text.lines().enumerate() {
         if line.len() > MAX_LINE_BYTES {
+            minified = true;
             continue;
         }
         let line_no = n + 1;
@@ -237,7 +239,10 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     }
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
+    // Minified files (a line the patterns skip) are not parsed: the tree
+    // would cost memory for lines no rule reads.
     if c.kind == FileKind::Code
+        && !minified
         && let Some(detector) = ast::detector_for(&c.rel)
         && ast::worth_parsing(detector, text, &out[first..])
         && let Some(analysis) = detector.analyze(&c.rel, text, context)
@@ -426,6 +431,39 @@ mod tests {
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
         assert!(!f[0].evidence.contains("q81JmVb20pLx7Rk4TsW"));
+    }
+
+    #[test]
+    fn chains_split_over_lines_give_one_finding() {
+        use crate::model::Detection;
+        let py = run(
+            "src/a.py",
+            FileKind::Code,
+            "import hashlib\nh = (hashlib\n     .md5(data))\n",
+        );
+        assert_eq!(rules(&py), [("weak-hash", 3, Detection::Ast)]);
+        let js = run(
+            "src/a.js",
+            FileKind::Code,
+            "const crypto = require('crypto');\nconst h = crypto\n  .createHash('md5')\n  .digest('hex');\n",
+        );
+        assert_eq!(rules(&js), [("weak-hash", 3, Detection::Ast)]);
+    }
+
+    #[test]
+    fn javascript_comments_are_not_uses() {
+        let src = "// TODO: drop md5 and RSA-OAEP\n/* createHash('sha1') */\nexport const x = 1;\n";
+        assert!(run("src/a.ts", FileKind::Code, src).is_empty());
+        // A comment marker inside a string does not start a comment.
+        let f = run(
+            "src/b.js",
+            FileKind::Code,
+            "const url = 'https://example.com/' + algo; const h = 'md5';\n",
+        );
+        assert_eq!(
+            rules(&f),
+            [("weak-hash", 1, crate::model::Detection::Pattern)]
+        );
     }
 
     #[test]

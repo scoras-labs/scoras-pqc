@@ -213,9 +213,9 @@ um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
 
 ## Limitações
 
-- A detecção é por padrões. Em Python, as chamadas às principais bibliotecas
-  de criptografia também são resolvidas pela árvore sintática, e nomes em
-  comentários são ignorados. Encontra o que está escrito, não o que executa, e
+- A detecção é por padrões. Em Python, JavaScript e TypeScript, as chamadas
+  às principais bibliotecas de criptografia também são resolvidas pela árvore
+  sintática, e nomes em comentários são ignorados. Encontra o que está escrito, não o que executa, e
   tem falsos positivos.
 - O `scan` lê código-fonte e configuração; não analisa binários, imagens de
   container nem pacotes móveis.

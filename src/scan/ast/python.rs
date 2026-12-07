@@ -13,11 +13,10 @@ use std::sync::LazyLock;
 
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
-use super::{Analysis, Detector, MAX_AST_BYTES};
-use crate::model::{Confidence, Context, Detection, Finding, Severity, Usage};
-use crate::scan::usage;
-use crate::scan::walk::FileKind;
-use crate::{algorithms, catalog};
+use super::{
+    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, sha, weak_hash,
+};
+use crate::model::{Context, Finding};
 
 /// The Python detector.
 pub struct Python;
@@ -371,19 +370,7 @@ fn curve_value(n: Node<'_>, src: &[u8]) -> Option<&'static str> {
         "string" => string_value(n, src)?.to_string(),
         _ => dotted(n, src)?,
     };
-    let last = name.rsplit('.').next().unwrap_or("");
-    let key: String = last
-        .chars()
-        .filter(char::is_ascii_alphanumeric)
-        .collect::<String>()
-        .to_ascii_lowercase();
-    Some(match key.as_str() {
-        "secp256r1" | "p256" | "nistp256" | "prime256v1" => "P-256",
-        "secp384r1" | "p384" | "nistp384" => "P-384",
-        "secp521r1" | "p521" | "nistp521" => "P-521",
-        "secp256k1" => "secp256k1",
-        _ => return None,
-    })
+    curve(name.rsplit('.').next().unwrap_or(""))
 }
 
 /// The method a call is an argument of: `sign` for
@@ -407,14 +394,7 @@ fn enclosing_method<'a>(call: Node<'_>, src: &'a [u8]) -> Option<&'a str> {
 /// `hashes.SHA256()` as the catalog writes it: `SHA-256`.
 fn sha_name(n: Node<'_>, src: &[u8]) -> Option<&'static str> {
     let function = dotted(n.child_by_field_name("function")?, src)?;
-    Some(match function.rsplit('.').next()? {
-        "SHA1" => "SHA-1",
-        "SHA224" => "SHA-224",
-        "SHA256" => "SHA-256",
-        "SHA384" => "SHA-384",
-        "SHA512" => "SHA-512",
-        _ => return None,
-    })
+    sha(function.rsplit('.').next()?)
 }
 
 /// RSA padding from `cryptography`: OAEP is encryption, PSS a signature, and
@@ -443,45 +423,6 @@ fn rsa_padding(
         },
         _ => return None,
     })
-}
-
-/// The hash a `hashlib.new("md5")` call names, when it is a weak one.
-fn weak_hash_name(name: &str) -> Option<&'static str> {
-    match name.to_ascii_lowercase().replace(['-', '_'], "").as_str() {
-        "md5" => Some("MD5"),
-        "md4" => Some("MD4"),
-        "sha1" => Some("SHA-1"),
-        _ => None,
-    }
-}
-
-/// A finding from the tree, built as the pattern rules build theirs (same
-/// evidence, so the same fingerprint), with confidence `high`.
-fn finding(
-    rule: &str,
-    algorithm: &str,
-    parameter: Option<String>,
-    rel: &str,
-    line_no: usize,
-    line: &str,
-    context: Context,
-) -> Finding {
-    let meta = catalog::expect(rule);
-    let mut f = meta.finding(crate::scan::line_evidence(FileKind::Code, line));
-    if let Some(primitive) = meta.primitive
-        && let Some(r) = algorithms::lookup(algorithm, primitive)
-    {
-        r.apply(&mut f);
-    }
-    if let (Some(p), Some(asset)) = (parameter, f.asset.as_mut()) {
-        asset.parameter = Some(p);
-    }
-    f.confidence = Confidence::High;
-    f.detection = Detection::Ast;
-    f.file = Some(rel.to_string());
-    f.line = Some(line_no);
-    f.context = Some(context);
-    f
 }
 
 /// Top-level modules [`SPECS`] maps (`Crypto` also covers `Cryptodome`).
@@ -545,10 +486,16 @@ impl Detector for Python {
             let Some(name) = dotted(function, src).and_then(|d| qualify(&d, &bound)) else {
                 continue;
             };
-            let row = call.start_position().row;
-            let line = lines.get(row).copied().unwrap_or("");
+            let (line_no, span) = call_lines(call, function, args);
+            let line = lines.get(line_no - 1).copied().unwrap_or("");
+            let site = Site {
+                rel,
+                line_no,
+                line,
+                context,
+            };
             let at = |rule: &str, algorithm: &str, parameter: Option<String>| {
-                finding(rule, algorithm, parameter, rel, row + 1, line, context)
+                finding(rule, algorithm, parameter, &site)
             };
             if let Some(s) = SPECS.iter().find(|s| s.call == name) {
                 let parameter = match s.param {
@@ -565,20 +512,20 @@ impl Detector for Python {
                 if s.rule == "weak-hash" {
                     classify_hash_use(&mut f, args, line, src);
                 }
-                analysis.findings.push(f);
+                analysis.push(f, span.clone());
             } else if name == "hashlib.new"
                 && let Some(alg) = argument(args, Some(0), "name", src)
                     .and_then(|n| string_value(n, src))
-                    .and_then(weak_hash_name)
+                    .and_then(weak_hash)
             {
                 let mut f = at("weak-hash", alg, None);
                 classify_hash_use(&mut f, args, line, src);
-                analysis.findings.push(f);
+                analysis.push(f, span.clone());
             } else if let Some(kind) =
                 name.strip_prefix("cryptography.hazmat.primitives.asymmetric.padding.")
                 && let Some((rule, parameter)) = rsa_padding(kind, call, args, src)
             {
-                analysis.findings.push(at(rule, "RSA", Some(parameter)));
+                analysis.push(at(rule, "RSA", Some(parameter)), span.clone());
             }
             // pycryptodome ciphers: ECB is a mode argument of `new`.
             if name.starts_with("Crypto.Cipher.")
@@ -587,17 +534,9 @@ impl Detector for Python {
                     .and_then(|n| dotted(n, src))
                     .is_some_and(|m| m.ends_with("MODE_ECB"))
             {
-                analysis.findings.push(at("ecb-mode", "ECB", None));
+                analysis.push(at("ecb-mode", "ECB", None), span.clone());
             }
         }
-        // One finding per category and line, as the pattern rules do.
-        let mut seen = Vec::new();
-        analysis.findings.retain(|f| {
-            !seen.contains(&(f.line, f.category)) && {
-                seen.push((f.line, f.category));
-                true
-            }
-        });
         Some(analysis)
     }
 }
@@ -608,20 +547,14 @@ impl Detector for Python {
 fn classify_hash_use(f: &mut Finding, args: Node<'_>, line: &str, src: &[u8]) {
     let declared =
         argument(args, None, "usedforsecurity", src).is_some_and(|n| n.kind() == "false");
-    let u = if declared {
-        Usage::NonSecurity
-    } else {
-        usage::classify(line)
-    };
-    f.usage = Some(u);
-    if u == Usage::NonSecurity {
-        f.severity = Severity::Info;
-    }
+    hash_usage(f, declared, line);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Confidence, Detection, Severity, Usage};
+    use crate::{algorithms, catalog};
 
     fn analyze(src: &str) -> Analysis {
         Python
@@ -778,11 +711,11 @@ c = AES.new(key, AES.MODE_GCM)
             );
         }
         for name in ["md5", "MD4", "sha-1", "SHA_1"] {
-            let alg = weak_hash_name(name).expect("weak");
+            let alg = weak_hash(name).expect("weak");
             let primitive = catalog::expect("weak-hash").primitive.unwrap();
             assert!(algorithms::lookup(alg, primitive).is_some(), "{alg}");
         }
-        assert_eq!(weak_hash_name("sha256"), None);
+        assert_eq!(weak_hash("sha256"), None);
     }
 
     #[test]

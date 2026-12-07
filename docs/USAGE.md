@@ -386,7 +386,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | Confidence | Method | Rules |
 |---|---|---|
 | `high` | Measured: a live TLS handshake | `tls-*` |
-| `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees-python)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode` in Python |
+| `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption` in Python, JavaScript and TypeScript |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
 
@@ -395,33 +395,54 @@ severity**: `--fail-on` always uses the severity, so a low-confidence finding
 at `high` still fails `--fail-on high`. Review low-confidence findings first
 for false positives.
 
-### Syntax trees (Python)
+### Syntax trees
 
-Python files (`.py`, `.pyi`) are also parsed into a syntax tree, and the two
-levels are combined per file:
+Python (`.py`, `.pyi`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`) and
+TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`) files are also parsed into a syntax
+tree, and the two levels are combined per file:
 
-- A call to `cryptography`, `pycryptodome` (`Crypto`), `pycryptodomex`
-  (`Cryptodome`) or `hashlib` is resolved through the file's imports, aliases
-  included (`from hashlib import md5 as _md5`), and reported with confidence
-  `high` and detection `ast`. It replaces the pattern finding of the same
-  category on that line, keeping its evidence and fingerprint.
-- The literal arguments of the call fill `asset.parameter`: key size
-  (`RSA-2048`, `DSA-2048`, `DH-2048`), curve (`P-256`, `P-384`, `P-521`,
-  `secp256k1`), `Ed25519` or `Ed448`, and RSA padding (`OAEP with SHA-256`,
-  `PSS`, `PKCS #1 v1.5`; PKCS #1 v1.5 counts as encryption or as a signature
-  by the method it is passed to); a mode argument of `MODE_ECB` adds an
-  `ecb-mode` finding; `hashlib.new("md5")` reads the hash name, and
-  `usedforsecurity=False` makes a weak hash a `non-security` use at info
-  severity.
-- A name is resolved only when an import bound it: a local variable called
-  `rsa` is not the library. The pattern finding on such a line stays, at its
-  usual confidence.
-- An algorithm, mode, randomness, TLS or post-quantum name inside a comment or
-  a docstring is not a use and is not reported. Secrets are reported wherever
-  they are.
-- A file that does not parse, or is larger than 2 MB, is left to the patterns
-  alone, as are all other languages. A file is parsed only when it imports one
-  of these libraries or has a pattern finding a comment could explain.
+- A call to a known cryptographic API is resolved through what the file
+  imports and reported with confidence `high` and detection `ast`. It takes
+  over the pattern findings of the same category on the lines of the call,
+  and keeps the evidence and fingerprint of its line. Libraries:
+
+  | Language | Libraries | Names resolved through |
+  |---|---|---|
+  | Python | `cryptography`, `pycryptodome` (`Crypto`), `pycryptodomex` (`Cryptodome`), `hashlib` | `import`, `from ... import`, aliases (`from hashlib import md5 as _md5`) |
+  | JavaScript, TypeScript | `node:crypto`, WebCrypto (`crypto.subtle`), `jsonwebtoken`, `jose` | `import`, `require` (destructuring included), `import x = require()`, aliases (`const subtle = window.crypto.subtle`), and the forms compilers and bundlers write (`(0, crypto_1.createHash)(...)`, `__toESM(require("crypto"))`) |
+
+- The literal arguments of the call fill `asset.parameter`:
+  - key size: `RSA-2048`, `DSA-2048`, `DH-2048`;
+  - curve: `P-256`, `P-384`, `P-521`, `secp256k1`; `Ed25519` or `Ed448`;
+  - RSA padding: `OAEP with SHA-256`, `PSS`, `PKCS #1 v1.5`. In Python,
+    PKCS #1 v1.5 counts as encryption or as a signature by the method it is
+    passed to.
+  - the JOSE `alg` (`ES256` is ECDSA with `P-256 with SHA-256`; symmetric
+    algorithms such as `HS256` are not in scope).
+
+  Some arguments change the finding itself:
+  - A mode argument of `MODE_ECB`, or an OpenSSL cipher name ending in `-ecb`,
+    adds an `ecb-mode` finding.
+  - The hash name given to `hashlib.new`, `createHash` or `subtle.digest`
+    selects the hash.
+  - A post-quantum algorithm (`generateKeyPairSync('ml-kem-768')`) is
+    `pqc-adoption`.
+  - `usedforsecurity=False` makes a weak hash a `non-security` use at info
+    severity.
+- A name is resolved only when an import bound it, or, for WebCrypto, when it
+  is the global `crypto` and no local name shadows it. A local variable
+  called `rsa` is not the library. The pattern finding on such a line stays,
+  at its usual confidence.
+- An algorithm, mode, randomness, TLS or post-quantum name inside a comment
+  (or a Python docstring) is not a use and is not reported. Secrets are
+  reported wherever they are.
+- Some files are left to the patterns alone, as are all other languages:
+  - a file that does not parse;
+  - a file larger than 2 MB;
+  - minified code (a line longer than 2,000 bytes).
+
+  A file is parsed only when it names one of these libraries or has a pattern
+  finding a comment could explain.
 
 ### Classification fields
 
@@ -434,7 +455,7 @@ deadline instead; for `tls`, the negotiated group is looked up the same way:
 | Field | Meaning |
 |---|---|
 | `family` | Rule family, `domain.topic`: `pqc.key-establishment`, `pqc.signature`, `pqc.adoption`, `pqc.claim`, `secret.private-key`, `secret.credential`, `secret.key-material`, `hygiene.cipher`, `hygiene.mode`, `hygiene.hash`, `hygiene.random`, `transport.verification`, `transport.version`, `transport.certificate`, `transport.reachability`. Rule ids do not change. |
-| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees-python)) or `network` (TLS handshake). |
+| `detection` | `pattern` (source text), `ast` (syntax tree, see [Syntax trees](#syntax-trees)) or `network` (TLS handshake). |
 | `context` | `production`, `test`, `vendor`, `generated`, `docs` or `example` (see [Contexts](#contexts)); `scan` findings only. |
 | `asset` | `primitive` (`key-establishment`, `signature`, `cipher`, `cipher-mode`, `hash`, `random`, `protocol`, `certificate`, `private-key`, `credential`, `key-material`) and, when known, `algorithm` (the catalog's canonical name, such as `ECDSA` for `ES256`) and `parameter` (such as `P-256 with SHA-256`). For `tls`, the algorithm is the negotiated group or the certificate key. |
 | `quantum_status` | `vulnerable` (Shor), `weakened` (Grover), `safe`, `hybrid` or `unknown`. Omitted when it does not apply or varies within the rule. |

@@ -20,6 +20,15 @@ is removed or its meaning changes.
   Python comments and docstrings are no longer reported; secrets still are.
   Files that do not parse keep the pattern findings. The JSON Schemas list
   `ast`.
+- Syntax-tree detection for JavaScript and TypeScript (`.js`, `.mjs`, `.cjs`,
+  `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`): `node:crypto`, WebCrypto
+  (`crypto.subtle`), `jsonwebtoken` and `jose`, resolved through `import`,
+  `require`, aliases and the forms compilers and bundlers write. Parameters
+  include key size, curve, OpenSSL cipher names, RSA padding and the JOSE
+  `alg`; post-quantum key types are `pqc-adoption`. Names in comments are no
+  longer reported. A call split over lines gives one finding, on the line of
+  the callee, in every language with a syntax detector. Minified files are
+  left to the patterns.
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in

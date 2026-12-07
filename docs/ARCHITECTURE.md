@@ -79,6 +79,7 @@ flowchart TB
 | `scan/redact.rs` | Keeps the name, drops the value: `API_KEY = [REDACTED]`. |
 | `scan/ast/mod.rs` | The `Detector` trait, the choice of detector by extension, and the merge of syntax-tree findings with the pattern findings of a file. |
 | `scan/ast/python.rs` | Python: imports to module paths, calls to `cryptography`, `pycryptodome` and `hashlib` mapped to catalog rules and algorithms, literal parameters. Its tree-sitter queries are in `queries/python.scm`. |
+| `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
 | `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |
@@ -165,10 +166,11 @@ one configuration finding, not four.
 
 ## Syntax trees
 
-For the languages that have a detector (Python today), the file is also parsed
-with tree-sitter after the line rules ran. A file is parsed only when it names
-a library the detector maps or has a pattern finding about code; files that do
-not parse cleanly, or exceed 2 MB, keep the pattern findings unchanged.
+For the languages that have a detector (Python, JavaScript and TypeScript), the
+file is also parsed with tree-sitter after the line rules ran. A file is parsed
+only when it names a library the detector maps or has a pattern finding about
+code. Files that do not parse cleanly, exceed 2 MB or hold minified code (a
+line the line rules skip) keep the pattern findings unchanged.
 
 ```mermaid
 flowchart TD
@@ -177,7 +179,7 @@ flowchart TD
     C --> D{call resolves to<br/>a mapped API?}
     D -->|yes| E[Finding: catalog rule and algorithm,<br/>literal parameters, confidence high,<br/>detection ast]
     D -->|no| F[ignored: the pattern<br/>finding, if any, stays]
-    E --> G[Replaces the pattern finding of<br/>the same category on that line]
+    E --> G[Replaces the pattern findings of the<br/>same category on the lines of the call]
     A --> H{about code, and the match<br/>is in a comment or docstring?}
     H -->|yes| I[dropped]
     H -->|no| J[kept]
@@ -185,9 +187,13 @@ flowchart TD
 
 The tree findings reuse the pattern rule ids and build their evidence the same
 way, so fingerprints, baselines and `.pqcignore` entries keep working when a
-finding moves from `pattern` to `ast`. The map from resolved calls to rules is
-data in each language module (`SPECS` in `scan/ast/python.rs`); a test checks
-that every entry names an algorithm of the catalog.
+finding moves from `pattern` to `ast`. A tree finding sits on the line of the
+callee's last name, where a pattern would match it, and takes over the pattern
+findings from the start of the call to the end of its first argument, so a
+chain split over lines (`crypto\n  .createHash('md5')`) gives one finding. The
+map from resolved calls to rules is in each language module (`SPECS` in
+`scan/ast/python.rs`, `classify` in `scan/ast/javascript.rs`); tests check that
+the algorithms it names are in the catalog.
 
 ## The `tls` pipeline
 
@@ -395,7 +401,7 @@ report apart from timestamps and durations.
 |---|---|
 | `clap` | Command-line parsing with derive, help and validation. |
 | `regex` | The rule engine. Linear-time matching, no backtracking blow-ups on hostile input. |
-| `tree-sitter`, `tree-sitter-python` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
+| `tree-sitter`, `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
 | `walkdir` | Portable directory walk with pruning. |
 | `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
 | `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |
@@ -436,10 +442,10 @@ and advisories again with `cargo-audit`. The crate forbids `unsafe` code
    known-benign contexts, and unit tests with positive and negative lines.
 3. Add `tests/fixtures/rules/<id>/positive.<ext>` and `negative.<ext>`; use file
    types the scanner reads. `tests/rule_fixtures.rs` enforces both.
-4. To recognize a library API in a language with a syntax detector, add an
-   entry to `SPECS` in `src/scan/ast/<language>.rs` (resolved call, rule id,
-   catalog algorithm, parameter to read) and a unit test with a resolved call,
-   an unresolved name and a comment. `queries/<language>.scm` changes only for
+4. To recognize a library API in a language with a syntax detector, map the
+   resolved call in `src/scan/ast/<language>.rs` (rule id, catalog algorithm,
+   parameter to read) and add a unit test with a resolved call, an unresolved
+   name and a comment. `queries/<language>.scm` changes only for
    a new syntax shape.
 5. Regenerate the rule reference:
    `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.

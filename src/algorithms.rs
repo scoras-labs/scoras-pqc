@@ -273,6 +273,13 @@ pub fn lookup(name: &str, primitive: Primitive) -> Option<Resolved> {
     lookup_in(&LOADED, name, primitive)
 }
 
+/// [`lookup`] under every primitive an algorithm may have, in catalog order.
+pub fn lookup_any(name: &str) -> Option<Resolved> {
+    ALGORITHM_PRIMITIVES
+        .iter()
+        .find_map(|p| lookup_in(&LOADED, name, *p))
+}
+
 fn lookup_in(l: &'static Loaded, name: &str, primitive: Primitive) -> Option<Resolved> {
     let key = normalize(name);
     if key.is_empty() {
