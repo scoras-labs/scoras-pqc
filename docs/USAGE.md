@@ -681,13 +681,14 @@ enabled:
 |---|---|
 | nginx | `ssl_protocols`, `ssl_ciphers`, `ssl_ecdh_curve`, `ssl_conf_command` (and their `proxy_`, `grpc_`, `uwsgi_` forms) |
 | Apache httpd | `SSLProtocol`, `SSLProxyProtocol`, `SSLCipherSuite`, `SSLProxyCipherSuite`, `SSLOpenSSLConfCmd` |
-| OpenSSL (`openssl.cnf`) | `MinProtocol`, `Protocol`, `Groups`, `Curves`, `CipherString`, as `name = value` in a section such as the one `system_default` names |
+| OpenSSL (`openssl.cnf`) | `MinProtocol`, `MaxProtocol`, `Protocol`, `Groups`, `Curves`, `CipherString`, as `name = value` in a section such as the one `system_default` names |
 | OpenSSH (`sshd_config`, `ssh_config`) | `KexAlgorithms`, `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms` (and `PubkeyAcceptedKeyTypes`), `HostbasedAcceptedAlgorithms`, `CASignatureAlgorithms`, `Ciphers`, in `Host` and `Match` blocks |
 | HAProxy | `ssl-default-bind-*` and `ssl-default-server-*` (`options`, `ciphers`, `curves`), and the TLS options of `bind`, `server` and `default-server` lines (`ssl-min-ver`, `ssl-max-ver`, `force-*`, `no-*`, `ciphers`, `curves`) |
 
 | The directive | Finding |
 |---|---|
 | Leaves SSL 3.0, TLS 1.0 or TLS 1.1 enabled | `tls-legacy-version` |
+| Leaves TLS 1.3 disabled (a version list without it, a maximum below it, `no-tlsv13`) | `pqc-blocked-by-config`: the hybrid groups exist only in TLS 1.3 |
 | Allows only classical key-exchange groups or methods | `ecdh-dh` and `pqc-blocked-by-config` |
 | Allows a hybrid or post-quantum group or method (`X25519MLKEM768`, `mlkem768x25519-sha256`) | `pqc-adoption` |
 | Turns on RC4, DES, 3DES or RC2 | `weak-cipher` |
@@ -699,7 +700,9 @@ enabled:
   - HAProxy's minimum is TLS 1.2 unless `ssl-min-ver` lowers it.
   - OpenSSL commands are read the same way in every server: `Groups` and
     `Curves` (with the OpenSSL 3.5 `*`, `?`, `-` and `/` syntax),
-    `MinProtocol`, `Protocol` (from `ALL` or `-ALL`), `CipherString`.
+    `MinProtocol`, `MaxProtocol`, `Protocol` (from `ALL` or `-ALL`),
+    `CipherString`. In `openssl.cnf`, the `MinProtocol` and `MaxProtocol`
+    of a section are read together.
   - A cipher entry that removes (`!RC4`, `-3DES`) or reorders (`+RC4`)
     turns nothing on.
   - In an OpenSSL configuration file, `Groups` and `Curves` count when the

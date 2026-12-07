@@ -285,12 +285,12 @@ Verificação de certificado desligada, versões de protocolo legadas e listas d
 
 #### `pqc-blocked-by-config`
 
-**Lista de troca de chaves fixada só em grupos clássicos**
+**Configuração impede a troca de chaves híbrida pós-quântica**
 
 - Severidade: Média · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Comando: `scan`
 - Família: `pqc.key-establishment` · Confiança: Média · Situação quântica: vulnerável · Substituir por: X25519MLKEM768 no TLS 1.3 (mlkem768x25519-sha256 no SSH) · Prazo: deprecated após 2030, proibido após 2035 (NIST IR 8547)
 - Fixtures: [`tests/fixtures/rules/pqc-blocked-by-config/`](../../tests/fixtures/rules/pqc-blocked-by-config/)
-- Correção: Esta configuração fixa os grupos TLS ou os algoritmos de troca de chaves do SSH em opções clássicas, o que impede um handshake híbrido pós-quântico mesmo quando os dois lados o suportam. Coloque X25519MLKEM768 em primeiro lugar no TLS (suportado por OpenSSL 3.5+, BoringSSL, rustls e Go 1.24+) ou mlkem768x25519-sha256 no SSH (OpenSSH 9.9+), mantendo os grupos clássicos só como alternativa.
+- Correção: Esta configuração fixa os grupos TLS ou os algoritmos de troca de chaves do SSH em opções clássicas, ou deixa o TLS 1.3 desligado, o que impede um handshake híbrido pós-quântico mesmo quando os dois lados o suportam. Coloque X25519MLKEM768 em primeiro lugar no TLS (suportado por OpenSSL 3.5+, BoringSSL, rustls e Go 1.24+) ou mlkem768x25519-sha256 no SSH (OpenSSH 9.9+), mantendo os grupos clássicos só como alternativa. Os grupos híbridos só existem no TLS 1.3: onde uma lista de protocolos ou uma versão máxima o deixa de fora, ative-o.
 - Referências: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)
 
 

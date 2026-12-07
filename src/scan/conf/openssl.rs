@@ -163,6 +163,9 @@ pub fn conf_command(name: &str, value: &str) -> Option<Setting> {
             let min = Version::parse(value.trim())?;
             Some(Setting::Protocols(Version::range(min, Version::Tls13)))
         }
+        // A maximum below TLS 1.3; the minimum is another command's.
+        "maxprotocol" => (Version::parse(value.trim())? < Version::Tls13)
+            .then(|| Setting::WithoutTls13(Vec::new())),
         "protocol" => protocol_list(value).map(Setting::Protocols),
         "cipherstring" => Some(Setting::Ciphers(weak_ciphers(value))),
         _ => None,

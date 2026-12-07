@@ -5,8 +5,8 @@
 //! `[ sections ]`, `#` starts a comment, `\` at the end of a line continues
 //! it, and `$name` or `${name}` in a value is replaced by another value of
 //! the file. Read: the `SSL_CONF` commands that set protocol versions,
-//! key-exchange groups and cipher strings (`MinProtocol`, `Protocol`,
-//! `Groups`, `Curves`, `CipherString`), as the section named by
+//! key-exchange groups and cipher strings (`MinProtocol`, `MaxProtocol`,
+//! `Protocol`, `Groups`, `Curves`, `CipherString`), as the section named by
 //! `system_default` holds them.
 //!
 //! `Groups` and `Curves` are common names in other `name = value` files,
@@ -16,8 +16,8 @@
 use crate::algorithms;
 use crate::model::Primitive;
 
-use super::openssl::{self, is_templated};
-use super::{Directive, Setting, Software};
+use super::openssl::{self, Version, is_templated};
+use super::{Directive, Setting, Software, without_tls13};
 
 /// The line without its comment: `#` outside quotes, to the end.
 fn without_comment(line: &str) -> &str {
@@ -57,8 +57,10 @@ fn known_group(name: &str) -> bool {
 
 /// The TLS settings of an OpenSSL configuration file.
 pub fn directives(text: &str) -> Vec<Directive> {
-    let mut out = Vec::new();
+    let mut out: Vec<Directive> = Vec::new();
     let mut section: Option<String> = None;
+    // `MaxProtocol` commands, by section.
+    let mut maxima: Vec<(Option<String>, Version)> = Vec::new();
     let mut lines = text.lines().enumerate();
     while let Some((n, raw)) = lines.next() {
         let mut line = without_comment(raw).trim_end().to_string();
@@ -91,21 +93,54 @@ pub fn directives(text: &str) -> Vec<Directive> {
         {
             continue;
         }
+        let mut settings = vec![setting];
+        without_tls13(&mut settings);
+        if name.eq_ignore_ascii_case("MaxProtocol")
+            && let Some(max) = Version::parse(value.trim())
+        {
+            maxima.push((section.clone(), max));
+        }
         out.push(Directive {
             software: Software::Openssl,
             line: n + 1,
             end_line: end + 1,
             name: name.to_string(),
             scope: section.clone(),
-            settings: vec![setting],
+            settings,
         });
+    }
+    // `MinProtocol` and `MaxProtocol` of a section bound the same set: the
+    // versions it leaves enabled go on both lines.
+    for (section, max) in maxima {
+        let Some(range) = out
+            .iter_mut()
+            .filter(|d| d.scope == section && d.name.eq_ignore_ascii_case("MinProtocol"))
+            .find_map(|d| match d.settings.first_mut() {
+                Some(Setting::Protocols(v)) => {
+                    v.retain(|x| *x <= max);
+                    Some(v.clone())
+                }
+                _ => None,
+            })
+        else {
+            continue;
+        };
+        for d in out
+            .iter_mut()
+            .filter(|d| d.scope == section && d.name.eq_ignore_ascii_case("MaxProtocol"))
+        {
+            for s in &mut d.settings {
+                if let Setting::WithoutTls13(v) = s {
+                    v.clone_from(&range);
+                }
+            }
+        }
     }
     out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::openssl::Version;
     use super::*;
 
     fn one(text: &str) -> Directive {
@@ -180,6 +215,34 @@ Groups = X25519MLKEM768:X25519:P-256
                 Version::Tls10,
                 Version::Tls13
             ))]
+        );
+    }
+
+    #[test]
+    fn a_maximum_below_tls_1_3() {
+        // Alone: TLS 1.3 is off, the minimum is not stated.
+        let d = one("[tls]\nMaxProtocol = TLSv1.2\n");
+        assert_eq!(d.settings, [Setting::WithoutTls13(Vec::new())]);
+        assert_eq!(directives("[tls]\nMaxProtocol = TLSv1.3\n"), []);
+        // With a minimum in the same section: the same set on both lines.
+        let d = directives("[tls]\nMinProtocol = TLSv1.1\nMaxProtocol = TLSv1.2\n");
+        let set = vec![Version::Tls11, Version::Tls12];
+        assert_eq!(d[0].settings, [Setting::Protocols(set.clone())]);
+        assert_eq!(d[1].settings, [Setting::WithoutTls13(set)]);
+        // A maximum of another section does not bound this one.
+        let d = directives("[a]\nMinProtocol = TLSv1.2\n[b]\nMaxProtocol = TLSv1.2\n");
+        assert_eq!(
+            d[0].settings,
+            [Setting::Protocols(vec![Version::Tls12, Version::Tls13])]
+        );
+        // A list of versions that leaves TLS 1.3 out.
+        let d = one("[tls]\nProtocol = -ALL,TLSv1.2\n");
+        assert_eq!(
+            d.settings,
+            [
+                Setting::Protocols(vec![Version::Tls12]),
+                Setting::WithoutTls13(vec![Version::Tls12])
+            ]
         );
     }
 

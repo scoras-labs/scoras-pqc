@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Target | `examples/demo-app` |
-| Generated | 2026-12-07T22:30:38Z |
+| Generated | 2026-12-07T22:58:40Z |
 | Version | Scoras PQC 0.2.0 |
 | Files scanned | 5 |
 | Files skipped (binary, too large or unreadable) | 0 |
@@ -15,14 +15,14 @@
 | Baseline | none |
 | .gitignore | applied (Git repository) |
 | Configuration file | none |
-| Duration | 0.24 s |
+| Duration | 0.23 s |
 
 ## Summary
 
 | Severity | Findings |
 |---|---:|
 | High | 8 |
-| Medium | 5 |
+| Medium | 6 |
 | Low | 1 |
 | Info | 1 |
 
@@ -32,14 +32,14 @@
 | Secrets | 1 |
 | Weak or legacy algorithms | 2 |
 | Unverified post-quantum claims | 1 |
-| TLS and SSH configuration | 3 |
+| TLS and SSH configuration | 4 |
 | Weak randomness | 1 |
 | Secrets in test files | 1 |
 | Post-quantum signals | 1 |
 
 | Context | Findings |
 |---|---:|
-| production | 14 |
+| production | 15 |
 | test | 1 |
 
 1 finding(s) sit in test, vendored, generated, documentation or example code. They are listed in their own section and do not count for --fail-on unless --fail-on-all-contexts is given.
@@ -72,6 +72,7 @@ Every algorithm the findings name, in all contexts, post-quantum and hybrid firs
 | High | Medium | Secrets | `hardcoded-secret` | `src/session.py:30` | `PAYMENTS_API_KEY = [REDACTED]` |
 | High | High | Weak or legacy algorithms | `ecb-mode` | `src/session.py:20` | `return AES.new(key, AES.MODE_ECB).encrypt(data)` |
 | High | Medium | TLS and SSH configuration | `tls-verification-disabled` | `src/session.py:27` | `return requests.get(url, verify=False, timeout=10)` |
+| Medium | High | TLS and SSH configuration | `pqc-blocked-by-config` | `config/nginx.conf:3` | `ssl_protocols TLSv1 TLSv1.1 TLSv1.2;` |
 | Medium | High | TLS and SSH configuration | `pqc-blocked-by-config` | `config/nginx.conf:5` | `ssl_ecdh_curve X25519:prime256v1;` |
 | Medium | High | Weak or legacy algorithms | `weak-hash` | `src/session.py:17` | `return hashlib.md5(password.encode()).hexdigest()` |
 | Medium | Low | Unverified post-quantum claims | `fake-pqc` | `src/pqc_ready.py` | `names a post-quantum algorithm but has no encapsulation, key generation, signing or hybrid-group call` |
@@ -157,13 +158,13 @@ Every algorithm the findings name, in all contexts, post-quantum and hybrid firs
 
 **References:** [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)
 
-### `pqc-blocked-by-config`: Key-exchange list pinned to classic groups only
+### `pqc-blocked-by-config`: Configuration rules out the hybrid post-quantum key exchange
 
 **Severity:** Medium · [CWE-327](https://cwe.mitre.org/data/definitions/327.html)
 
 **Family:** `pqc.key-establishment` · **Confidence:** Medium · **Quantum status:** vulnerable · **Replace with:** X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH) · **Deadline:** deprecated after 2030, disallowed after 2035 (NIST IR 8547)
 
-**Remediation:** This setting pins TLS groups or SSH key-exchange algorithms to classic ones, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback.
+**Remediation:** This setting pins TLS groups or SSH key-exchange algorithms to classic ones, or leaves TLS 1.3 disabled, which prevents a hybrid post-quantum handshake even when both sides support it. Put X25519MLKEM768 first for TLS (supported by OpenSSL 3.5+, BoringSSL, rustls and Go 1.24+) or mlkem768x25519-sha256 for SSH (OpenSSH 9.9+), and keep classic groups only as a fallback. The hybrid groups exist only in TLS 1.3: where a protocol list or a maximum version leaves it out, enable it.
 
 **References:** [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST SP 800-227 (KEM recommendations)](https://csrc.nist.gov/pubs/sp/800/227/final)
 

@@ -81,10 +81,22 @@ fn options(opts: &[String]) -> Vec<Setting> {
                 (!set.is_empty()).then_some(set)
             })
     };
-    if let Some(mut v) = versions {
-        v.sort();
-        v.dedup();
-        out.push(Setting::Protocols(v));
+    match versions {
+        Some(mut v) => {
+            v.sort();
+            v.dedup();
+            out.push(Setting::Protocols(v));
+        }
+        // No stated minimum: the versions are not decided here, but a
+        // maximum below TLS 1.3, or `no-tlsv13`, still leaves it out.
+        None => {
+            let capped = value("ssl-max-ver")
+                .and_then(|m| Version::parse(m))
+                .is_some_and(|max| max < Version::Tls13);
+            if capped || opts.iter().any(|o| o == "no-tlsv13") {
+                out.push(Setting::WithoutTls13(Vec::new()));
+            }
+        }
     }
     if let Some(c) = value("ciphers") {
         out.push(Setting::Ciphers(openssl::weak_ciphers(c)));
