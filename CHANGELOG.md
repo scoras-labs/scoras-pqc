@@ -47,6 +47,14 @@ is removed or its meaning changes.
   from the rule, the location, the flagged text without whitespace and its
   occurrence in the file; the line number is not used, so moving code keeps
   it.
+- CycloneDX cryptography bill of materials: `scan --format cbom` writes
+  `cbom.cdx.json`, CycloneDX 1.6 by default or 1.7 with `--cbom-spec 1.7`
+  (`cbom_spec` in the configuration file). One `cryptographic-asset` per
+  algorithm, protocol version and embedded key or fixed material, with
+  every occurrence (file, line, redacted evidence); post-quantum assets are
+  ordinary components. Primitive, parameter set, mode, padding, curve, NIST
+  security category where a standard sets it, and (1.7) algorithm family.
+  Mapping in `docs/CBOM.md`; validated against both official schemas in CI.
 - SARIF 2.1.0 output for code scanning: `scan --format sarif` writes
   `findings.sarif`. Every `scan` rule is described (help with remediation and
   references, link to its documentation, `security-severity`, CWE tags);

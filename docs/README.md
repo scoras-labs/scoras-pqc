@@ -7,6 +7,7 @@
 | Understand a finding and how to fix it | [RULES.md](RULES.md) |
 | See how each algorithm is classified, and why | [ALGORITHMS.md](ALGORITHMS.md) |
 | See how the rules map to NIST standards and dates | [NIST.md](NIST.md) |
+| Map findings to a CycloneDX cryptography bill of materials | [CBOM.md](CBOM.md) |
 | Use it from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code or another agent | [AI-AGENTS.md](AI-AGENTS.md) |
 | Run it in CI | [USAGE.md › Continuous integration](USAGE.md#continuous-integration), [examples/ci/](../examples/ci/) |
 | Understand how it works inside | [ARCHITECTURE.md](ARCHITECTURE.md) |

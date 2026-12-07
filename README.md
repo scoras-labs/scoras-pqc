@@ -120,6 +120,7 @@ hybrid and a local classic server, are in [`examples/reports/`](examples/reports
 [report.md](examples/reports/report.md) ·
 [findings.json](examples/reports/findings.json) ·
 [findings.sarif](examples/reports/findings.sarif) ·
+[cbom.cdx.json](examples/reports/cbom.cdx.json) ·
 [tls-report.md](examples/reports/tls-report.md) ·
 [readiness.svg](examples/reports/readiness.svg).
 
@@ -200,6 +201,7 @@ Details, dates and the rule-by-rule mapping: [docs/NIST.md](docs/NIST.md).
 | `scan` | `findings.json` | JSON, `schema_version` 1 ([schema](schemas/findings.schema.json)) | Automation, dashboards |
 | `scan` | `findings.csv` | CSV (formula-safe) | Spreadsheets |
 | `scan` | `findings.sarif` | SARIF 2.1.0 (`--format sarif`) | Code scanning |
+| `scan` | `cbom.cdx.json` | CycloneDX 1.6 or 1.7 CBOM (`--format cbom`, [mapping](docs/CBOM.md)) | Cryptographic inventory for supply-chain tools |
 | `tls` | `tls-report.md` | Markdown | People |
 | `tls` | `tls.json` | JSON, every round and endpoint ([schema](schemas/tls.schema.json)) | Automation |
 | `tls` | `tls-measurements.csv` | CSV, one row per handshake | Spreadsheets |
@@ -311,7 +313,8 @@ repository, files that
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |
 | [FAQ](docs/FAQ.md) | Common questions |
-| [ROADMAP](docs/ROADMAP.md) | What comes next: SARIF, CBOM, packages, per-language depth |
+| [CBOM](docs/CBOM.md) | How findings map to the CycloneDX cryptography bill of materials |
+| [ROADMAP](docs/ROADMAP.md) | What comes next: packages, per-language depth |
 | [Português](docs/pt-BR/README.pt-BR.md) | Documentação em português, incluindo as [regras](docs/pt-BR/REGRAS.md), o [catálogo de algoritmos](docs/pt-BR/ALGORITMOS.md) e a [nota sobre LGPD](docs/pt-BR/BRASIL-LGPD.md) |
 
 ## Contributing

@@ -1,0 +1,354 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "crypto/algorithm/x25519mlkem768",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "nistQuantumSecurityLevel": 3,
+          "primitive": "kem"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
+            "line": 5,
+            "location": "config/nginx-pq.conf"
+          }
+        ]
+      },
+      "name": "X25519MLKEM768",
+      "properties": [
+        {
+          "name": "scoras-pqc:quantum-status",
+          "value": "hybrid"
+        },
+        {
+          "name": "scoras-pqc:classical-status",
+          "value": "acceptable"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "pqc-adoption"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecdh",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "return private_key.exchange(ec.ECDH(), peer_public_key)",
+            "line": 13,
+            "location": "src/session.py"
+          }
+        ]
+      },
+      "name": "ECDH",
+      "properties": [
+        {
+          "name": "scoras-pqc:quantum-status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "ecdh-dh"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/rsa",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "pke"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)",
+            "line": 9,
+            "location": "src/session.py"
+          }
+        ]
+      },
+      "name": "RSA",
+      "properties": [
+        {
+          "name": "scoras-pqc:quantum-status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "ML-KEM-768 (FIPS 203) for key establishment; ML-DSA-65 (FIPS 204) for signatures"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "rsa"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/x25519",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "ssl_ecdh_curve X25519:prime256v1;",
+            "line": 5,
+            "location": "config/nginx.conf"
+          },
+          {
+            "additionalContext": "from cryptography.hazmat.primitives.asymmetric import x25519",
+            "line": 2,
+            "location": "src/pqc_ready.py"
+          },
+          {
+            "additionalContext": "return x25519.X25519PrivateKey.generate()",
+            "line": 5,
+            "location": "src/pqc_ready.py"
+          }
+        ]
+      },
+      "name": "X25519",
+      "properties": [
+        {
+          "name": "scoras-pqc:quantum-status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "scoras-pqc:classical-status",
+          "value": "acceptable"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "ecdh-dh"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "3"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/md5",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "nistQuantumSecurityLevel": 0,
+          "primitive": "hash"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "return hashlib.md5(password.encode()).hexdigest()",
+            "line": 17,
+            "location": "src/session.py"
+          }
+        ]
+      },
+      "name": "MD5",
+      "properties": [
+        {
+          "name": "scoras-pqc:quantum-status",
+          "value": "weakened"
+        },
+        {
+          "name": "scoras-pqc:classical-status",
+          "value": "broken"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "weak-hash"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/algorithm/ecb",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "mode": "ecb",
+          "primitive": "block-cipher"
+        },
+        "assetType": "algorithm"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "return AES.new(key, AES.MODE_ECB).encrypt(data)",
+            "line": 20,
+            "location": "src/session.py"
+          }
+        ]
+      },
+      "name": "ECB",
+      "properties": [
+        {
+          "name": "scoras-pqc:classical-status",
+          "value": "broken"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "An AEAD: AES-256-GCM or ChaCha20-Poly1305"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "ecb-mode"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "crypto/protocol/tls-1-0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "additionalContext": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+            "line": 3,
+            "location": "config/nginx.conf"
+          }
+        ]
+      },
+      "name": "TLS 1.0",
+      "properties": [
+        {
+          "name": "scoras-pqc:classical-status",
+          "value": "deprecated"
+        },
+        {
+          "name": "scoras-pqc:replacement",
+          "value": "TLS 1.3 (TLS 1.2 at minimum)"
+        },
+        {
+          "name": "scoras-pqc:rules",
+          "value": "tls-legacy-version"
+        },
+        {
+          "name": "scoras-pqc:contexts",
+          "value": "production"
+        },
+        {
+          "name": "scoras-pqc:findings",
+          "value": "1"
+        }
+      ],
+      "type": "cryptographic-asset"
+    }
+  ],
+  "metadata": {
+    "properties": [
+      {
+        "name": "scoras-pqc:disclaimer",
+        "value": "Pattern-based detection with false positives; not a certification or audit."
+      }
+    ],
+    "timestamp": "2026-12-07T04:05:14Z",
+    "tools": {
+      "components": [
+        {
+          "externalReferences": [
+            {
+              "type": "website",
+              "url": "https://github.com/scoras-labs/scoras-pqc"
+            }
+          ],
+          "name": "Scoras PQC",
+          "publisher": "Scoras Digital",
+          "type": "application",
+          "version": "0.1.0-rc.1"
+        }
+      ]
+    }
+  },
+  "serialNumber": "urn:uuid:5993525d-0ff4-899c-998c-c47ef3531964",
+  "specVersion": "1.6",
+  "version": 1
+}

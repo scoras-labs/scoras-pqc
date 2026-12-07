@@ -240,6 +240,10 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
     let report = ScanReport {
         root: &root,
         path_in_repository: &path_in_repository,
+        cbom_spec: args
+            .cbom_spec
+            .or(cfg.and_then(|c| c.cbom_spec))
+            .unwrap_or_default(),
         generated_at,
         files_scanned: result.files_scanned,
         files_skipped: result.files_skipped,
@@ -338,8 +342,15 @@ fn load_ignore(
 }
 
 fn run_tls(args: &TlsArgs) -> ExitCode {
-    if args.format.contains(&Format::Sarif) {
-        return usage("the sarif format is available only for `scan`; use md, json, csv or svg");
+    if let Some(f) = args
+        .format
+        .iter()
+        .find(|f| matches!(f, Format::Sarif | Format::Cbom))
+    {
+        return usage(format!(
+            "the {} format is available only for `scan`; use md, json, csv or svg",
+            f.as_str()
+        ));
     }
     let lang = Lang::resolve(args.lang);
     let m = messages(lang);

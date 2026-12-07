@@ -8,6 +8,7 @@
 //! | `scan`  | `report.md`    | `findings.json` | `findings.csv`         | (not offered)  |
 //! | `tls`   | `tls-report.md`| `tls.json`      | `tls-measurements.csv` | `readiness.svg`|
 
+pub mod cbom;
 pub mod csv;
 pub mod json;
 pub mod md;
@@ -37,6 +38,27 @@ pub enum Format {
     Svg,
     /// SARIF 2.1.0 for code scanning (scan only).
     Sarif,
+    /// CycloneDX cryptography bill of materials (scan only).
+    Cbom,
+}
+
+/// CycloneDX version of the CBOM, selectable with `--cbom-spec`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, clap::ValueEnum)]
+pub enum CbomSpec {
+    #[default]
+    #[value(name = "1.6")]
+    V1_6,
+    #[value(name = "1.7")]
+    V1_7,
+}
+
+impl CbomSpec {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CbomSpec::V1_6 => "1.6",
+            CbomSpec::V1_7 => "1.7",
+        }
+    }
 }
 
 impl Format {
@@ -47,6 +69,7 @@ impl Format {
             Format::Csv => "csv",
             Format::Svg => "svg",
             Format::Sarif => "sarif",
+            Format::Cbom => "cbom",
         }
     }
 }
@@ -57,6 +80,7 @@ pub mod files {
     pub const SCAN_JSON: &str = "findings.json";
     pub const SCAN_CSV: &str = "findings.csv";
     pub const SCAN_SARIF: &str = "findings.sarif";
+    pub const SCAN_CBOM: &str = "cbom.cdx.json";
     pub const TLS_MD: &str = "tls-report.md";
     pub const TLS_JSON: &str = "tls.json";
     pub const TLS_CSV: &str = "tls-measurements.csv";
@@ -81,6 +105,8 @@ pub struct ScanReport<'a> {
     /// Scan root relative to its repository root (`/` separators; empty at
     /// the repository root or outside a repository). Prefixes SARIF URIs.
     pub path_in_repository: &'a str,
+    /// CycloneDX version of the CBOM.
+    pub cbom_spec: CbomSpec,
     pub generated_at: String,
     pub files_scanned: usize,
     pub files_skipped: usize,
@@ -244,6 +270,7 @@ pub fn write_scan(
                 &sarif::scan(r, r.path_in_repository),
                 &mut written,
             )?,
+            Format::Cbom => write(out, files::SCAN_CBOM, &cbom::scan(r), &mut written)?,
             Format::Svg => {}
         }
     }
@@ -270,7 +297,7 @@ pub fn write_tls(
                 &mut written,
             )?,
             Format::Svg => write(out, files::TLS_SVG, &svg::readiness(r, lang), &mut written)?,
-            Format::Sarif => {}
+            Format::Sarif | Format::Cbom => {}
         }
     }
     Ok(written)

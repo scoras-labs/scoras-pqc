@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use scoras_pqc::i18n::Lang;
 use scoras_pqc::model::Severity;
-use scoras_pqc::output::Format;
+use scoras_pqc::output::{CbomSpec, Format};
 
 const ABOUT: &str = "Scoras PQC: cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by Scoras Digital.";
 
@@ -87,9 +87,13 @@ pub struct ScanArgs {
     #[arg(long, value_name = "DIR")]
     pub out: Option<PathBuf>,
 
-    /// Comma-separated output formats: md, json, csv [default: md,json].
+    /// Comma-separated output formats: md, json, csv, sarif, cbom [default: md,json].
     #[arg(long, value_name = "LIST", value_delimiter = ',')]
     pub format: Option<Vec<Format>>,
+
+    /// CycloneDX version of the CBOM (`--format cbom`) [default: 1.6].
+    #[arg(long, value_name = "VERSION")]
+    pub cbom_spec: Option<CbomSpec>,
 
     /// Exit with code 1 when a finding at or above this severity remains in
     /// production code.

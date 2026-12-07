@@ -25,7 +25,7 @@ trap cleanup EXIT
 cargo build --locked --quiet --bin scoras-pqc --example tls_test_server
 bin="$target/debug/scoras-pqc"
 
-"$bin" scan --root examples/demo-app --out "$out" --format md,json,csv,sarif -q
+"$bin" scan --root examples/demo-app --out "$out" --format md,json,csv,sarif,cbom -q
 
 "$target/debug/examples/tls_test_server" --dir "$tmp" \
   --pq-port "$pq_port" --classic-port "$classic_port" >/dev/null &

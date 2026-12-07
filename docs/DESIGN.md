@@ -31,7 +31,7 @@ does not do. For the implementation (pipelines, modules, data model) see
 | `scoras-pqc tls` | v0.1 |
 | `scoras-pqc version` | v0.1 |
 | `--format sarif` for `scan` | v0.2 |
-| `--format cbom` for `scan` | Planned, v0.2 |
+| `--format cbom` for `scan` | v0.2 |
 | `scoras-pqc report --in DIR` (merge scan and tls) | Planned, v0.2 |
 
 ## Output formats
@@ -42,9 +42,10 @@ does not do. For the implementation (pipelines, modules, data model) see
 - **SVG**: readiness chart per category for `tls`.
 - **SARIF 2.1.0**: code scanning (`findings.sarif`), validated against the
   official schema in CI.
-- **CBOM, CycloneDX** (planned): a cryptography bill of materials listing each
-  cryptographic asset (algorithm, use, location). Must validate against the
-  CycloneDX schema; `docs/CBOM.md` will describe the mapping first.
+- **CBOM, CycloneDX 1.6 or 1.7**: a cryptography bill of materials listing
+  each cryptographic asset (algorithm, protocol, key material) with where it
+  was found (`cbom.cdx.json`). Validated against the official schemas in CI;
+  [CBOM.md](CBOM.md) describes the mapping.
 
 ## Prioritization
 
@@ -70,9 +71,9 @@ note is in [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md).
   expiring certificate, a closed port, an untrusted CA and a non-resolving host
   (`tests/tls_local.rs`). No external network.
 - Generated documentation checked for drift (`tests/docs_sync.rs`).
-- JSON reports validated against `schemas/`, and SARIF against the official
-  SARIF 2.1.0 schema (`tests/json_schema.rs`, `tests/sarif.rs`). Planned with
-  CBOM: validation against the CycloneDX schema.
+- JSON reports validated against `schemas/`, SARIF against the official
+  SARIF 2.1.0 schema and the CBOM against the official CycloneDX 1.6 and 1.7
+  schemas (`tests/json_schema.rs`, `tests/sarif.rs`, `tests/cbom.rs`).
 
 ## Out of scope
 

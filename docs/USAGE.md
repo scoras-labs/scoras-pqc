@@ -34,7 +34,8 @@ help.
 ## `scan`: inventory a source tree
 
 ```text
-scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
+scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--cbom-spec 1.6|1.7]
+                [--fail-on LEVEL]
                 [--fail-on-all-contexts] [--ignore FILE | --no-ignore]
                 [--no-gitignore] [--no-config] [--baseline FILE]
                 [--write-baseline FILE] [--lang en|pt] [--summary | -q]
@@ -44,7 +45,8 @@ scoras-pqc scan [--root DIR] [--out DIR] [--format LIST] [--fail-on LEVEL]
 |---|---|---|
 | `--root DIR` | `.` | Directory to scan. Never modified. |
 | `--out DIR` | `report` | Where reports are written. Created if missing. If it lies inside the root, it is skipped by the scan. |
-| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`, `sarif`. (`svg` is only for `tls`.) |
+| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`, `sarif`, `cbom`. (`svg` is only for `tls`.) |
+| `--cbom-spec VERSION` | `1.6` | CycloneDX version of the CBOM: `1.6` or `1.7` (see [CBOM.md](CBOM.md)). |
 | `--fail-on LEVEL` | none | `high`, `medium` or `low`: exit with code 1 when a finding at or above that severity remains in production code after the ignore file (see [Contexts](#contexts)). |
 | `--fail-on-all-contexts` | off | Let findings in test, vendored, generated, documentation and example code count for `--fail-on` too. |
 | `--ignore FILE` | `<root>/.pqcignore` or `<root>/.scoras-pqcignore` if present | Ignore file to apply. A missing explicit file is an error, and so is having both default names at the root. |
@@ -149,7 +151,7 @@ scoras-pqc tls [HOST...] [--hosts CSV] [--out DIR] [--format LIST] [--rounds N]
 | `HOST...` | | Targets: `example.com`, `example.com:8443`, `[2001:db8::1]:443`, a bare IPv6 address, or a URL (`https://example.com/path`; scheme and path are dropped). |
 | `--hosts CSV` | | File with columns `host,category[,port]`. A header row and `#` comments are allowed; invalid lines are skipped with a warning. |
 | `--out DIR` | `report` | Where reports are written. |
-| `--format LIST` | `md,json,svg` | Comma-separated: `md`, `json`, `csv`, `svg`. (`sarif` is only for `scan`.) |
+| `--format LIST` | `md,json,svg` | Comma-separated: `md`, `json`, `csv`, `svg`. (`sarif` and `cbom` are only for `scan`.) |
 | `--rounds N` | `2` | Full handshakes per endpoint (1 to 10). |
 | `--concurrency N` | `8` | Endpoints probed in parallel (1 to 256). |
 | `--timeout SECS` | `10` | Per-handshake timeout, including DNS and TCP (1 to 120). |
@@ -223,6 +225,7 @@ Pattern-based detection with false positives; not a certification or audit.
 | `report.md` | `scan` | Summary by severity and category, cryptographic inventory, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
 | `findings.sarif` | `scan` | SARIF 2.1.0 for code scanning (see [SARIF](#sarif-for-code-scanning)). |
+| `cbom.cdx.json` | `scan` | CycloneDX 1.6 (or 1.7) cryptography bill of materials: each cryptographic asset with where it was found. Field mapping in [CBOM.md](CBOM.md). |
 | `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint,usage`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
@@ -327,6 +330,7 @@ arguments take precedence over the file, and the file over the defaults;
 fail_on = "high"                 # high, medium or low (--fail-on)
 fail_on_all_contexts = false     # --fail-on-all-contexts
 format = ["md", "json", "csv"]   # --format
+cbom_spec = "1.7"                # --cbom-spec
 out = "build/pqc-report"         # --out, relative to this file
 lang = "pt"                      # --lang
 ignore_file = "config/pqc.ignore" # --ignore, relative to this file
@@ -479,7 +483,7 @@ titles and remediations in JSON are always in English.
 | `0` | Success. No finding at or above `--fail-on` (in production code, for `scan`), or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level (in production code, for `scan`, unless `--fail-on-all-contexts`). |
 | `2` | Execution failure: missing or unreadable root, ignore file, host list or `--ca`; reports could not be written; or no TLS endpoint could be reached (the reports are still written). |
-| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, `sarif` with `tls`, or `tls` without a target. |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan`, `sarif` or `cbom` with `tls`, or `tls` without a target. |
 
 A run that both fails to execute and meets `--fail-on` exits with `2`: an
 incomplete run must never look like a clean policy result. `--help` and

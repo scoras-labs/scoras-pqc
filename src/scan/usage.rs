@@ -75,7 +75,7 @@ const NON_SECURITY: &[&str] = &[
 
 /// Lowercase words of a line: identifiers split at non-alphanumerics and
 /// camelCase boundaries (`ETagValue` gives `etag`, `value`).
-fn words(line: &str) -> Vec<String> {
+pub(crate) fn words(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     for ident in line
         .split(|c: char| !c.is_ascii_alphanumeric())

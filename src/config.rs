@@ -25,7 +25,7 @@ use serde::Deserialize;
 use crate::cli::FailOn;
 use scoras_pqc::i18n::Lang;
 use scoras_pqc::model::Context;
-use scoras_pqc::output::Format;
+use scoras_pqc::output::{CbomSpec, Format};
 
 pub const FILE_NAME: &str = ".scoras-pqc.toml";
 
@@ -56,6 +56,7 @@ struct ScanToml {
     fail_on: Option<String>,
     fail_on_all_contexts: Option<bool>,
     format: Option<Vec<String>>,
+    cbom_spec: Option<String>,
     out: Option<String>,
     lang: Option<String>,
     ignore_file: Option<String>,
@@ -76,6 +77,7 @@ pub struct Config {
     pub fail_on: Option<FailOn>,
     pub fail_on_all_contexts: Option<bool>,
     pub format: Option<Vec<Format>>,
+    pub cbom_spec: Option<CbomSpec>,
     pub out: Option<PathBuf>,
     pub lang: Option<Lang>,
     pub ignore_file: Option<PathBuf>,
@@ -150,6 +152,9 @@ pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
     }
     if let Some(v) = s.lang {
         c.lang = Some(value_enum::<Lang>("lang", &v)?);
+    }
+    if let Some(v) = s.cbom_spec {
+        c.cbom_spec = Some(value_enum::<CbomSpec>("cbom_spec", &v)?);
     }
     if let Some(v) = s.out {
         c.out = Some(project_path(dir, "out", &v)?);
@@ -246,7 +251,8 @@ mod tests {
 [scan]
 fail_on = "medium"
 fail_on_all_contexts = true
-format = ["md", "json", "csv"]
+format = ["md", "json", "csv", "cbom"]
+cbom_spec = "1.7"
 out = "build/pqc"
 lang = "pt"
 ignore_file = "config/pqc.ignore"
@@ -262,7 +268,11 @@ production = ["src/examples_runtime/**"]
         let c = parse(text, &d).unwrap();
         assert_eq!(c.fail_on, Some(FailOn::Medium));
         assert_eq!(c.fail_on_all_contexts, Some(true));
-        assert_eq!(c.format, Some(vec![Format::Md, Format::Json, Format::Csv]));
+        assert_eq!(
+            c.format,
+            Some(vec![Format::Md, Format::Json, Format::Csv, Format::Cbom])
+        );
+        assert_eq!(c.cbom_spec, Some(CbomSpec::V1_7));
         assert_eq!(c.out, Some(d.join("build/pqc")));
         assert_eq!(c.lang, Some(Lang::Pt));
         assert_eq!(c.ignore_file, Some(d.join("config/pqc.ignore")));
@@ -301,6 +311,7 @@ production = ["src/examples_runtime/**"]
             ("[scan]\nformat = [\"svg\"]\n", "only for `tls`"),
             ("[scan]\nformat = []\n", "empty"),
             ("[scan]\nlang = \"fr\"\n", "lang: invalid value"),
+            ("[scan]\ncbom_spec = \"1.5\"\n", "cbom_spec: invalid value"),
             ("[scan]\ncolour = true\n", "unknown field"),
             ("[report]\nx = 1\n", "unknown field"),
             (
