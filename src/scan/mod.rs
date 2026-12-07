@@ -7,6 +7,7 @@
 
 pub mod ast;
 pub mod cfg_test;
+pub mod conf;
 pub mod file_rules;
 pub mod keyfile;
 pub mod redact;
@@ -267,6 +268,14 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     if keyfile::may_hold_keys(c.kind, text) {
         let mut found = out.split_off(first);
         keyfile::merge_embedded(c, text, context, &mut found);
+        out.append(&mut found);
+    }
+    // TLS directives of server configuration (nginx, Apache httpd,
+    // HAProxy): what the directive decides takes over the patterns on its
+    // lines.
+    if c.kind == FileKind::Config && conf::may_configure_tls(text) {
+        let mut found = out.split_off(first);
+        conf::merge(c, text, context, &mut found);
         out.append(&mut found);
     }
     // Whole-file heuristics are about claims in application code; test code

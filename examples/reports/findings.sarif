@@ -35,7 +35,17 @@
           "properties": {
             "category": "quantum-vulnerable",
             "classical_status": "acceptable",
-            "confidence": "medium",
+            "confidence": "high",
+            "config": {
+              "directive": "ssl_ecdh_curve",
+              "groups": [
+                "X25519",
+                "prime256v1"
+              ],
+              "hybrid": false,
+              "scope": "server (listen 443)",
+              "software": "nginx"
+            },
             "context": "production",
             "quantum_status": "vulnerable",
             "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
@@ -289,7 +299,17 @@
           },
           "properties": {
             "category": "tls-config",
-            "confidence": "medium",
+            "confidence": "high",
+            "config": {
+              "directive": "ssl_ecdh_curve",
+              "groups": [
+                "X25519",
+                "prime256v1"
+              ],
+              "hybrid": false,
+              "scope": "server (listen 443)",
+              "software": "nginx"
+            },
             "context": "production",
             "quantum_status": "vulnerable",
             "replacement": "X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH)",
@@ -387,7 +407,17 @@
           "properties": {
             "category": "tls-config",
             "classical_status": "deprecated",
-            "confidence": "medium",
+            "confidence": "high",
+            "config": {
+              "directive": "ssl_protocols",
+              "protocols": [
+                "TLSv1.0",
+                "TLSv1.1",
+                "TLSv1.2"
+              ],
+              "scope": "server (listen 443)",
+              "software": "nginx"
+            },
             "context": "production",
             "replacement": "TLS 1.3 (TLS 1.2 at minimum)",
             "severity": "medium"
@@ -481,7 +511,18 @@
           "properties": {
             "category": "pqc-signal",
             "classical_status": "acceptable",
-            "confidence": "medium",
+            "confidence": "high",
+            "config": {
+              "directive": "ssl_ecdh_curve",
+              "groups": [
+                "X25519MLKEM768",
+                "X25519",
+                "prime256v1"
+              ],
+              "hybrid": true,
+              "scope": "server (listen 443)",
+              "software": "nginx"
+            },
             "context": "production",
             "quantum_status": "hybrid",
             "severity": "info"

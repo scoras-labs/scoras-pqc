@@ -159,6 +159,14 @@ const CONFIG_NAMES: &[&str] = &[
     "ssh_config",
 ];
 
+/// Template extensions: `nginx.conf.j2` is read as the configuration file it
+/// renders, when the name without the extension is one.
+const TEMPLATE_EXTS: &[&str] = &["j2", "jinja", "jinja2", "tmpl", "tpl", "template", "erb"];
+
+/// Directories of web server site configurations, whose files often have no
+/// extension (`sites-available/default`).
+const SITE_DIRS: &[&str] = &["sites-available", "sites-enabled"];
+
 /// Key and certificate extensions, read by the key parsers (see
 /// [`crate::keys`]) instead of the line rules.
 const KEY_EXTS: &[&str] = &[
@@ -225,6 +233,16 @@ pub struct Candidate {
 
 /// Classify a file by name and extension. `None` means "not scanned".
 pub fn classify(path: &Path) -> Option<FileKind> {
+    by_name(path).or_else(|| {
+        // Any other file of a site directory (`default`, `example.org`).
+        let parent = path.parent()?.file_name()?.to_str()?.to_ascii_lowercase();
+        SITE_DIRS
+            .contains(&parent.as_str())
+            .then_some(FileKind::Config)
+    })
+}
+
+fn by_name(path: &Path) -> Option<FileKind> {
     let name = path.file_name()?.to_str()?.to_ascii_lowercase();
     if CODE_NAMES.contains(&name.as_str()) {
         return Some(FileKind::Code);
@@ -236,6 +254,9 @@ pub fn classify(path: &Path) -> Option<FileKind> {
         return Some(FileKind::Keys);
     }
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    if TEMPLATE_EXTS.contains(&ext.as_str()) {
+        return by_name(&path.with_extension("")).filter(|k| *k == FileKind::Config);
+    }
     if CODE_EXTS.contains(&ext.as_str()) {
         Some(FileKind::Code)
     } else if CONFIG_EXTS.contains(&ext.as_str()) {
@@ -513,6 +534,30 @@ mod tests {
         assert_eq!(classify(Path::new("a/b.py")), Some(FileKind::Code));
         assert_eq!(classify(Path::new("a/Dockerfile")), Some(FileKind::Code));
         assert_eq!(classify(Path::new("nginx.conf")), Some(FileKind::Config));
+        // Site files without an extension, and configuration templates.
+        assert_eq!(
+            classify(Path::new("nginx/sites-available/default")),
+            Some(FileKind::Config)
+        );
+        assert_eq!(
+            classify(Path::new("apache2/sites-enabled/example.org")),
+            Some(FileKind::Config)
+        );
+        assert_eq!(classify(Path::new("bin/run")), None);
+        assert_eq!(
+            classify(Path::new("roles/web/templates/nginx.conf.j2")),
+            Some(FileKind::Config)
+        );
+        assert_eq!(
+            classify(Path::new("haproxy.cfg.tmpl")),
+            Some(FileKind::Config)
+        );
+        assert_eq!(classify(Path::new("a/.env.j2")), Some(FileKind::Config));
+        // Templates of code, keys and pages are not configuration.
+        assert_eq!(classify(Path::new("app.py.j2")), None);
+        assert_eq!(classify(Path::new("key.pem.j2")), None);
+        assert_eq!(classify(Path::new("page.html.tpl")), None);
+        assert_eq!(classify(Path::new("x.tpl")), None);
         assert_eq!(classify(Path::new(".env")), Some(FileKind::Config));
         assert_eq!(classify(Path::new("certs/ca.PEM")), Some(FileKind::Keys));
         assert_eq!(classify(Path::new("keys/jwks.jwks")), Some(FileKind::Keys));

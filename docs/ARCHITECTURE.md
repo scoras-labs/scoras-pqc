@@ -44,7 +44,7 @@ flowchart TB
     main --> ignore["ignore.rs<br/>.pqcignore"]
     main --> output
     subgraph lib["library crate scoras_pqc"]
-        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees) · keyfile.rs"]
+        scan["scan/<br/>mod.rs · walk.rs · rules.rs<br/>file_rules.rs · redact.rs<br/>ast/ (syntax trees) · keyfile.rs<br/>conf/ (server configuration)"]
         keys["keys/<br/>pem.rs · der.rs · jwk.rs<br/>ssh.rs · oid.rs"]
         certcmd["cert.rs<br/>the cert command"]
         tls["tls/<br/>mod.rs · targets.rs<br/>probe.rs · cert.rs"]
@@ -89,6 +89,7 @@ flowchart TB
 | `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
 | `keys/` | Parsing of keys and certificates: PEM blocks wherever they sit (`pem.rs`), X.509, PKCS #10, SubjectPublicKeyInfo, PKCS #1, PKCS #8 and SEC 1 (`der.rs`, through x509-parser), JSON Web Keys (`jwk.rs`), OpenSSH keys (`ssh.rs`) and OID names (`oid.rs`). It gives the algorithm, size or curve, signature, subject and expiry; of a private key only the type. |
 | `scan/keyfile.rs` | Findings from parsed keys and certificates: key files read by the parsers only, keys written into code and configuration merged with the pattern findings of their lines. |
+| `scan/conf/` | Parsers for the TLS directives of server configuration: nginx (`nginx.rs`), Apache httpd (`apache.rs`) and HAProxy (`haproxy.rs`), with the OpenSSL syntax they share in `openssl.rs` (protocol names, group lists, cipher strings, `SSL_CONF` commands). Each directive says which protocol versions, groups and broken ciphers it leaves enabled, and takes over the pattern findings of the same subject on its lines. |
 | `cert.rs` | The `cert` command: reads the files given (any name, or standard input), parses them through `scan/keyfile.rs` and returns each key or certificate with its finding, fingerprinted as `scan` does. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
@@ -246,6 +247,15 @@ from `pattern` to `parsed`; it takes over that finding, and the pattern
 findings on the base64 lines of the block are dropped. Of a private key the
 parsers read only the algorithm identifier, the curve, and the size of the
 public modulus or prime; no key value is stored or printed.
+
+Server configuration (nginx, Apache httpd, HAProxy) goes through
+`scan/conf/` after the line rules. Each parser reads its format's structure
+(nginx blocks, Apache containers and continuations, HAProxy sections) and
+turns the TLS directives whose value the file holds into settings: the
+protocol versions left enabled, the groups allowed, the broken ciphers
+turned on. A setting replaces the pattern findings of the same subject on
+the directive's lines and gives its own, with the line as evidence, so a
+finding that moves from `pattern` to `parsed` keeps its fingerprint.
 
 ## The `tls` pipeline
 

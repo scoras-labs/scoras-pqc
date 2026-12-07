@@ -278,10 +278,12 @@ fn scan_report_with_every_optional_field_matches() {
              c = hashlib.md5(z).hexdigest()  # {mark}\n"
         ),
     );
+    // Server configuration read by its parser: directive, scope, protocols,
+    // groups.
     write(
         &root,
         "conf/nginx.conf",
-        "ssl_ecdh_curve X25519MLKEM768:X25519;\n",
+        "http {\n  ssl_ecdh_curve X25519MLKEM768:X25519;\n  server {\n    server_name example.com;\n    ssl_protocols TLSv1.1 TLSv1.2;\n  }\n}\n",
     );
     write(
         &root,
@@ -314,6 +316,10 @@ fn scan_report_with_every_optional_field_matches() {
             .iter()
             .any(|f| f["certificate"]["issuer"] == "CN=example.com")
     );
+    assert!(findings.iter().any(|f| f["config"]["hybrid"] == true));
+    assert!(findings.iter().any(|f| {
+        f["config"]["scope"] == "server example.com" && f["config"]["protocols"][0] == "TLSv1.1"
+    }));
     let statuses: BTreeSet<&str> = first["suppressions"]
         .as_array()
         .unwrap()

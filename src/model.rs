@@ -146,8 +146,9 @@ pub enum Detection {
     /// A call to a known cryptographic API, found in the syntax tree of a
     /// supported language and resolved through the file's imports.
     Ast,
-    /// A key or certificate read by a parser for its format (X.509,
-    /// PKCS #8, JSON Web Key, OpenSSH).
+    /// Read by a parser for its format: a key or certificate (X.509,
+    /// PKCS #8, JSON Web Key, OpenSSH) or a server configuration directive
+    /// (nginx, Apache httpd, HAProxy).
     Parsed,
     /// A live TLS handshake.
     Network,
@@ -428,6 +429,29 @@ pub struct Certificate {
     pub signature_algorithm: Option<String>,
 }
 
+/// A TLS setting read from a server configuration file by a parser for its
+/// format: which directive, where, and what it leaves enabled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfigSetting {
+    /// The software the file configures: `nginx`, `apache` or `haproxy`.
+    pub software: String,
+    /// The directive as written (`ssl_protocols`, `SSLProtocol`, `bind`).
+    pub directive: String,
+    /// The block it is written in (`server example.com`, `VirtualHost
+    /// *:443`, `frontend web`); absent at the top level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    /// The protocol versions the directive leaves enabled, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protocols: Vec<String>,
+    /// The key-exchange groups it allows, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// Whether those groups include a hybrid or post-quantum one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hybrid: Option<bool>,
+}
+
 /// One finding, from either the static scan or the TLS probe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
@@ -480,6 +504,9 @@ pub struct Finding {
     /// Certificates and requests read from a file: their names and validity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate: Option<Certificate>,
+    /// Server configuration read by a parser: the setting behind the finding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<ConfigSetting>,
 }
 
 impl Finding {
@@ -507,6 +534,7 @@ impl Finding {
             fingerprint: String::new(),
             usage: None,
             certificate: None,
+            config: None,
         }
     }
 
