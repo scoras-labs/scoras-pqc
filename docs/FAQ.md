@@ -128,6 +128,9 @@ of public places.
 ### Does Scoras PQC send any data anywhere?
 
 No. There is no telemetry, no update check and no network access in `scan`.
+CI checks this on every change: `scan` runs under a system-call trace that must
+show no network socket, and inside a network namespace with no interfaces, where
+it must produce the same findings.
 
 ### Is it safe to let an AI coding agent run it?
 

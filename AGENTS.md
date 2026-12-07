@@ -15,7 +15,9 @@ scanner by Scoras Digital. Primary language: **Rust**.
    and advises; it does not implement crypto.
 2. **`scan` is read-only.** Never modify, move, or delete files in the target.
 3. **`scan` is offline.** No network access. Only `tls` opens a connection, and
-   only to the hosts given, handshake only, sending no data.
+   only to the hosts given, handshake only, sending no data. **Zero telemetry:**
+   no command reports usage, checks for updates or contacts any other server.
+   `tests/offline.rs` and the `offline` CI job enforce this; keep them green.
 4. **No external runtime dependency.** Nothing that requires Python or OpenSSL
    installed on the user's machine. One static binary. Prefer a `musl` target so
    it runs on any Linux distribution.

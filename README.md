@@ -65,8 +65,9 @@ It is a scanner, not a cryptographic library: it never implements, changes or
 | | |
 |---|---|
 | **Read-only** | `scan` never modifies, moves or deletes a file in the target. |
-| **Offline** | `scan` never opens a network connection. |
+| **Offline** | `scan` never opens a network connection. CI proves it on every change: a syscall trace shows no network socket, and a run in a network namespace with no interfaces gives the same findings. |
 | **Handshake only** | `tls` connects only to the hosts you give it, completes the TLS handshake and sends no application data. |
+| **No telemetry** | No command reports usage, checks for updates or contacts any server other than the `tls` targets you name. |
 | **Secrets redacted** | Reports show the file and line of a secret, never its value: not in Markdown, JSON, CSV or the terminal. |
 | **No cryptography written** | Built on audited libraries: rustls with the aws-lc-rs provider. No primitive is implemented here. |
 | **One binary** | No Python, no OpenSSL, no runtime to install. Static `musl` builds run on any Linux distribution. |

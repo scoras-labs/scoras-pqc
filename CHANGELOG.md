@@ -8,6 +8,15 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Added
+
+- Proof that `scan` is offline, in `tests/offline.rs` and a new `offline` CI
+  job: the modules on the scan path reference no network API, a system-call
+  trace shows no IPv4 or IPv6 socket (with a TLS probe as positive control), and
+  a run inside a network namespace with no interfaces gives the same findings.
+- The zero-telemetry principle is written into `AGENTS.md` and the README
+  guarantees.
+
 ### Security
 
 - `unsafe` code is forbidden in the crate (`#![forbid(unsafe_code)]`, and

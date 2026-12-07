@@ -89,6 +89,33 @@ jobs:
           "$bin" scan --root examples/demo-app --out "$RUNNER_TEMP/demo" --format json -q
           grep -q '"schema_version": 1' "$RUNNER_TEMP/demo/findings.json"
 
+  offline:
+    name: scan is offline (syscall trace and network namespace)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sudo apt-get update && sudo apt-get install -y strace
+      # Static check, syscall trace with a positive control, and (when the
+      # runner allows unprivileged user namespaces) the namespace check.
+      - run: cargo test --locked --test offline -- --nocapture
+      - run: cargo build --release --locked
+      - name: Same findings inside a network namespace with no interfaces
+        run: |
+          set -euo pipefail
+          bin=target/release/scoras-pqc
+          "$bin" scan --root examples/demo-app --out "$RUNNER_TEMP/online" --format json -q
+          sudo unshare --net -- "$bin" scan --root examples/demo-app --out "$RUNNER_TEMP/offline" --format json -q
+          jq -S .findings "$RUNNER_TEMP/online/findings.json" > "$RUNNER_TEMP/online.json"
+          sudo jq -S .findings "$RUNNER_TEMP/offline/findings.json" > "$RUNNER_TEMP/offline.json"
+          test "$(jq length "$RUNNER_TEMP/online.json")" -gt 0
+          diff "$RUNNER_TEMP/online.json" "$RUNNER_TEMP/offline.json"
+
   dogfood:
     name: scan this repository
     runs-on: ubuntu-latest

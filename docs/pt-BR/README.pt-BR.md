@@ -65,8 +65,9 @@ com prioridade de migração, recomendação e a referência do NIST.
 | | |
 |---|---|
 | **Só leitura** | O `scan` nunca altera, move ou apaga arquivos do alvo. |
-| **Offline** | O `scan` nunca abre conexão de rede. |
+| **Offline** | O `scan` nunca abre conexão de rede. O CI comprova isso a cada mudança: um trace de chamadas de sistema não mostra nenhum socket de rede, e uma execução num namespace de rede sem interfaces dá os mesmos achados. |
 | **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. |
+| **Sem telemetria** | Nenhum comando relata uso, procura atualizações ou contata qualquer servidor além dos alvos que você passar ao `tls`. |
 | **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, nunca o valor. |
 | **Nenhuma criptografia escrita** | Usa bibliotecas auditadas: rustls com o provedor aws-lc-rs. |
 | **Um binário** | Sem Python, sem OpenSSL, sem runtime para instalar. O build estático `musl` roda em qualquer distribuição Linux. |
