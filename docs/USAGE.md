@@ -105,6 +105,12 @@ nothing and is not reported.
 - Paths matched by ignore-file globs: counted as *excluded* and never read.
 - Baseline files (JSON whose `kind` is `scoras-pqc-baseline`): they name
   rules and would match them.
+- Dependency lockfiles: `package-lock.json`, `npm-shrinkwrap.json`,
+  `pnpm-lock.yaml`, `packages.lock.json`, `conda-lock.yml`, and those whose
+  extension is not read at all (`Cargo.lock`, `yarn.lock`, `poetry.lock`,
+  `uv.lock`, `go.sum`). A lockfile lists packages by name, version and
+  digest: a package named after an algorithm is not a use of it. The
+  manifests (`package.json`, `pyproject.toml`, `Cargo.toml`) are read.
 - Inside a Git repository, what `.gitignore` files exclude, at every level and
   in parent directories up to the repository root, as Git applies them.
   Global excludes (`core.excludesFile`) and `.git/info/exclude` are not used,
