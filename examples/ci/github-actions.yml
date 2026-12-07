@@ -1,7 +1,7 @@
 # Scoras PQC on GitHub Actions.
 # Copy to .github/workflows/scoras-pqc.yml in your repository.
 #
-# Pin the version you have reviewed (here v0.1.0). For stronger supply-chain
+# Pin the version you have reviewed (here v0.2.0). For stronger supply-chain
 # guarantees, pin third-party actions by commit SHA as well.
 name: post-quantum readiness
 
@@ -20,7 +20,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     env:
-      SCORAS_PQC_VERSION: "0.1.0"
+      SCORAS_PQC_VERSION: "0.2.0"
       SCORAS_PQC_TARGET: x86_64-unknown-linux-musl
     steps:
       - uses: actions/checkout@v4

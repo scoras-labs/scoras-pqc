@@ -1,6 +1,6 @@
 [package]
 name = "scoras-pqc"
-version = "0.1.0-rc.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints. One static Rust binary, by Scoras Digital."

@@ -105,7 +105,7 @@ Try it on the bundled demo project:
 
 ```text
 $ scoras-pqc scan --root examples/demo-app --out report --summary
-Scoras PQC 0.1.0 · scan examples/demo-app
+Scoras PQC 0.2.0 · scan examples/demo-app
 Summary
   15 finding(s): high 8, medium 5, low 1, info 1
   14 in production code; 1 outside it (test, vendored, generated, documentation, example), not gated by default

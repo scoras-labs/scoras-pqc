@@ -3,7 +3,7 @@
   "kind": "scan",
   "tool": {
     "name": "Scoras PQC",
-    "version": "0.1.0-rc.1",
+    "version": "0.2.0",
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },

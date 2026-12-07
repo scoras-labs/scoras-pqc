@@ -4,7 +4,7 @@ scoras-pqc:
   stage: test
   image: alpine:3.20
   variables:
-    SCORAS_PQC_VERSION: "0.1.0"
+    SCORAS_PQC_VERSION: "0.2.0"
     SCORAS_PQC_TARGET: x86_64-unknown-linux-musl
   before_script:
     - apk add --no-cache curl

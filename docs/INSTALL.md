@@ -31,12 +31,12 @@ these archives, plus a `SHA256SUMS` file:
 | macOS Intel | `scoras-pqc-<version>-x86_64-apple-darwin.tar.gz` | |
 | Windows x86_64 | `scoras-pqc-<version>-x86_64-pc-windows-msvc.zip` | Windows 10, 11, Server 2016+ |
 
-In the commands below, replace `0.1.0` with the release you want.
+In the commands below, replace `0.2.0` with the release you want.
 
 ### Linux
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 TARGET=x86_64-unknown-linux-musl        # or aarch64-unknown-linux-musl
 curl -fsSLO "https://github.com/scoras-labs/scoras-pqc/releases/download/v${VERSION}/scoras-pqc-${VERSION}-${TARGET}.tar.gz"
 tar -xzf "scoras-pqc-${VERSION}-${TARGET}.tar.gz"
@@ -47,7 +47,7 @@ scoras-pqc version
 ### macOS
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 TARGET=aarch64-apple-darwin             # or x86_64-apple-darwin on Intel Macs
 curl -fsSLO "https://github.com/scoras-labs/scoras-pqc/releases/download/v${VERSION}/scoras-pqc-${VERSION}-${TARGET}.tar.gz"
 tar -xzf "scoras-pqc-${VERSION}-${TARGET}.tar.gz"
@@ -65,7 +65,7 @@ a browser, remove the quarantine attribute after verifying the checksum:
 In PowerShell:
 
 ```powershell
-$Version = "0.1.0"
+$Version = "0.2.0"
 $Target  = "x86_64-pc-windows-msvc"
 $Name    = "scoras-pqc-$Version-$Target"
 Invoke-WebRequest "https://github.com/scoras-labs/scoras-pqc/releases/download/v$Version/$Name.zip" -OutFile "$Name.zip"
@@ -89,7 +89,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS      # macOS
 ```
 
 ```powershell
-(Get-FileHash .\scoras-pqc-0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
+(Get-FileHash .\scoras-pqc-0.2.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
 # compare with the matching line in SHA256SUMS
 ```
 
@@ -103,7 +103,7 @@ TLS backend, aws-lc-rs, compiles AWS-LC from source). Then:
 cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 
 # A specific release
-cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.1.0
+cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.2.0
 
 # Or from a clone
 git clone https://github.com/scoras-labs/scoras-pqc

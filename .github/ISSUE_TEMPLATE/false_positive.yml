@@ -45,4 +45,4 @@ body:
     id: version
     attributes:
       label: Version
-      placeholder: Scoras PQC 0.1.0
+      placeholder: Scoras PQC 0.2.0

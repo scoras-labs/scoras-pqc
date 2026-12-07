@@ -8,6 +8,8 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
 - Syntax-tree detection for Python (tree-sitter). Calls to `cryptography`,
@@ -202,10 +204,14 @@ is removed or its meaning changes.
   `unsafe_code = "forbid"` for tests and examples).
 - CI also runs `cargo audit --deny warnings` against the RustSec advisory
   database, alongside `cargo-deny`.
+- serde_json updated to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+  Neither affected Scoras PQC: both need serde_json's `raw_value` feature,
+  which is not enabled.
 
-## [0.1.0] - Unreleased
+## 0.1.0 - not released
 
-First release.
+0.1.0 was not published on its own. A release candidate, 0.1.0-rc.1, was
+built for internal testing; everything below ships in 0.2.0.
 
 ### Added
 
@@ -243,5 +249,5 @@ First release.
   snippet) and CI recipes for GitHub Actions, GitLab CI, Azure Pipelines and
   pre-commit.
 
-[Unreleased]: https://github.com/scoras-labs/scoras-pqc/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/scoras-labs/scoras-pqc/releases/tag/v0.1.0
+[Unreleased]: https://github.com/scoras-labs/scoras-pqc/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/scoras-labs/scoras-pqc/releases/tag/v0.2.0
