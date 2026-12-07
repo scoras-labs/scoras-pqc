@@ -20,7 +20,7 @@ Um único binário Rust estático: só leitura, offline, alinhado ao NIST FIPS 2
 [Regras](REGRAS.md) ·
 [NIST](../NIST.md) ·
 [Agentes de IA](../AI-AGENTS.md) ·
-[LGPD e CMN](BRASIL-LGPD.md)
+[LGPD, CMN e ICP-Brasil](BRASIL-LGPD.md)
 
 </div>
 
@@ -209,11 +209,12 @@ Arquivos e achados suprimidos sempre aparecem contados no relatório.
 - Não é certificação, auditoria nem atestado de conformidade. Para dados de
   alto valor, tenha a revisão de um criptógrafo.
 
-## Brasil: LGPD e CMN
+## Brasil: LGPD, CMN, BCB e ICP-Brasil
 
-O mapa dos achados para a LGPD e para a Resolução CMN 4.893 (com a redação da
-5.274) está em [BRASIL-LGPD.md](BRASIL-LGPD.md). É orientação, não parecer
-jurídico.
+O mapa dos achados para a LGPD, para a Resolução CMN 4.893 e a Resolução BCB 85
+(com as redações de 2025) e o que a ICP-Brasil já aceita de criptografia
+pós-quântica estão em [BRASIL-LGPD.md](BRASIL-LGPD.md). É orientação, não
+parecer jurídico.
 
 ## Contribuir
 
