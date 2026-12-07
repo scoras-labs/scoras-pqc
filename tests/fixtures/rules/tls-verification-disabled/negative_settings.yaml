@@ -1,0 +1,15 @@
+scrape:
+  tls_config:
+    insecure_skip_verify: false
+output:
+  ssl:
+    verification_mode: full
+    verify_depth: 0
+client:
+  url: https://api.example.com
+  verify_ssl: true
+  skip_tls_verify: false
+accounts:
+  # About e-mail addresses, not certificates.
+  email_verification: false
+  skip_email_verification: true

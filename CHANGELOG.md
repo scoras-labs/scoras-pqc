@@ -71,6 +71,38 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `tls-verification-disabled` finds verification turned off in many more
+  places. Before, it knew a short list of calls in client libraries.
+  - A proxy that does not verify the server behind it: nginx
+    `proxy_ssl_verify off`, Apache httpd `SSLProxyVerify none` and
+    `SSLProxyCheckPeerName off`, HAProxy `server ... verify none` and
+    `ssl-server-verify none`. Client certificates are optional, so
+    `ssl_verify_client off` and `verify none` on a `bind` line are not
+    reported.
+  - A setting that says it by name, in any configuration format:
+    `verify_ssl: false`, `validate_certs: no`, `ssl_verify = false`,
+    `ssl.verification_mode: none`, `insecure_skip_verify: true`,
+    `insecureSkipTLSVerify: true`, `tlsSkipVerify: true`,
+    `TLS_REQCERT never`, and the options of database connections
+    (`TrustServerCertificate=True`, `tlsAllowInvalidCertificates=true`,
+    `verifyServerCertificate=false`, `tls=skip-verify`, an empty
+    `ssl.endpoint.identification.algorithm`). The opposite is not
+    reported: `skip_tls_verify = false`, `ssl_verify_depth`,
+    `email_verification: false`.
+  - More libraries: `CURLOPT_SSL_VERIFYPEER` and `CURLOPT_SSL_VERIFYHOST`
+    set to 0, `InsecureSkipVerify = true` as an assignment,
+    `VERIFY_NONE` in Mbed TLS and wolfSSL, `SslVerifyMode::NONE`, a
+    `checkServerIdentity` that returns nothing.
+  - A trust manager or a verifier that accepts everything: an empty
+    `checkServerTrusted`, a `HostnameVerifier` that returns `true`,
+    `NoopHostnameVerifier`, `InsecureTrustManagerFactory`,
+    `DangerousAcceptAnyServerCertificateValidator`, a certificate
+    validation callback that returns `true`, `badCertificateCallback`.
+  - Command-line flags: `--no-verify-ssl`, `--insecure-skip-tls-verify`,
+    `--tls-verify=false`.
+
+  On the labelled corpus the rule goes from 11 of 18 to 18 of 18.
+
 - `hardcoded-key-or-nonce` and `hardcoded-key-bytes` find a key by any word
   of its name, not only the first: `master_key`, `EXPORT_KEY`, `STATIC_IV`,
   `masterKey`, `aesIv`. Before, the name had to start with `key`, `iv`,

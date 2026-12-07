@@ -53,11 +53,17 @@ pub struct LineRule {
     /// A test that one match of the pattern must pass, for what a pattern
     /// cannot say (see [`key_material`]).
     pub accept: Option<fn(&Captures<'_>) -> bool>,
+    /// A cheap pattern that every line the rule fires on matches, for a
+    /// rule whose own pattern is too large to run on every line.
+    pub gate: Option<Regex>,
 }
 
 impl LineRule {
     /// True when the rule fires on the line.
     pub fn fires(&self, line: &str) -> bool {
+        if self.gate.as_ref().is_some_and(|g| !g.is_match(line)) {
+            return false;
+        }
         if self.unless.as_ref().is_some_and(|u| u.is_match(line)) {
             return false;
         }
@@ -216,6 +222,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "aws-access-key-id",
@@ -226,6 +233,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "secret-in-config",
@@ -238,6 +246,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "hardcoded-secret",
@@ -250,6 +259,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         // ------------------------------------------------------------ fixed keys
         LineRule {
@@ -263,6 +273,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(key_material),
+            gate: None,
         },
         LineRule {
             id: "hardcoded-key-bytes",
@@ -275,6 +286,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(key_material),
+            gate: None,
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -294,6 +306,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "ecdh-dh",
@@ -311,6 +324,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -336,6 +350,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         // ------------------------------------------------------------ weak algorithms
         LineRule {
@@ -351,6 +366,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "ecb-mode",
@@ -361,6 +377,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "weak-hash",
@@ -377,23 +394,70 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: true,
             accept: None,
+            gate: None,
         },
         // ------------------------------------------------------------ tls / ssh config
         LineRule {
             id: "tls-verification-disabled",
             re: re(concat!(
-                r#"(?i)(?:\bverify\s*=\s*False\b|InsecureSkipVerify\s*:\s*true|rejectUnauthorized["']?\s*:\s*false"#,
-                r"|\bCERT_NONE\b|check_hostname\s*=\s*False|NODE_TLS_REJECT_UNAUTHORIZED[^\n]{0,4}0",
-                r"|danger_accept_invalid_(?:certs|hostnames)\s*\(\s*true|_create_unverified_context|set_verify\w*\s*\([^\n]*\bSSL_VERIFY_NONE\b|verify_mode\s*[:=]\s*[\w:.]*VERIFY_NONE\b",
-                r#"|strict[-_]?ssl["']?\s*[:=]\s*false|sslVerify\s*=\s*false|--no-check-certificate"#,
-                r"|PYTHONHTTPSVERIFY[^\n]{0,4}0|GIT_SSL_NO_VERIFY)",
+                r"(?i)(?:",
+                // Libraries and runtimes.
+                r#"\bverify\s*=\s*False\b|rejectUnauthorized["']?\s*[:=]\s*false\b"#,
+                r"|\bCERT_NONE\b|NODE_TLS_REJECT_UNAUTHORIZED[^\n]{0,4}0",
+                r"|danger_accept_invalid_(?:certs|hostnames)\s*\(\s*true|_create_unverified_context",
+                r"|(?:set_verify\w*|conf_authmode)\s*\([^\n]*VERIFY_NONE\b|verify_mode\s*[:=]>?\s*[\w:.]*VERIFY_NONE\b",
+                r"|SslVerifyMode::NONE\b|tls_insecure_set\s*\(\s*True\b",
+                r#"|(?:\b|_)SSL_VERIFY(?:PEER|HOST)["']?\s*(?:,|[:=]>?)\s*(?:0L?|false)\b"#,
+                r#"|checkServerIdentity["']?\s*[:=]\s*(?:function\s*)?\([^)\n]*\)\s*(?:=>\s*(?:undefined|null|true|\{\s*\})|\{\s*\})"#,
+                // A trust manager or a verifier that accepts everything.
+                r"|checkServerTrusted\s*\([^)\n]*\)\s*(?:throws\s+[\w.]+\s*)?(?:\{\s*\}|=\s*Unit\b)",
+                r"|HostnameVerifier\b[^\n;]*->\s*true\b",
+                r"|\b(?:NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|AllowAllHostnameVerifier|TrustAllStrategy|InsecureTrustManagerFactory|NonValidatingFactory)\b",
+                r"|DangerousAcceptAnyServerCertificateValidator|CertificateValidationCallback\b[^\n]*(?:=>\s*true\b|\breturn\s+true\b)",
+                r"|badCertificateCallback\s*=[^\n]*=>\s*true\b",
+                r"|allows?Invalid(?:SSL)?Certificates?\s*[:=]\s*(?:true|yes)\b|validatesDomainName\s*=\s*(?:false|no)\b",
+                // Settings, by name: verification set to off...
+                r#"|(?:\b|_)(?:(?:verify|validate)[-_]?(?:tls|ssl|certs?|certificates?|peer(?:[-_]?name)?|host(?:name)?|server[-_]?cert(?:ificate)?)|check[-_]?(?:hostname|certs?|certificates?|tls|ssl))["']?\s*[:=]>?\s*["':]?(?:false|no|off|0)\b"#,
+                r#"|(?:\b|_)(?:tls|(?:open)?ssl|certs?|certificates?)[-_.]?(?:(?:server|peer|certs?|certificates?)[-_]?)?(?:verify|verification|validation)(?:[-_]?(?:peer|host(?:name)?|mode|certs?|certificates?|server[-_]?cert(?:ificate)?))?["']?\s*[:=]>?\s*["':]?(?:false|no|off|0|none)\b"#,
+                r#"|(?:\b|_)verification[-_]?mode["']?\s*[:=]\s*["']?none\b|(?:\b|_)ssl_cert_reqs["']?\s*[:=]\s*["']?none\b"#,
+                r#"|strict[-_]?ssl["']?(?:\s*[:=]\s*|\s+)["']?false\b|http\.sslVerify\s+["']?false\b"#,
+                r#"|\bVerify-(?:Peer|Host)\s+["']?false\b|(?:\b|_)tls_reqcert\s*[=\s]\s*(?:never|allow)\b|\bOPT_X_TLS_NEVER\b"#,
+                r#"|ssl\.endpoint\.identification\.algorithm["']?\s*[,:=]\s*(?:""|'')?\s*[);]*\s*$"#,
+                // ...or the skipping of it set to on.
+                r#"|(?:\b|_)(?:insecure[-_]?skip[-_]?(?:tls[-_]?)?verify|skip[-_]?(?:tls|ssl|cert(?:ificate)?s?)[-_]?(?:verify|verification|validation|check)|(?:tls|ssl)[-_]?(?:skip[-_]?verify|no[-_]?verify|insecure(?:[-_]?skip[-_]?verify)?)|no[-_]?verify[-_]?ssl|(?:disable|no)[-_]?(?:tls|ssl|cert(?:ificate)?s?)[-_]?(?:verify|verification|validation|check)|allow[-_]?self[-_]?signed)["']?\s*[:=]>?\s*["']?(?:true|yes|on|1)\b"#,
+                r#"|(?:tls|ssl)AllowInvalid(?:Certificates|Hostnames)\s*[:=]\s*["']?true\b|TrustServerCertificate["']?\s*[:=]\s*["']?(?:true|yes)\b"#,
+                r"|[?&]tls=skip-verify\b|trust_chain_verification\s*:\s*ACCEPT_UNTRUSTED\b|\bDONT_VERIFY_(?:PEER|DOMAIN)\b",
+                // Command-line flags and environment variables.
+                r#"|--no-check-certificate\b|--no-verify-ssl\b|--insecure-skip-tls-verify(?:=true)?(?:[\s"']|$)|--skip-(?:ssl|tls)-(?:validation|verify|verification)\b"#,
+                r"|--(?:skip|disable)-ssl-verify-server-cert\b|--kubelet-insecure-tls\b",
+                r"|PYTHONHTTPSVERIFY[^\n]{0,4}0|GIT_SSL_NO_VERIFY",
+                // A proxy that does not verify the server behind it: nginx,
+                // Apache httpd and HAProxy (on a `bind` line, `verify none`
+                // is about client certificates, which are optional).
+                r"|^\s*(?:proxy|grpc|uwsgi)_ssl_verify\s+off\s*;",
+                r#"|proxy-ssl-verify["']?\s*:\s*["']?off\b|^\s*tls_insecure_skip_verify\s*$"#,
+                r"|^\s*SSLProxy(?:Verify\s+none|CheckPeer(?:Name|CN|Expire)\s+off)\b",
+                r"|^\s*(?:server|default-server|server-template)\s[^\n#]*\bverify\s+none\b",
+                r"|^\s*ssl-server-verify\s+none\b)",
             )),
-            unless: None,
+            // A line that only imports one of the names above (the line
+            // that uses it is the one to report), and a setting that
+            // skips verification set to off: `skip_tls_verify = false`.
+            unless: Some(re(concat!(
+                r"^\s*(?:import|from|using|use)\s[^(={]*$",
+                r#"|(?i:(?:\b|_)(?:skip|disable|insecure|no|dont)[-_][\w-]*["']?\s*[:=]>?\s*["':]?(?:false|no|off|0|none)\b)"#,
+                // What the runtime can do, not what the program asks for.
+                r"|(?i:(?:\b|_)(?:can|has|have|supports?)_(?:verify|validate|check)\w*\s*=)",
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            // Every alternative above has one of these words.
+            gate: Some(re(
+                r"(?i)verif|valid|cert|insecure|unauthorized|trust|strict|identi|signed|check|tls_never",
+            )),
         },
         LineRule {
             id: "curl-insecure",
@@ -404,6 +468,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         // The client accepts any host key: the option of OpenSSH (on a
         // command line, in `ssh_config`, in a library that takes the same
@@ -428,6 +493,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "tls-legacy-version",
@@ -444,6 +510,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         LineRule {
             id: "pqc-blocked-by-config",
@@ -458,6 +525,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -473,6 +541,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
         // ------------------------------------------------------------ signals
         LineRule {
@@ -489,6 +558,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: true,
             classify_usage: false,
             accept: None,
+            gate: None,
         },
     ]
 });
@@ -856,6 +926,87 @@ mod tests {
                 "strict-ssl=false",
                 "SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, NULL);",
                 "http.verify_mode = OpenSSL::SSL::VERIFY_NONE",
+                // Libraries and runtimes.
+                "tlsConfig.InsecureSkipVerify = true",
+                "options.rejectUnauthorized = false;",
+                "curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);",
+                "curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);",
+                "c.setopt(pycurl.SSL_VERIFYPEER, 0)",
+                "Typhoeus.get(url, ssl_verifypeer: false)",
+                "mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_NONE);",
+                "wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_NONE, 0);",
+                "ctx.set_verify(SSL.VERIFY_NONE, callback)",
+                "builder.set_verify(SslVerifyMode::NONE);",
+                "IO::Socket::SSL->new(PeerHost => $host, SSL_verify_mode => SSL_VERIFY_NONE)",
+                "client.tls_insecure_set(True)",
+                "const agent = new https.Agent({ checkServerIdentity: () => undefined });",
+                // A trust manager or a verifier that accepts everything.
+                "public void checkServerTrusted(X509Certificate[] chain, String authType) {}",
+                "override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}",
+                "public static final HostnameVerifier ANY_HOST = (hostname, session) -> true;",
+                "builder.hostnameVerifier((hostname, session) -> true);",
+                "connection.setHostnameVerifier(NoopHostnameVerifier.INSTANCE);",
+                "SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE)",
+                "handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;",
+                "ServicePointManager.ServerCertificateValidationCallback += (sender, cert, chain, errors) => true;",
+                "client.badCertificateCallback = (cert, host, port) => true;",
+                "securityPolicy.allowInvalidCertificates = YES;",
+                // Settings, by name.
+                "verify_tls = false",
+                "verify_ssl: false",
+                "es = Elasticsearch(hosts, verify_certs=False)",
+                "    validate_certs: no",
+                "'verify_peer' => false,",
+                "'verify_peer_name' => false,",
+                "check_certificate = off",
+                "sslverify=0",
+                "ssl_verify = false",
+                "tls_verify: false",
+                "podman pull --tls-verify=false registry.example.com/app",
+                "SSL_VERIFY=false",
+                "PERL_LWP_SSL_VERIFY_HOSTNAME=0",
+                "ssl.verification_mode: none",
+                "  verification_mode: none",
+                "ssl_certificate_verification => false",
+                "config.action_mailer.smtp_settings = { openssl_verify_mode: 'none' }",
+                "redis.Redis(host, ssl=True, ssl_cert_reqs=None)",
+                "npm config set strict-ssl false",
+                "git config --global http.sslVerify false",
+                r#"Acquire::https::Verify-Peer "false";"#,
+                "TLS_REQCERT never",
+                "ldap_tls_reqcert = never",
+                "ssl.endpoint.identification.algorithm=",
+                r#"props.put("ssl.endpoint.identification.algorithm", "");"#,
+                "    insecure_skip_verify: true",
+                "    insecureSkipTLSVerify: true",
+                "    insecure-skip-tls-verify: true",
+                "tlsSkipVerify: true",
+                "skip_tls_verify = true",
+                "skip-cert-verify: true",
+                "'allow_self_signed' => true,",
+                "mongodb://db.example.com/app?tls=true&tlsAllowInvalidCertificates=true",
+                "Server=db.example.com;Database=app;Encrypt=True;TrustServerCertificate=True;",
+                "jdbc:mysql://db.example.com/app?useSSL=true&verifyServerCertificate=false",
+                "jdbc:postgresql://db.example.com/app?sslfactory=org.postgresql.ssl.NonValidatingFactory",
+                "user:pass@tcp(db.example.com:3306)/app?tls=skip-verify",
+                "trust_chain_verification: ACCEPT_UNTRUSTED",
+                // Command-line flags.
+                "aws s3 ls --no-verify-ssl",
+                "kubectl get pods --insecure-skip-tls-verify",
+                "helm repo add internal https://charts.example.com --insecure-skip-tls-verify=true",
+                "        - --kubelet-insecure-tls",
+                "mariadb --skip-ssl-verify-server-cert -h db.example.com",
+                r#"    nginx.ingress.kubernetes.io/proxy-ssl-verify: "off""#,
+                "        tls_insecure_skip_verify",
+                // A proxy that does not verify the server behind it.
+                "            proxy_ssl_verify off;",
+                "grpc_ssl_verify off;",
+                "    SSLProxyVerify none",
+                "    SSLProxyCheckPeerName off",
+                "sslproxycheckpeercn off",
+                "    server app1 192.0.2.11:8443 ssl verify none",
+                "    default-server ssl verify none check",
+                "    ssl-server-verify none",
             ],
             &[
                 "requests.get(url, verify=True)",
@@ -863,6 +1014,57 @@ mod tests {
                 "ctx.verify_mode = ssl.CERT_REQUIRED",
                 "#define SSL_VERIFY_NONE 0x00",
                 "// See |SSL_VERIFY_NONE| for details",
+                // Verification that is on, or a different setting.
+                "tlsConfig.InsecureSkipVerify = false",
+                "options.rejectUnauthorized = true;",
+                "curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);",
+                "curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);",
+                "mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);",
+                "public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {",
+                "HostnameVerifier verifier = HttpsURLConnection.getDefaultHostnameVerifier();",
+                "import org.apache.http.conn.ssl.NoopHostnameVerifier;",
+                "import io.netty.handler.ssl.util.InsecureTrustManagerFactory",
+                "handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => errors == SslPolicyErrors.None;",
+                "verify_tls = true",
+                "verify_ssl: true",
+                "def fetch(url, verify_ssl: bool = True):",
+                "if verify_ssl == False:",
+                "    validate_certs: yes",
+                "'verify_peer' => true,",
+                "sslverify=1",
+                "ssl_verify_depth = 0",
+                "ssl_verify_client: off",
+                "ssl.verification_mode: full",
+                "verification_method: none",
+                "email_verification: false",
+                "skip_email_verification: true",
+                "Auth::routes(['verify' => false]);",
+                "npm config set strict-ssl true",
+                "TLS_REQCERT demand",
+                "ssl.endpoint.identification.algorithm=https",
+                "    insecure_skip_verify: false",
+                "kubectl get pods --insecure-skip-tls-verify=false",
+                "skip_tls_verify = false",
+                "_CAN_VALIDATE_CERTS = False",
+                "HAS_VERIFY_SSL = False",
+                "no_verify_ssl: false",
+                "disable_ssl_verification = false",
+                "TrustServerCertificate=False;",
+                "mongodb://db.example.com/app?tls=true&tlsAllowInvalidCertificates=false",
+                "user:pass@tcp(db.example.com:3306)/app?tls=true",
+                "trust_chain_verification: VERIFY_TRUST_CHAIN",
+                "proxy_ssl_verify on;",
+                "# proxy_ssl_verify off;",
+                // Client certificates are optional: not asking for one is
+                // not a verification turned off.
+                "ssl_verify_client off;",
+                "SSLVerifyClient none",
+                "    bind :443 ssl crt /etc/haproxy/site.pem verify none",
+                "SSLProxyVerify require",
+                "SSLProxyCheckPeerName on",
+                "    server app2 192.0.2.12:8443 ssl verify required ca-file /etc/haproxy/ca.pem",
+                "    server app3 192.0.2.13:8080 check # ssl verify none was removed",
+                "The server must verify none of the optional fields.",
             ],
         );
     }

@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 296 | 133 | 45 | 10 | 93% | 75% | 15 | 0 | 1 |
+| `calibration` | 6 | 50 | 296 | 140 | 38 | 10 | 93% | 79% | 15 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -52,7 +52,7 @@ Of the 95 lines labelled as nothing to report, 92 are not reported. 54 more labe
 | `secret-in-config` | 1 | 3 | 0 | 100% | 25% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 11 | 2 | 0 | 100% | 85% | 0 | 0 | 0 |
-| `tls-verification-disabled` | 11 | 7 | 0 | 100% | 61% | 0 | 0 | 0 |
+| `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
 | `weak-hash` | 7 | 2 | 8 | 47% | 78% | 7 | 0 | 1 |
 | `weak-randomness` | 5 | 5 | 0 | 100% | 50% | 0 | 0 | 0 |
@@ -62,9 +62,9 @@ Of the 95 lines labelled as nothing to report, 92 are not reported. 54 more labe
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 5 | 4 | 1 | 83% | 56% | 1 | 0 | 0 |
-| Configuration | 41 | 18 | 1 | 98% | 69% | 6 | 0 | 1 |
+| Configuration | 46 | 13 | 1 | 98% | 78% | 6 | 0 | 1 |
 | Go | 15 | 7 | 2 | 88% | 68% | 1 | 0 | 0 |
-| Java | 13 | 6 | 1 | 93% | 68% | 0 | 0 | 0 |
+| Java | 15 | 4 | 1 | 94% | 79% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 17 | 3 | 1 | 94% | 85% | 2 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Python | 22 | 4 | 2 | 92% | 85% | 4 | 0 | 0 |
@@ -75,7 +75,7 @@ Of the 95 lines labelled as nothing to report, 92 are not reported. 54 more labe
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (45)
+#### Problems not reported (38)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -111,13 +111,6 @@ The label says problem and the scanner reports nothing on the line.
 | `secret-in-config` | Configuration | database password in the file | [ledger/src/main/resources/application.properties:4](../corpus/calibration/ledger/src/main/resources/application.properties#L4) |
 | `tls-legacy-version` | Configuration | TLS 1.0 as the minimum | [device-agent/config/agent.toml:4](../corpus/calibration/device-agent/config/agent.toml#L4) |
 | `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:5](../corpus/calibration/edge/terraform/main.tf#L5) |
-| `tls-verification-disabled` | Configuration | certificate verification off | [device-agent/config/agent.toml:3](../corpus/calibration/device-agent/config/agent.toml#L3) |
-| `tls-verification-disabled` | Configuration | certificate of the upstream server not verified | [edge/apache/ssl.conf:19](../corpus/calibration/edge/apache/ssl.conf#L19) |
-| `tls-verification-disabled` | Configuration | host name of the upstream server not checked | [edge/apache/ssl.conf:20](../corpus/calibration/edge/apache/ssl.conf#L20) |
-| `tls-verification-disabled` | Configuration | certificate of the backend server not verified | [edge/haproxy/haproxy.cfg:19](../corpus/calibration/edge/haproxy/haproxy.cfg#L19) |
-| `tls-verification-disabled` | Configuration | certificate of the upstream server not verified | [edge/nginx/nginx.conf:39](../corpus/calibration/edge/nginx/nginx.conf#L39) |
-| `tls-verification-disabled` | Java | a trust manager that accepts every certificate | [ledger/src/main/java/com/example/ledger/net/Http.java:17](../corpus/calibration/ledger/src/main/java/com/example/ledger/net/Http.java#L17) |
-| `tls-verification-disabled` | Java | a verifier that accepts every host name | [ledger/src/main/java/com/example/ledger/net/Http.java:26](../corpus/calibration/ledger/src/main/java/com/example/ledger/net/Http.java#L26) |
 | `weak-cipher` | Go | Triple DES cipher suite | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
 | `weak-hash` | C and C++ | SHA-1 in a signature | [device-agent/src/tls.c:38](../corpus/calibration/device-agent/src/tls.c#L38) |
 | `weak-hash` | Java | SHA-1 in a signature | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:28](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L28) |
