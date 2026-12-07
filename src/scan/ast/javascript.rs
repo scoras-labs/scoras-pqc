@@ -15,8 +15,8 @@ use std::sync::LazyLock;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor, StreamingIterator};
 
 use super::{
-    Analysis, Detector, MAX_AST_BYTES, Site, call_lines, curve, finding, hash_usage, literal, sha,
-    weak_hash,
+    Analysis, Detector, MAX_AST_BYTES, Matches, Site, call_lines, curve, finding, hash_usage,
+    literal, sha, weak_hash,
 };
 use crate::algorithms;
 use crate::model::{Context, Primitive, QuantumStatus};
@@ -528,7 +528,7 @@ impl Detector for Script {
         rel: &str,
         text_all: &str,
         context: Context,
-        matches: &[usize],
+        matches: &Matches,
     ) -> Option<Analysis> {
         if text_all.len() > MAX_AST_BYTES {
             return None;
@@ -632,7 +632,8 @@ impl Detector for Script {
             for (rule, algorithm, parameter) in assets {
                 let mut f = finding(rule, &algorithm, parameter, &site);
                 if rule == "weak-hash" {
-                    hash_usage(&mut f, false, line);
+                    let function = literal::function_name(args, text_all, &literal::JAVASCRIPT);
+                    hash_usage(&mut f, false, line, function);
                 }
                 analysis.push(f, span.clone());
             }
@@ -671,7 +672,7 @@ mod tests {
 
     fn analyze(script: &Script, rel: &str, src: &str) -> Analysis {
         script
-            .analyze(rel, src, Context::Production, &[])
+            .analyze(rel, src, Context::Production, &Matches::default())
             .expect("parses")
     }
 
@@ -850,7 +851,7 @@ crypto.createHash('md5');
         let src = "const { createHash } = require('crypto');\nfunction (\n";
         assert!(
             JAVASCRIPT
-                .analyze("broken.js", src, Context::Production, &[])
+                .analyze("broken.js", src, Context::Production, &Matches::default())
                 .is_none()
         );
     }

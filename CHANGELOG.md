@@ -54,6 +54,17 @@ is removed or its meaning changes.
   short value that no key names (a keyword in a list, a tag) is inventory,
   at `info` severity and `low` confidence. Keys, secrets and the parts of a
   file that do not parse are reported as before.
+- `weak-hash` in Python, JavaScript, TypeScript and Go: `md5` and `sha1` as
+  the name of an argument, a field, a variable or a constant that is not
+  called (`upload(body, md5=digest)`, `row.sha1`, `MD5 = 2`) are inventory, at
+  `info` severity and `low` confidence, instead of `medium`. Calls, imported
+  names and members of cryptographic modules are reported as before.
+- `weak-hash` usage: a digest cut to 16 characters or fewer, or reduced to a
+  bucket with `%`, is a `non-security` use, and so is a hash on a line that
+  says it names something (`id`, `uuid`, `slug`). When the line of a call
+  says nothing, the function it is in can make it `non-security`
+  (`cache_key()`, `fingerprint()`), never `security`. `cnonce`, `csrf` and
+  `xsrf` are security words.
 - `fake-pqc` is no longer reported for a file that only writes about
   post-quantum algorithms (a prompt, research notes, a table of algorithm
   names, constants of an implementation). The file must also do
