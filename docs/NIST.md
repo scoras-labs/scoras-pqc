@@ -29,6 +29,7 @@ page is guidance for prioritizing work; it is not legal or compliance advice.
 | [SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) / [Rev. 3 draft](https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd) | Transition | Status of classical algorithms and key sizes | Rev. 2 final; Rev. 3 initial public draft (October 2024) |
 | [SP 800-52 Rev. 2](https://csrc.nist.gov/pubs/sp/800/52/r2/final) | TLS | TLS configuration for federal systems | Final; next revision to address hybrid TLS |
 | [SP 800-232](https://csrc.nist.gov/pubs/sp/800/232/final) | Ascon | Lightweight authenticated encryption and hashing | Final, August 2025 |
+| [IR 7966](https://csrc.nist.gov/pubs/ir/7966/final) | SSH | Managing SSH access, including the verification of host keys | Final, October 2015 |
 
 NIST also runs an additional digital signature process to diversify signature
 schemes; it reached its third round in May 2026. None of those candidates is a
@@ -140,6 +141,7 @@ signature so their migration can be planned after key exchange.
 | `weak-hash` | SP 800-131A Rev. 2 and Rev. 3 draft |
 | `weak-randomness` | SP 800-90A Rev. 1 |
 | `tls-verification-disabled`, `curl-insecure`, `tls-legacy-version` | SP 800-52 Rev. 2 |
+| `ssh-host-key-verification-disabled` | IR 7966 |
 | Secrets and fixed keys | SP 800-57 Part 1 Rev. 5 |
 
 Each finding in `report.md` and `findings.json` links the exact documents. The
@@ -166,3 +168,4 @@ full list is generated from the rule catalog in [RULES.md](RULES.md).
 - SP 800-52 Rev. 2: <https://csrc.nist.gov/pubs/sp/800/52/r2/final>
 - SP 800-208: <https://csrc.nist.gov/pubs/sp/800/208/final>
 - SP 800-232: <https://csrc.nist.gov/pubs/sp/800/232/final>
+- NIST IR 7966, *Security of Interactive and Automated Access Management Using Secure Shell (SSH)*: <https://csrc.nist.gov/pubs/ir/7966/final>

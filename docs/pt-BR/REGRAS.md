@@ -2,7 +2,7 @@
 
 <!-- Gerado a partir de `src/catalog.rs` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar o catálogo, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-O Scoras PQC traz **26 regras**: 22 para `scan` (estática, offline) e 4 para `tls` (sonda ao vivo).
+O Scoras PQC traz **27 regras**: 23 para `scan` (estática, offline) e 4 para `tls` (sonda ao vivo).
 
 Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido, chamada resolvida pela árvore sintática, ou chave ou certificado lido do próprio arquivo; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. Um achado cujo trecho encontrado cita um algoritmo do [catálogo de algoritmos](ALGORITMOS.md) recebe a classificação desse algoritmo. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.
 
@@ -29,6 +29,7 @@ Severidade indica prioridade de migração, não explorabilidade. Em cada nível
 | [`fake-pqc`](#fake-pqc) | Alegações pós-quânticas não verificadas | Média | nenhum | `scan` |
 | [`tls-verification-disabled`](#tls-verification-disabled) | Configuração de TLS e SSH | Alta | [CWE-295](https://cwe.mitre.org/data/definitions/295.html) | `scan` |
 | [`curl-insecure`](#curl-insecure) | Configuração de TLS e SSH | Média | [CWE-295](https://cwe.mitre.org/data/definitions/295.html) | `scan` |
+| [`ssh-host-key-verification-disabled`](#ssh-host-key-verification-disabled) | Configuração de TLS e SSH | Alta | [CWE-322](https://cwe.mitre.org/data/definitions/322.html) | `scan` |
 | [`tls-legacy-version`](#tls-legacy-version) | Configuração de TLS e SSH | Média | [CWE-326](https://cwe.mitre.org/data/definitions/326.html) | `scan` |
 | [`pqc-blocked-by-config`](#pqc-blocked-by-config) | Configuração de TLS e SSH | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`weak-randomness`](#weak-randomness) | Aleatoriedade fraca | Média | [CWE-338](https://cwe.mitre.org/data/definitions/338.html) | `scan` |
@@ -261,6 +262,16 @@ Verificação de certificado desligada, versões de protocolo legadas e listas d
 - Fixtures: [`tests/fixtures/rules/curl-insecure/`](../../tests/fixtures/rules/curl-insecure/)
 - Correção: Remova -k/--insecure e use --cacert com o pacote de CAs correto para hosts internos.
 - Referências: [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)
+
+#### `ssh-host-key-verification-disabled`
+
+**Verificação da chave de host SSH desligada**
+
+- Severidade: Alta · CWE: [CWE-322](https://cwe.mitre.org/data/definitions/322.html) · Comando: `scan`
+- Família: `transport.verification` · Confiança: Média
+- Fixtures: [`tests/fixtures/rules/ssh-host-key-verification-disabled/`](../../tests/fixtures/rules/ssh-host-key-verification-disabled/)
+- Correção: Verifique a chave de host: registre a chave do servidor num arquivo known_hosts (provisionado com a máquina, ou coletado uma vez por um canal confiável) e mantenha StrictHostKeyChecking em yes, ou accept-new para hosts vistos pela primeira vez. Em bibliotecas SSH, carregue os hosts conhecidos e rejeite chaves desconhecidas em vez de aceitar qualquer uma. Um cliente que aceita qualquer chave de host pode ser levado a um servidor impostor, e então a troca de chaves, clássica ou pós-quântica, não protege nada.
+- Referências: [NIST IR 7966 (access management with SSH)](https://csrc.nist.gov/pubs/ir/7966/final)
 
 #### `tls-legacy-version`
 

@@ -251,6 +251,29 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
         },
+        // The client accepts any host key: the option of OpenSSH (on a
+        // command line, in `ssh_config`, in a library that takes the same
+        // names), an empty known-hosts file, and the calls of SSH libraries
+        // that say the same. `accept-new` and `ask` still refuse a key that
+        // changed, so they are not reported.
+        LineRule {
+            id: "ssh-host-key-verification-disabled",
+            re: re(concat!(
+                r#"(?i)(?:\bStrictHostKeyChecking["']?\s*[=:,\s]\s*["']?(?:no|off)\b"#,
+                r#"|\b(?:User|Global)KnownHostsFile["']?\s*[=:,\s]\s*["']?/dev/null\b"#,
+                r#"|(?:\b|_)host_key_checking["']?\s*[=:]\s*["']?(?:false|no|0)\b"#,
+                r"|\bset_missing_host_key_policy\s*\([^\n]*\b(?:AutoAddPolicy|WarningPolicy)\b",
+                r"|\bInsecureIgnoreHostKey\s*\(|\bPromiscuousVerifier\b",
+                r"|\basyncssh\.\w+\s*\([^\n]*\bknown_hosts\s*=\s*None\b",
+                r"|\bverify_host_key\s*(?::|=>?)\s*(?::never\b|false\b))",
+            )),
+            // A line that is a comment sets nothing.
+            unless: Some(re(r"^\s*(?:#|//|;)")),
+            scope: Scope::Any,
+            redact: false,
+            names_algorithm: false,
+            classify_usage: false,
+        },
         LineRule {
             id: "tls-legacy-version",
             re: re(concat!(
@@ -613,6 +636,46 @@ mod tests {
                 "ctx.verify_mode = ssl.CERT_REQUIRED",
                 "#define SSL_VERIFY_NONE 0x00",
                 "// See |SSL_VERIFY_NONE| for details",
+            ],
+        );
+    }
+
+    #[test]
+    fn ssh_host_key_verification_disabled() {
+        check(
+            "ssh-host-key-verification-disabled",
+            &[
+                "ssh -o StrictHostKeyChecking=no deploy@host.example.com uptime",
+                "scp -o 'StrictHostKeyChecking no' build.tar deploy@host.example.com:",
+                "    StrictHostKeyChecking no",
+                "StrictHostKeyChecking=off",
+                "ssh -o UserKnownHostsFile=/dev/null host.example.com",
+                "    UserKnownHostsFile /dev/null",
+                r#"config.put("StrictHostKeyChecking", "no");"#,
+                "ansible_ssh_common_args: '-o StrictHostKeyChecking=no'",
+                "host_key_checking = False",
+                "export ANSIBLE_HOST_KEY_CHECKING=False",
+                "client.set_missing_host_key_policy(paramiko.AutoAddPolicy())",
+                "client.set_missing_host_key_policy(WarningPolicy)",
+                "HostKeyCallback: ssh.InsecureIgnoreHostKey(),",
+                "ssh.addHostKeyVerifier(new PromiscuousVerifier());",
+                "conn = await asyncssh.connect(host, known_hosts=None)",
+                "Net::SSH.start(host, user, verify_host_key: :never)",
+            ],
+            &[
+                "ssh -o StrictHostKeyChecking=yes deploy@host.example.com uptime",
+                "ssh -o StrictHostKeyChecking=accept-new host.example.com",
+                "    StrictHostKeyChecking ask",
+                "    UserKnownHostsFile ~/.ssh/known_hosts",
+                "host_key_checking = True",
+                "client.set_missing_host_key_policy(paramiko.RejectPolicy())",
+                "client.load_system_host_keys()",
+                "HostKeyCallback: ssh.FixedHostKey(key),",
+                "conn = await asyncssh.connect(host, known_hosts=known)",
+                "def connect(host, known_hosts=None):",
+                "Net::SSH.start(host, user, verify_host_key: :always)",
+                "#   StrictHostKeyChecking no",
+                "// HostKeyCallback: ssh.InsecureIgnoreHostKey(),",
             ],
         );
     }

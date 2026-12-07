@@ -41,7 +41,7 @@ cryptographic assets. They stay in the other reports.
 
 - Passwords, tokens and API keys (`hardcoded-secret`, `secret-in-config`, `aws-access-key-id`).
 - Non-cryptographic randomness (`weak-randomness`).
-- Configuration problems: disabled certificate verification (`tls-verification-disabled`, `curl-insecure`) and CBC or CTR without a MAC (`cbc-ctr-without-mac`).
+- Configuration problems: disabled certificate verification (`tls-verification-disabled`, `curl-insecure`), disabled SSH host key verification (`ssh-host-key-verification-disabled`) and CBC or CTR without a MAC (`cbc-ctr-without-mac`).
 - `fake-pqc`, which says that a file does not use what it names.
 
 The CBOM also leaves out every finding that the ignore file, an inline suppression or a baseline left out.

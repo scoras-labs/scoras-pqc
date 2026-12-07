@@ -316,7 +316,7 @@
             "severity": "medium"
           },
           "ruleId": "pqc-blocked-by-config",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "warning",
@@ -381,7 +381,7 @@
             "whole_file": true
           },
           "ruleId": "fake-pqc",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -423,7 +423,7 @@
             "severity": "medium"
           },
           "ruleId": "tls-legacy-version",
-          "ruleIndex": 16
+          "ruleIndex": 17
         },
         {
           "level": "warning",
@@ -455,7 +455,7 @@
             "severity": "medium"
           },
           "ruleId": "weak-randomness",
-          "ruleIndex": 18
+          "ruleIndex": 19
         },
         {
           "level": "note",
@@ -528,7 +528,7 @@
             "severity": "info"
           },
           "ruleId": "pqc-adoption",
-          "ruleIndex": 21
+          "ruleIndex": 22
         }
       ],
       "tool": {
@@ -983,6 +983,34 @@
               },
               "shortDescription": {
                 "text": "curl without certificate verification (-k / --insecure)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "SSH host key verification disabled."
+              },
+              "help": {
+                "markdown": "**Remediation.** Verify the host key: record the server's key in a known-hosts file (provisioned with the machine, or collected once over a trusted channel) and keep StrictHostKeyChecking at yes, or accept-new for hosts seen for the first time. In SSH libraries, load the known hosts and reject unknown keys instead of accepting any. A client that accepts any host key can be sent to an impostor server, and then the key exchange, classic or post-quantum, protects nothing.\n\n**References**\n\n- [NIST IR 7966 (access management with SSH)](https://csrc.nist.gov/pubs/ir/7966/final)\n\n[Rule documentation](https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ssh-host-key-verification-disabled)",
+                "text": "Verify the host key: record the server's key in a known-hosts file (provisioned with the machine, or collected once over a trusted channel) and keep StrictHostKeyChecking at yes, or accept-new for hosts seen for the first time. In SSH libraries, load the known hosts and reject unknown keys instead of accepting any. A client that accepts any host key can be sent to an impostor server, and then the key exchange, classic or post-quantum, protects nothing.\n\nReferences:\n- NIST IR 7966 (access management with SSH): https://csrc.nist.gov/pubs/ir/7966/final\n\nRule documentation: https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ssh-host-key-verification-disabled"
+              },
+              "helpUri": "https://github.com/scoras-labs/scoras-pqc/blob/main/docs/RULES.md#ssh-host-key-verification-disabled",
+              "id": "ssh-host-key-verification-disabled",
+              "properties": {
+                "precision": "medium",
+                "problem.severity": "error",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "tls-config",
+                  "external/cwe/cwe-322"
+                ]
+              },
+              "shortDescription": {
+                "text": "SSH host key verification disabled"
               }
             },
             {
