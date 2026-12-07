@@ -82,6 +82,7 @@ flowchart TB
 | `output/*` | Markdown (localized), JSON (typed, `schema_version` 1), CSV (formula-safe), SVG (brand colors). |
 | `i18n.rs` | Language resolution and the typed English/Portuguese message tables. |
 | `clock.rs` | UTC timestamps without a date-time dependency. |
+| `fingerprint.rs` | Stable finding identity (SHA-256 over rule, location, normalized text and occurrence; never the line number). |
 
 ## The `scan` pipeline
 
@@ -257,6 +258,7 @@ classDiagram
         classical_status: Option~ClassicalStatus~
         replacement: Option~String~
         deadline: Option~Deadline~
+        fingerprint: String
         location() String
     }
     class CryptoAsset {

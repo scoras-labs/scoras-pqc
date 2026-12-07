@@ -34,6 +34,9 @@ tokio-rustls = "0.26"
 walkdir = "2.5"
 webpki-roots = "1.0"
 x509-parser = "0.18"
+# SHA-256 for finding fingerprints. Already in the tree as the rustls crypto
+# provider; declared directly so the offline scan path does not touch rustls.
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 
 # Windows only: use the NASM objects that ship with aws-lc-sys when NASM is not
 # installed, so `cargo install` works with just the MSVC toolchain.

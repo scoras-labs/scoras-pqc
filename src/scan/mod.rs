@@ -132,6 +132,7 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
     });
 
     let mut findings = collected.into_inner().expect("findings lock poisoned");
+    crate::fingerprint::assign(&mut findings);
     sort_findings(&mut findings);
     Ok(ScanResult {
         root: root.to_path_buf(),

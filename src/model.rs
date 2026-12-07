@@ -334,6 +334,9 @@ pub struct Finding {
     pub replacement: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deadline: Option<Deadline>,
+    /// Stable identity across runs (see `fingerprint`).
+    #[serde(default)]
+    pub fingerprint: String,
 }
 
 impl Finding {
@@ -358,6 +361,7 @@ impl Finding {
             classical_status: None,
             replacement: None,
             deadline: None,
+            fingerprint: String::new(),
         }
     }
 

@@ -7,7 +7,7 @@
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-07T02:20:18Z",
+  "generated_at": "2026-12-07T02:23:02Z",
   "rounds": 2,
   "offered_groups": [
     "X25519MLKEM768",
@@ -25,7 +25,7 @@
       "low": 0,
       "info": 1
     },
-    "duration_seconds": 0.041
+    "duration_seconds": 0.039
   },
   "categories": [
     {
@@ -95,8 +95,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 37,
-      "measured_at": "2026-12-07T02:20:18Z"
+      "latency_ms": 36,
+      "measured_at": "2026-12-07T02:23:02Z"
     },
     {
       "round": 1,
@@ -113,8 +113,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 38,
-      "measured_at": "2026-12-07T02:20:18Z"
+      "latency_ms": 35,
+      "measured_at": "2026-12-07T02:23:02Z"
     },
     {
       "round": 2,
@@ -131,8 +131,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 2,
-      "measured_at": "2026-12-07T02:20:18Z"
+      "latency_ms": 1,
+      "measured_at": "2026-12-07T02:23:02Z"
     },
     {
       "round": 2,
@@ -149,8 +149,8 @@
       "cert_post_quantum": false,
       "cert_days_to_expiry": 755711,
       "cert_issuer": "Scoras PQC Test CA",
-      "latency_ms": 1,
-      "measured_at": "2026-12-07T02:20:18Z"
+      "latency_ms": 2,
+      "measured_at": "2026-12-07T02:23:02Z"
     }
   ],
   "findings": [
@@ -175,6 +175,7 @@
         "disallowed_after": 2035,
         "source": "NIST IR 8547"
       },
+      "fingerprint": "35c9a63cae41455e5afb257bf714d8be",
       "title": "Endpoint negotiated a classic key exchange",
       "remediation": "The client offered X25519MLKEM768 first and the server chose a classic group, so recorded traffic is exposed to harvest-now-decrypt-later. Enable X25519MLKEM768 on the server or on its TLS terminator (CDN, load balancer, reverse proxy) and keep a classic group as fallback for older clients. This is a readiness gap, not an exploitable vulnerability today.",
       "cwe": "CWE-327",
@@ -209,6 +210,7 @@
       },
       "quantum_status": "hybrid",
       "classical_status": "acceptable",
+      "fingerprint": "c5d47b0a6524bf7ff3ab359a96535a3c",
       "title": "Endpoint negotiated the hybrid post-quantum key exchange",
       "remediation": "Informational: every successful round negotiated X25519MLKEM768. The certificate signature is still classic; post-quantum certificates (ML-DSA) are not yet deployed in the public Web PKI.",
       "references": [

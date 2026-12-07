@@ -177,7 +177,7 @@ Pattern-based detection with false positives; not a certification or audit.
 |---|---|---|
 | `report.md` | `scan` | Summary by severity and category, findings (first 500), what to do per rule with CWE and NIST links, category meanings, NIST timeline. Localized. |
 | `findings.json` | `scan` | All findings, enriched with title, remediation, CWE and references. |
-| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status`. New columns are only appended. |
+| `findings.csv` | `scan` | One row per finding: `severity,category,rule,cwe,file,line,host,port,evidence,confidence,family,context,primitive,algorithm,quantum_status,classical_status,fingerprint`. New columns are only appended. |
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
 | `tls-measurements.csv` | `tls` | One row per handshake. |
@@ -253,6 +253,20 @@ Each finding is classified from the rule catalog
 | `classical_status` | `acceptable`, `deprecated`, `broken` or `unknown`. Omitted when it depends on parameters a pattern cannot see, such as key size. |
 | `replacement` | Short recommended replacement, for cryptographic assets. |
 | `deadline` | `deprecated_after`, `disallowed_after` (years) and `source`, for quantum-vulnerable public-key cryptography (NIST IR 8547: after 2030 and after 2035). |
+| `fingerprint` | Stable identity of the finding across runs, 32 hex characters (see below). |
+
+### Fingerprints
+
+A fingerprint identifies the same finding from one run to the next, for
+baselines and comparisons. For `scan` it is computed from the rule id, the
+file path, the flagged text with all whitespace removed, and which occurrence
+of that text it is in the file (counted from the top); for `tls`, from the
+rule id, host and port. **The line number is not used**: moving code within a
+file, re-indenting it or editing other lines keeps the fingerprint. Editing
+the flagged text, renaming the file or adding an identical line above it gives
+a new one. The value is the first 16 bytes of a SHA-256 digest (aws-lc-rs),
+in hex. The scheme is versioned in the source (`fingerprint::SCHEME_VERSION`,
+currently 1); a change would be announced in the changelog.
 
 ## Language
 
@@ -346,6 +360,7 @@ publish `readiness.svg` to track adoption over time.
       "quantum_status": "vulnerable",
       "replacement": "X25519MLKEM768 (hybrid) now; ML-KEM-768 (FIPS 203) where policy requires pure post-quantum",
       "deadline": { "deprecated_after": 2030, "disallowed_after": 2035, "source": "NIST IR 8547" },
+      "fingerprint": "4f1c2a9e0b7d6c3851a2e9f0c4b7d613",
       "title": "Classic key agreement (ECDH, X25519, X448, DH)",
       "remediation": "Elliptic-curve and finite-field Diffie-Hellman are broken by Shor's algorithm...",
       "cwe": "CWE-327",

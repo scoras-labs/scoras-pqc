@@ -221,6 +221,7 @@ pub fn findings(summaries: &[HostSummary]) -> Vec<Finding> {
             ));
         }
     }
+    crate::fingerprint::assign(&mut out);
     crate::scan::sort_findings(&mut out);
     out
 }
