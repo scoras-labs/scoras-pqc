@@ -467,6 +467,15 @@ mod tests {
     }
 
     #[test]
+    fn go_calls_replace_the_pattern_and_comments_drop() {
+        let src = "package p\n\nimport \"crypto/rsa\"\n\n// rsa.GenerateKey with 1024 bits was the old default.\nfunc k() { rsa.GenerateKey(rand.Reader, 2048) }\n";
+        let f = run("pkg/keys.go", FileKind::Code, src);
+        assert_eq!(rules(&f), [("rsa", 6, crate::model::Detection::Ast)]);
+        let asset = f[0].asset.as_ref().unwrap();
+        assert_eq!(asset.parameter.as_deref(), Some("RSA-2048"));
+    }
+
+    #[test]
     fn python_that_does_not_parse_keeps_the_patterns() {
         let f = run(
             "src/old.py",

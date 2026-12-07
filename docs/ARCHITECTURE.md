@@ -79,6 +79,7 @@ flowchart TB
 | `scan/redact.rs` | Keeps the name, drops the value: `API_KEY = [REDACTED]`. |
 | `scan/ast/mod.rs` | The `Detector` trait, the choice of detector by extension, and the merge of syntax-tree findings with the pattern findings of a file. |
 | `scan/ast/python.rs` | Python: imports to module paths, calls to `cryptography`, `pycryptodome` and `hashlib` mapped to catalog rules and algorithms, literal parameters. Its tree-sitter queries are in `queries/python.scm`. |
+| `scan/ast/go.rs` | Go: import paths (renamed imports included), `crypto/*` and `golang.org/x/crypto` calls mapped to catalog rules and algorithms (`SPECS`), key size, curve, OAEP hash. Queries in `queries/go.scm`. |
 | `scan/ast/javascript.rs` | JavaScript and TypeScript (three grammars: JavaScript with JSX, TypeScript, TSX): `import`, `require` and aliases to module paths; `node:crypto`, WebCrypto, `jsonwebtoken` and `jose` calls; literal parameters, including JOSE `alg`. Queries in `queries/javascript.scm`, plus `queries/typescript.scm` for TypeScript. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
@@ -166,8 +167,8 @@ one configuration finding, not four.
 
 ## Syntax trees
 
-For the languages that have a detector (Python, JavaScript and TypeScript), the
-file is also parsed with tree-sitter after the line rules ran. A file is parsed
+For the languages that have a detector (Python, JavaScript, TypeScript and Go),
+the file is also parsed with tree-sitter after the line rules ran. A file is parsed
 only when it names a library the detector maps or has a pattern finding about
 code. Files that do not parse cleanly, exceed 2 MB or hold minified code (a
 line the line rules skip) keep the pattern findings unchanged.
@@ -192,7 +193,8 @@ callee's last name, where a pattern would match it, and takes over the pattern
 findings from the start of the call to the end of its first argument, so a
 chain split over lines (`crypto\n  .createHash('md5')`) gives one finding. The
 map from resolved calls to rules is in each language module (`SPECS` in
-`scan/ast/python.rs`, `classify` in `scan/ast/javascript.rs`); tests check that
+`scan/ast/python.rs` and `scan/ast/go.rs`, `classify` in
+`scan/ast/javascript.rs`); tests check that
 the algorithms it names are in the catalog.
 
 ## The `tls` pipeline
@@ -401,7 +403,7 @@ report apart from timestamps and durations.
 |---|---|
 | `clap` | Command-line parsing with derive, help and validation. |
 | `regex` | The rule engine. Linear-time matching, no backtracking blow-ups on hostile input. |
-| `tree-sitter`, `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
+| `tree-sitter`, `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`, `tree-sitter-go` | Syntax trees for language-aware detection. Error-tolerant parsing; the grammars are C compiled into the binary at build time, so nothing is needed at run time. |
 | `walkdir` | Portable directory walk with pruning. |
 | `rustls` (aws-lc-rs provider) | TLS client and the `X25519MLKEM768` hybrid group. Memory-safe TLS; AWS-LC is a FIPS-validated cryptographic library. |
 | `tokio`, `tokio-rustls` | Concurrent handshakes with timeouts. |

@@ -29,6 +29,12 @@ is removed or its meaning changes.
   longer reported. A call split over lines gives one finding, on the line of
   the callee, in every language with a syntax detector. Minified files are
   left to the patterns.
+- Syntax-tree detection for Go: `crypto/rsa`, `crypto/ecdsa`, `crypto/ecdh`,
+  `crypto/elliptic`, `crypto/ed25519`, `crypto/dsa`, `crypto/md5`,
+  `crypto/sha1`, `crypto/des`, `crypto/rc4`, `crypto/mlkem` and
+  `golang.org/x/crypto` (`curve25519`, `ed25519`, `md4`, `blowfish`), resolved
+  through imports and renamed imports, with key size, curve and OAEP hash;
+  `crypto/mlkem` is `pqc-adoption`. Names in comments are no longer reported.
 - Context for every `scan` finding: `production`, `test`, `vendor`
   (`third_party/`), `generated` (header comment), `docs` or `example`. Rust
   items marked `#[cfg(test)]` are test code wherever they live, so secrets in

@@ -290,8 +290,8 @@ repository, files that
 
 ## Limitations
 
-- Detection is pattern-based. In Python, JavaScript and TypeScript, calls to
-  the main cryptographic libraries are also resolved from the syntax tree,
+- Detection is pattern-based. In Python, JavaScript, TypeScript and Go, calls
+  to the main cryptographic libraries are also resolved from the syntax tree,
   and names in comments are ignored. It finds what is written, not what runs: it does not follow data
   flow, and it reports false positives. Pair it with a semantic (data-flow)
   analysis tool for depth.

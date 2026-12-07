@@ -386,7 +386,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | Confidence | Method | Rules |
 |---|---|---|
 | `high` | Measured: a live TLS handshake | `tls-*` |
-| `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption` in Python, JavaScript and TypeScript |
+| `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption` in Python, JavaScript, TypeScript and Go |
 | `medium` | A specific text pattern | most `scan` rules |
 | `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
 
@@ -397,9 +397,9 @@ for false positives.
 
 ### Syntax trees
 
-Python (`.py`, `.pyi`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`) and
-TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`) files are also parsed into a syntax
-tree, and the two levels are combined per file:
+Python (`.py`, `.pyi`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`),
+TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`) and Go (`.go`) files are also parsed
+into a syntax tree, and the two levels are combined per file:
 
 - A call to a known cryptographic API is resolved through what the file
   imports and reported with confidence `high` and detection `ast`. It takes
@@ -410,13 +410,15 @@ tree, and the two levels are combined per file:
   |---|---|---|
   | Python | `cryptography`, `pycryptodome` (`Crypto`), `pycryptodomex` (`Cryptodome`), `hashlib` | `import`, `from ... import`, aliases (`from hashlib import md5 as _md5`) |
   | JavaScript, TypeScript | `node:crypto`, WebCrypto (`crypto.subtle`), `jsonwebtoken`, `jose` | `import`, `require` (destructuring included), `import x = require()`, aliases (`const subtle = window.crypto.subtle`), and the forms compilers and bundlers write (`(0, crypto_1.createHash)(...)`, `__toESM(require("crypto"))`) |
+  | Go | `crypto/rsa`, `crypto/ecdsa`, `crypto/ecdh`, `crypto/elliptic`, `crypto/ed25519`, `crypto/dsa`, `crypto/md5`, `crypto/sha1`, `crypto/des`, `crypto/rc4`, `crypto/mlkem`, and `golang.org/x/crypto` (`curve25519`, `ed25519`, `md4`, `blowfish`) | `import`, renamed imports (`stdrsa "crypto/rsa"`) |
 
 - The literal arguments of the call fill `asset.parameter`:
   - key size: `RSA-2048`, `DSA-2048`, `DH-2048`;
   - curve: `P-256`, `P-384`, `P-521`, `secp256k1`; `Ed25519` or `Ed448`;
   - RSA padding: `OAEP with SHA-256`, `PSS`, `PKCS #1 v1.5`. In Python,
     PKCS #1 v1.5 counts as encryption or as a signature by the method it is
-    passed to.
+    passed to. In Go, the OAEP hash comes from its `New` function
+    (`sha256.New()`).
   - the JOSE `alg` (`ES256` is ECDSA with `P-256 with SHA-256`; symmetric
     algorithms such as `HS256` are not in scope).
 
@@ -425,8 +427,8 @@ tree, and the two levels are combined per file:
     adds an `ecb-mode` finding.
   - The hash name given to `hashlib.new`, `createHash` or `subtle.digest`
     selects the hash.
-  - A post-quantum algorithm (`generateKeyPairSync('ml-kem-768')`) is
-    `pqc-adoption`.
+  - A post-quantum algorithm (`generateKeyPairSync('ml-kem-768')`,
+    `mlkem.GenerateKey768()`) is `pqc-adoption`.
   - `usedforsecurity=False` makes a weak hash a `non-security` use at info
     severity.
 - A name is resolved only when an import bound it, or, for WebCrypto, when it

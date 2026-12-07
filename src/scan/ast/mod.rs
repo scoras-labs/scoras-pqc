@@ -18,6 +18,7 @@
 //!   Secrets are kept wherever they are;
 //! - every other pattern finding is kept as it is.
 
+pub mod go;
 pub mod javascript;
 pub mod python;
 
@@ -95,6 +96,7 @@ pub fn detector_for(rel: &str) -> Option<&'static dyn Detector> {
     let ext = rel.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase())?;
     match ext.as_str() {
         "py" | "pyi" => Some(&python::Python),
+        "go" => Some(&go::Go),
         "js" | "mjs" | "cjs" | "jsx" => Some(&javascript::JAVASCRIPT),
         "ts" | "mts" | "cts" => Some(&javascript::TYPESCRIPT),
         "tsx" => Some(&javascript::TSX),
@@ -260,6 +262,7 @@ mod tests {
         assert!(detector_for("typings/app.PYI").is_some());
         assert!(detector_for("web/app.mjs").is_some());
         assert!(detector_for("web/app.tsx").is_some());
+        assert!(detector_for("cmd/main.go").is_some());
         assert!(detector_for("src/app.rs").is_none());
         assert!(detector_for("Makefile").is_none());
     }
