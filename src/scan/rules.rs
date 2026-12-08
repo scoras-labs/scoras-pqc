@@ -1277,6 +1277,36 @@ pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
 const PQ_CONTEXT: &str = r"(?i)(?:mlkem|ml-kem|ml_kem|kyber|sntrup|frodo|hqc)";
 
+/// The gates of the rules that apply to a kind of file, as one pattern: a
+/// line that it does not match passes the gate of none of them.
+fn some_gate(kind: FileKind) -> Regex {
+    let mut gates: Vec<String> = Vec::new();
+    for rule in LINE_RULES.iter().filter(|r| r.scope.applies(kind)) {
+        if let Some(gate) = &rule.gate {
+            let gate = format!("(?:{})", gate.as_str());
+            if !gates.contains(&gate) {
+                gates.push(gate);
+            }
+        }
+    }
+    re(&gates.join("|"))
+}
+
+/// For the files that only the rules of any scope apply to.
+static SOME_GATE: LazyLock<Regex> = LazyLock::new(|| some_gate(FileKind::Code));
+/// For configuration files, which have rules of their own.
+static SOME_GATE_IN_CONFIG: LazyLock<Regex> = LazyLock::new(|| some_gate(FileKind::Config));
+
+/// True when the line passes the gate of some rule that applies to the
+/// kind of file. Most lines pass none, and one search says so for all the
+/// rules that have a gate.
+pub(crate) fn passes_some_gate(line: &str, kind: FileKind) -> bool {
+    match kind {
+        FileKind::Config => SOME_GATE_IN_CONFIG.is_match(line),
+        FileKind::Code | FileKind::Keys => SOME_GATE.is_match(line),
+    }
+}
+
 /// All built-in line rules, in evaluation order.
 pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
     vec![
@@ -1952,6 +1982,62 @@ mod tests {
             .iter()
             .find(|r| r.id == id)
             .unwrap_or_else(|| panic!("no rule {id}"))
+    }
+
+    /// The text of every file under `dir` that is text.
+    fn texts_under(dir: &std::path::Path, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).expect("a directory of fixtures") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                texts_under(&path, out);
+            } else if let Ok(text) = std::fs::read_to_string(&path) {
+                out.push(text);
+            }
+        }
+    }
+
+    /// The one pattern made of the gates says, for every line of the
+    /// fixtures of the rules and for each kind of file, what the gates say
+    /// one by one.
+    #[test]
+    fn the_gates_as_one_pattern_say_what_each_gate_says() {
+        let fixtures =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rules");
+        let mut texts = Vec::new();
+        texts_under(&fixtures, &mut texts);
+        let (mut lines, mut passed) = (0, 0);
+        for kind in [FileKind::Code, FileKind::Config, FileKind::Keys] {
+            for line in texts.iter().flat_map(|t| t.lines()) {
+                let one_by_one = LINE_RULES
+                    .iter()
+                    .filter(|r| r.scope.applies(kind))
+                    .filter_map(|r| r.gate.as_ref())
+                    .any(|g| g.is_match(line));
+                assert_eq!(passes_some_gate(line, kind), one_by_one, "{kind:?}: {line}");
+                lines += 1;
+                passed += usize::from(one_by_one);
+            }
+        }
+        // The sample has lines of both kinds, or it would show nothing.
+        assert!(passed > 100 && lines - passed > 100, "{passed} of {lines}");
+    }
+
+    /// A rule of configuration files does not open the gate in code.
+    #[test]
+    fn the_gates_of_configuration_rules_stay_out_of_code() {
+        let line = "for node in traversal(root) {";
+        let of_rsa = LINE_RULES
+            .iter()
+            .filter(|r| r.id == "rsa")
+            .filter_map(|r| r.gate.as_ref())
+            .any(|g| g.is_match(line));
+        assert!(
+            of_rsa,
+            "the line passes the gate of a rule of configuration"
+        );
+        assert!(passes_some_gate(line, FileKind::Config));
+        assert!(!passes_some_gate(line, FileKind::Code));
+        assert!(!passes_some_gate(line, FileKind::Keys));
     }
 
     /// True when a pattern of the rule fires on the line; a rule may have

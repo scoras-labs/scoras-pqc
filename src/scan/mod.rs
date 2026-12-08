@@ -473,6 +473,7 @@ fn scan_line(
     let mut independent: Vec<&str> = Vec::new();
     // Where a secret that goes on over the next lines starts on this one.
     let mut hidden_from: Option<usize> = None;
+    let gated = rules::passes_some_gate(line, c.kind);
     for rule in LINE_RULES.iter() {
         if !rule.scope.applies(c.kind) {
             continue;
@@ -489,7 +490,7 @@ fn scan_line(
                 }
             }
             None => {
-                if !rule.fires(line) {
+                if (rule.gate.is_some() && !gated) || !rule.fires(line) {
                     continue;
                 }
             }

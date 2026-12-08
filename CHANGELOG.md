@@ -84,6 +84,15 @@ is removed or its meaning changes.
   `known_hosts=None`, `verify_host_key: :never`). `accept-new` and `ask`
   are not reported: they still refuse a key that changed.
 
+### Changed
+
+- `scan` takes about a tenth less processor time on large trees. A rule
+  whose pattern is large has a gate: a small pattern that every line the
+  rule fires on matches. The gates were searched one by one on every line.
+  One pattern made of all the gates of the rules that apply to the kind of
+  file is now searched first, and a line it does not match, which is most
+  lines, goes to no gated rule. The findings are the same.
+
 ### Fixed
 
 - `pqc-blocked-by-config` in code, on command lines and in the
