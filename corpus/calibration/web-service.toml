@@ -56,6 +56,7 @@ labels = [
 [[file]]
 path = "app/clients.py"
 labels = [
+  { at = 'return ssl.SSLContext(ssl.PROTOCOL_TLSv1)', rule = "pqc-blocked-by-config", verdict = "problem", why = "a context of TLS 1.0 leaves TLS 1.3 out, so no hybrid key exchange", late = true },
   { at = 'verify=False', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
   { at = 'verify=bundle', rule = "tls-verification-disabled", verdict = "none", why = "verification against a CA bundle" },
   { at = 'context.check_hostname = False', rule = "tls-verification-disabled", verdict = "problem", why = "host name check off" },

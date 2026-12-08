@@ -1,0 +1,22 @@
+# The service that sends the orders to the depots.
+server:
+  ssl:
+    enabled: true
+    protocol: TLS
+    enabled-protocols: TLSv1.1,TLSv1.2
+spring:
+  rabbitmq:
+    host: queue.example.org
+    ssl:
+      enabled: true
+      algorithm: TLSv1
+      verify-hostname: false
+      validate-server-certificate: false
+  data:
+    mongodb:
+      uri: mongodb://db.example.org:27017/uplink?tls=true&tlsAllowInvalidCertificates=true
+    redis:
+      ssl:
+        enabled: true
+  datasource:
+    url: jdbc:postgresql://db.example.org:5432/uplink?sslmode=verify-full
