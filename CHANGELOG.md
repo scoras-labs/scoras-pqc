@@ -86,6 +86,16 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Names of the Go and Rust APIs that the patterns did not know. On the
+  `calibration` set of the corpus four problems were missed for this reason.
+  - `rsa`: the encryption paddings of the Rust `rsa` crate
+    (`Pkcs1v15Encrypt`, `Oaep::new`).
+  - `ecdh-dh`: the agreement call of the Rust crates
+    (`secret.diffie_hellman(&peer)`), and the classical groups of Go's
+    `crypto/tls` by their constants (`tls.CurveP256`).
+  - `ecdsa-eddsa-dsa`: the algorithm constants of Go's `ssh` package
+    (`ssh.KeyAlgoED25519`, `ssh.CertAlgoRSAv01`), and the signature paddings
+    of the Rust `rsa` crate (`Pkcs1v15Sign`, `Pss::new`).
 - Settings are read by the name of their key in configuration files that
   have no parser of their own (`.properties`, `.ini`, `.env`, HCL, XML) and
   in JSON, YAML and TOML. On the labelled corpus eleven problems were missed

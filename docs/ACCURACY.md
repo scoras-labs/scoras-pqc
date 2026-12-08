@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 172 | 6 | 5 | 97% | 97% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 176 | 2 | 5 | 97% | 99% | 20 | 0 | 1 |
 | `holdout` | 6 | 64 | 390 | 160 | 55 | 14 | 92% | 74% | 24 | 4 | 2 |
 
 ## The `calibration` set
@@ -42,8 +42,8 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdh-dh` | 9 | 2 | 0 | 100% | 82% | 0 | 0 | 0 |
-| `ecdsa-eddsa-dsa` | 21 | 1 | 0 | 100% | 95% | 0 | 0 | 0 |
+| `ecdh-dh` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdsa-eddsa-dsa` | 22 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 4 | 1 | 0 | 100% | 80% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -51,7 +51,7 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
 | `pqc-blocked-by-config` | 12 | 0 | 1 | 92% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `rsa` | 14 | 1 | 0 | 100% | 93% | 0 | 0 | 0 |
+| `rsa` | 15 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -66,30 +66,26 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 8 | 1 | 0 | 100% | 89% | 2 | 0 | 0 |
 | Configuration | 59 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
-| Go | 20 | 2 | 2 | 91% | 91% | 1 | 0 | 0 |
+| Go | 22 | 0 | 2 | 92% | 100% | 1 | 0 | 0 |
 | Java | 19 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 | JavaScript and TypeScript | 20 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Python | 25 | 1 | 2 | 93% | 96% | 4 | 0 | 0 |
-| Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
+| Rust | 7 | 0 | 1 | 88% | 100% | 1 | 0 | 0 |
 | Shell | 13 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (6)
+#### Problems not reported (2)
 
 The label says problem and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
-| `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:29](../corpus/calibration/device-agent/agent/src/crypto.rs#L29) |
-| `ecdh-dh` | Go | ECDH groups for the key exchange | [gateway/internal/tlsconf/tlsconf.go:27](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L27) |
-| `ecdsa-eddsa-dsa` | Go | host keys limited to Ed25519 signatures | [gateway/internal/sshx/sshx.go:31](../corpus/calibration/gateway/internal/sshx/sshx.go#L31) |
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
 | `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:13](../corpus/calibration/device-agent/src/tls.c#L13) |
-| `rsa` | Rust | RSA PKCS #1 v1.5 encryption | [device-agent/agent/src/crypto.rs:19](../corpus/calibration/device-agent/agent/src/crypto.rs#L19) |
 
 #### Reported as a problem, and not one (5)
 

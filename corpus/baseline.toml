@@ -8,5 +8,5 @@
 tolerance = 0.02
 
 [set.calibration]
-precision = 0.9718
-recall = 0.9663
+precision = 0.9724
+recall = 0.9888
