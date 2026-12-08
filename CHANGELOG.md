@@ -86,6 +86,16 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Text that names an algorithm, in two places where it was reported. The
+  `calibration` set of the corpus now has no false alarm.
+  - `weak-cipher`: where the pattern needs a word for a cipher and the
+    name of one, the string that holds the name decides. A sentence in an
+    error message under a key named `weak_cipher` is text.
+  - A configuration or data file under a directory of translations
+    (`locales/`, `locale/`, `_locales/`, `i18n/`, `l10n/`, `translations/`)
+    holds the texts of an interface: a name in a value or in a key
+    (`"checkout.card.md5": "Card fingerprint (MD5)"`) is not reported.
+    Secrets, keys and certificates are still looked for there.
 - `weak-hash`: MD5 or SHA-1 that gives a stored object its name is a
   non-security use, reported at info: a hash computed in `blob_name()`,
   `ObjectName()` or `chunk_id()`, or assigned to `object_name`. It takes

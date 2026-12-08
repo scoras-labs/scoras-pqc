@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 8 | 76 | 436 | 240 | 1 | 1 | 100% | 100% | 23 | 0 | 1 |
+| `calibration` | 8 | 76 | 436 | 240 | 1 | 0 | 100% | 100% | 23 | 0 | 0 |
 | `holdout` | 6 | 64 | 390 | 168 | 47 | 13 | 93% | 78% | 24 | 4 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -56,8 +56,8 @@ Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more la
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `weak-cipher` | 13 | 0 | 1 | 93% | 100% | 0 | 0 | 0 |
-| `weak-hash` | 9 | 0 | 0 | 100% | 100% | 15 | 0 | 1 |
+| `weak-cipher` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `weak-hash` | 9 | 0 | 0 | 100% | 100% | 15 | 0 | 0 |
 | `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
@@ -66,14 +66,14 @@ Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 11 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | C# | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Configuration | 69 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
+| Configuration | 69 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
 | Go | 29 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Java | 24 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 | JavaScript and TypeScript | 27 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 37 | 1 | 1 | 97% | 97% | 5 | 0 | 0 |
+| Python | 37 | 1 | 0 | 100% | 97% | 5 | 0 | 0 |
 | Rust | 10 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Shell | 18 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
@@ -88,22 +88,6 @@ The label says problem and the scanner reports nothing on the line.
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
-
-#### Reported as a problem, and not one (1)
-
-The scanner reports the line above `info`; the label says inventory or nothing.
-
-| Rule | Language | The line | Where |
-|---|---|---|---|
-| `weak-cipher` | Python | error message | [web-service/app/messages.py:12](../corpus/calibration/web-service/app/messages.py#L12) |
-
-#### Listed, with nothing to list (1)
-
-The scanner reports the line at `info`; the label says nothing to report.
-
-| Rule | Language | The line | Where |
-|---|---|---|---|
-| `weak-hash` | Configuration | text of the interface | [storefront/src/locales/en.json:6](../corpus/calibration/storefront/src/locales/en.json#L6) |
 
 ## The `holdout` set
 
