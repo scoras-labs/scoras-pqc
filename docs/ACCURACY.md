@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 8 | 76 | 436 | 240 | 1 | 4 | 98% | 100% | 20 | 0 | 1 |
+| `calibration` | 8 | 76 | 436 | 240 | 1 | 1 | 100% | 100% | 23 | 0 | 1 |
 | `holdout` | 6 | 64 | 390 | 168 | 47 | 13 | 93% | 78% | 24 | 4 | 2 |
 
 ## The `calibration` set
@@ -57,7 +57,7 @@ Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more la
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 13 | 0 | 1 | 93% | 100% | 0 | 0 | 0 |
-| `weak-hash` | 9 | 0 | 3 | 75% | 100% | 12 | 0 | 1 |
+| `weak-hash` | 9 | 0 | 0 | 100% | 100% | 15 | 0 | 1 |
 | `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
@@ -67,14 +67,14 @@ Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more la
 | C and C++ | 11 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | C# | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Configuration | 69 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
-| Go | 29 | 0 | 1 | 97% | 100% | 1 | 0 | 0 |
+| Go | 29 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Java | 24 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 | JavaScript and TypeScript | 27 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 37 | 1 | 2 | 95% | 97% | 4 | 0 | 0 |
-| Rust | 10 | 0 | 1 | 91% | 100% | 1 | 0 | 0 |
+| Python | 37 | 1 | 1 | 97% | 97% | 5 | 0 | 0 |
+| Rust | 10 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Shell | 18 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
@@ -89,16 +89,13 @@ The label says problem and the scanner reports nothing on the line.
 |---|---|---|---|
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
 
-#### Reported as a problem, and not one (4)
+#### Reported as a problem, and not one (1)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `weak-cipher` | Python | error message | [web-service/app/messages.py:12](../corpus/calibration/web-service/app/messages.py#L12) |
-| `weak-hash` | Rust | name of a stored object | [device-agent/agent/src/crypto.rs:33](../corpus/calibration/device-agent/agent/src/crypto.rs#L33) |
-| `weak-hash` | Go | name of a stored object | [gateway/internal/store/store.go:14](../corpus/calibration/gateway/internal/store/store.go#L14) |
-| `weak-hash` | Python | name of a stored object | [web-service/app/files.py:28](../corpus/calibration/web-service/app/files.py#L28) |
 
 #### Listed, with nothing to list (1)
 
