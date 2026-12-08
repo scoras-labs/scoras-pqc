@@ -1919,7 +1919,10 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // `sigalg = sha1WithRSAEncryption`.
                 r#"|["'](?:md5|sha-?1)with(?:rsa|dsa|ecdsa)\w*["']|[:=]\s*(?:md5|sha-?1)with(?:rsa|dsa|ecdsa)\w*\s*$"#,
                 // Classes: `SHA1Managed`, `MD5CryptoServiceProvider`, `CC_SHA1`.
-                r"|\b(?:md5|sha1)(?:managed|cryptoserviceprovider|cng)\b|\bCC_(?:md4|md5|sha1)\b)",
+                r"|\b(?:md5|sha1)(?:managed|cryptoserviceprovider|cng)\b|\bCC_(?:md4|md5|sha1)\b",
+                // PHP: the digest of a file, as a call (`md5_file` is also
+                // the name of a file of checksums).
+                r"|(?-i:\b(?:md5|sha1)_file\s*\())",
             )),
             // HMAC with MD5 or SHA-1 is not a weak use (RFC 6151); a digest
             // value written down (lock files, manifests) and Git object ids
@@ -2293,6 +2296,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The digest of a file in PHP is a call of its own.
+    #[test]
+    fn the_digest_of_a_file_in_php() {
+        assert!(fires("weak-hash", "return md5_file($path);"));
+        assert!(fires(
+            "weak-hash",
+            "return sha1_file($left) === sha1_file($right);"
+        ));
+        assert!(!fires("weak-hash", "with open(name) as md5_file:"));
+        assert!(!fires("weak-hash", "MD5_FILE = 'sums'"));
+        assert!(!fires("weak-hash", "'md5_file',"));
     }
 
     /// Key material written where a call takes it, and a key as a text.

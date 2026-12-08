@@ -111,6 +111,12 @@ pub trait Detector: Sync {
     ) -> Option<Analysis>;
 }
 
+/// Whether a text reads as a sentence, and not as embedded code, a command
+/// line, a pattern or a short value.
+pub(crate) fn reads_as_prose(text: &str) -> bool {
+    literal::text_kind(text) == literal::TextKind::Prose
+}
+
 /// Whether to parse a file whose pattern findings are `found`.
 pub fn worth_parsing(detector: &dyn Detector, text: &str, found: &[Finding]) -> bool {
     text.len() <= MAX_AST_BYTES

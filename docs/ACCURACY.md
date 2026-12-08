@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 10 | 127 | 749 | 387 | 0 | 0 | 100% | 100% | 38 | 0 | 0 |
-| `holdout` | 6 | 64 | 390 | 174 | 41 | 13 | 93% | 81% | 24 | 4 | 2 |
+| `calibration` | 11 | 147 | 826 | 416 | 0 | 0 | 100% | 100% | 77 | 0 | 2 |
+| `holdout` | 6 | 64 | 390 | 174 | 41 | 12 | 94% | 81% | 26 | 2 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 324 lines labelled as nothing to report, 324 are not reported. 60 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 333 lines labelled as nothing to report, 331 are not reported. 70 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -43,7 +43,7 @@ Of the 324 lines labelled as nothing to report, 324 are not reported. 60 more la
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdh-dh` | 30 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdsa-eddsa-dsa` | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdsa-eddsa-dsa` | 24 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 94 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -57,35 +57,44 @@ Of the 324 lines labelled as nothing to report, 324 are not reported. 60 more la
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `weak-hash` | 9 | 0 | 0 | 100% | 100% | 15 | 0 | 0 |
+| `weak-hash` | 37 | 0 | 0 | 100% | 100% | 54 | 0 | 2 |
 | `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 25 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
-| C# | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Configuration | 115 | 0 | 0 | 100% | 100% | 13 | 0 | 0 |
-| Go | 41 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Java | 38 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
-| JavaScript and TypeScript | 39 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| C and C++ | 26 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
+| C# | 15 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| Configuration | 121 | 0 | 0 | 100% | 100% | 20 | 0 | 0 |
+| Go | 44 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
+| Java | 42 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| JavaScript and TypeScript | 42 | 0 | 0 | 100% | 100% | 9 | 0 | 1 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| PHP | 8 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 53 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
-| Rust | 14 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
+| PHP | 11 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Python | 58 | 0 | 0 | 100% | 100% | 16 | 0 | 1 |
+| Rust | 16 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
 | Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
+#### Listed, with nothing to list (2)
+
+The scanner reports the line at `info`; the label says nothing to report.
+
+| Rule | Language | The line | Where |
+|---|---|---|---|
+| `weak-hash` | Python | reads a value, computes nothing | [media-library/python/library/storage.py:30](../corpus/calibration/media-library/python/library/storage.py#L30) |
+| `weak-hash` | JavaScript and TypeScript | the list of what is refused | [media-library/typescript/src/assets.ts:23](../corpus/calibration/media-library/typescript/src/assets.ts#L23) |
+
 ## The `holdout` set
 
 This set only measures. Its projects were written and labelled without running the scanner and without reading its source, and no rule is corrected against it. If that ever changes, this document will say so.
 
-Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 80%.
 
@@ -113,22 +122,22 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 | `ssh-host-key-verification-disabled` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 4 | 0 | 100% | 76% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 17 | 2 | 0 | 100% | 89% | 0 | 0 | 0 |
-| `weak-cipher` | 11 | 0 | 1 | 92% | 100% | 0 | 0 | 0 |
-| `weak-hash` | 11 | 2 | 9 | 55% | 85% | 15 | 4 | 1 |
+| `weak-cipher` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `weak-hash` | 11 | 2 | 9 | 55% | 85% | 17 | 2 | 1 |
 | `weak-randomness` | 3 | 4 | 0 | 100% | 43% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 4 | 2 | 1 | 80% | 67% | 0 | 0 | 0 |
+| C and C++ | 4 | 2 | 0 | 100% | 67% | 0 | 0 | 0 |
 | Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
 | Go | 14 | 1 | 2 | 88% | 93% | 1 | 0 | 0 |
 | Java | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 9 | 2 | 0 | 100% | 82% | 2 | 0 | 0 |
-| PHP | 10 | 3 | 1 | 91% | 77% | 0 | 2 | 0 |
+| PHP | 10 | 3 | 1 | 91% | 77% | 2 | 0 | 0 |
 | Python | 15 | 4 | 0 | 100% | 79% | 4 | 0 | 1 |
 | Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
 | Shell | 12 | 3 | 3 | 80% | 80% | 2 | 0 | 0 |
@@ -192,7 +201,7 @@ The label says problem and the scanner lists the line as inventory.
 |---|---|---|---|
 | `weak-hash` | Configuration | MD5 password authentication for the database | [records-service/docker-compose.yml:32](../corpus/holdout/records-service/docker-compose.yml#L32) |
 
-#### Reported as a problem, and not one (13)
+#### Reported as a problem, and not one (12)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
@@ -201,7 +210,6 @@ The scanner reports the line above `info`; the label says inventory or nothing.
 | `ecb-mode` | Java | ECB is only the name the JCA gives RSA transformations; no block mode | [claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java:49](../corpus/holdout/claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java#L49) |
 | `hardcoded-secret` | Go | made-up value that only the in-process test server knows | [fleet-agent/daemon/transport/client_test.go:12](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L12) |
 | `private-key-block` | Shell | marker searched by grep, no key | [platform/scripts/provision.sh:18](../corpus/holdout/platform/scripts/provision.sh#L18) |
-| `weak-cipher` | C and C++ | named in a log message | [fleet-agent/token/hwtoken.c:33](../corpus/holdout/fleet-agent/token/hwtoken.c#L33) |
 | `weak-hash` | JavaScript and TypeScript | name of a scheme in a type, no digest computed | [billing-api/src/auth/credentials.ts:4](../corpus/holdout/billing-api/src/auth/credentials.ts#L4) |
 | `weak-hash` | JavaScript and TypeScript | SHA-1 thumbprint of a public key, used as its identifier | [billing-api/src/auth/tokens.ts:23](../corpus/holdout/billing-api/src/auth/tokens.ts#L23) |
 | `weak-hash` | Go | MD5 as an identifier to drop repeated batches | [fleet-agent/daemon/transport/client.go:68](../corpus/holdout/fleet-agent/daemon/transport/client.go#L68) |
@@ -212,15 +220,13 @@ The scanner reports the line above `info`; the label says inventory or nothing.
 | `weak-hash` | Configuration | file name in a URL only; MD5 is computed by the md5sum command on the next line | [platform/Dockerfile:14](../corpus/holdout/platform/Dockerfile#L14) |
 | `weak-hash` | Shell | name of the checksum file being uploaded; MD5 is computed by the md5sum command two lines above | [platform/scripts/provision.sh:38](../corpus/holdout/platform/scripts/provision.sh#L38) |
 
-#### Inventory entries not listed (4)
+#### Inventory entries not listed (2)
 
 The label says inventory and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `weak-hash` | Rust | SHA-1 of a URL as a cache file name | [fleet-agent/updater/src/download.rs:40](../corpus/holdout/fleet-agent/updater/src/download.rs#L40) |
-| `weak-hash` | PHP | SHA-1 as the content identifier of an upload | [membership-site/src/Uploads/Storage.php:30](../corpus/holdout/membership-site/src/Uploads/Storage.php#L30) |
-| `weak-hash` | PHP | MD5 checksum of a stored file | [membership-site/src/Uploads/Storage.php:38](../corpus/holdout/membership-site/src/Uploads/Storage.php#L38) |
 | `weak-hash` | Configuration | SHA-1 as a cache key | [platform/.github/workflows/deploy.yml:21](../corpus/holdout/platform/.github/workflows/deploy.yml#L21) |
 
 #### Listed, with nothing to list (2)

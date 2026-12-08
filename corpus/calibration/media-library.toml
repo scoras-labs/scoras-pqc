@@ -1,0 +1,188 @@
+description = "A library of media files: MD5 and SHA-1 as checksums, ETags, keys of a cache, names of stored objects, shards and identifiers, next to the same hashes over passwords, tokens, codes and signatures, in eleven languages."
+
+[[file]]
+path = "python/library/storage.py"
+labels = [
+  { at = 'return base64.b64encode(hashlib.md5(chunk).digest()).decode()', rule = "weak-hash", verdict = "inventory", why = "the checksum of a part, for the transfer" },
+  { at = 'return hashlib.sha1(data).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "the name of an object is the digest of its content" },
+  { at = 'current = hashlib.md5(handle.read()).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "says whether a file changed" },
+  { at = 'digest = hashlib.md5()', rule = "weak-hash", verdict = "inventory", why = "the checksum of a file after a transfer" },
+  { at = 'expected_md5 = manifest[name]["md5"]', rule = "weak-hash", verdict = "none", why = "reads a value, computes nothing" },
+  { at = 'self.token = hashlib.md5(f"{user_id}:{started}".encode()).hexdigest()', rule = "weak-hash", verdict = "problem", why = "a token made with MD5" },
+]
+
+[[file]]
+path = "python/library/accounts.py"
+labels = [
+  { at = 'ALLOWED_DIGESTS = ("sha256", "sha512")  # md5 and sha1 were removed in the second version', rule = "weak-hash", verdict = "none", why = "a comment" },
+  { at = 'return hashlib.sha1(password.encode()).hexdigest()', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'return stored == hashlib.md5(password.encode()).hexdigest()', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'digest = hashlib.md5(email.strip().lower().encode()).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "the avatar service names a picture by the MD5 of the address" },
+  { at = 'return hashlib.sha1(f"{email}{when}".encode()).hexdigest()[:8]', rule = "weak-hash", verdict = "problem", why = "a code that resets a password, made with SHA-1" },
+  { at = 'return hashlib.md5((joined + secret).encode()).hexdigest()', rule = "weak-hash", verdict = "problem", why = "a signature made with MD5" },
+  { at = 'raise ValueError("MD5 and SHA-1 digests are no longer accepted")', rule = "weak-hash", verdict = "none", why = "the text of an error" },
+]
+
+[[file]]
+path = "python/library/cache.py"
+labels = [
+  { at = 'key = hashlib.md5(url.encode()).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "the key of an entry of the cache" },
+  { at = 'return self._root / hashlib.sha1(url.encode()).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "the name of a file of the cache" },
+  { at = 'return int(hashlib.md5(str(user_id).encode()).hexdigest(), 16) % shards', rule = "weak-hash", verdict = "inventory", why = "spreads the users over shards" },
+  { at = 'return hashlib.sha1(repr(args).encode()).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "the key of a remembered result" },
+  { at = 'return hashlib.md5(stamp.encode(), usedforsecurity=False).hexdigest() + ".jpg"', rule = "weak-hash", verdict = "inventory", why = "the code says it is not for security" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/library/Checksums.java"
+labels = [
+  { at = 'MessageDigest digest = MessageDigest.getInstance("MD5");', rule = "weak-hash", verdict = "inventory", why = "the checksum of a file" },
+  { at = 'byte[] sum = MessageDigest.getInstance("MD5").digest(body);', rule = "weak-hash", verdict = "inventory", why = "the ETag of a response" },
+  { at = 'if (algorithm.equalsIgnoreCase("MD5")) {', rule = "weak-hash", verdict = "none", why = "a comparison that refuses the algorithm" },
+  { at = 'throw new IllegalArgumentException("MD5 is not accepted for new uploads");', rule = "weak-hash", verdict = "none", why = "the text of an error" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/library/Passwords.java"
+labels = [
+  { at = 'MessageDigest sha1 = MessageDigest.getInstance("SHA-1");', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password, on the next line" },
+  { at = 'return HexFormat.of().formatHex(sha1.digest(password.getBytes(StandardCharsets.UTF_8)));', rule = "weak-hash", verdict = "either", why = "the second line of the use above" },
+  { at = 'byte[] sum = MessageDigest.getInstance("MD5").digest(password.getBytes(StandardCharsets.UTF_8));', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'Signature signature = Signature.getInstance("SHA1withRSA");', rule = "weak-hash", verdict = "problem", why = "a signature over SHA-1" },
+  { at = 'Signature signature = Signature.getInstance("SHA1withRSA");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an RSA signature" },
+]
+
+[[file]]
+path = "go/etag.go"
+labels = [
+  { at = '"crypto/md5"', rule = "weak-hash", verdict = "either", why = "an import" },
+  { at = '"crypto/sha1"', rule = "weak-hash", verdict = "either", why = "an import" },
+  { at = 'return fmt.Sprintf("\"%x\"", md5.Sum(body))', rule = "weak-hash", verdict = "inventory", why = "the ETag of a response" },
+  { at = 'h := sha1.New()', rule = "weak-hash", verdict = "inventory", why = "the id of a blob, as the version control computes it" },
+  { at = 'sum := md5.Sum([]byte(key))', rule = "weak-hash", verdict = "inventory", why = "spreads the keys over buckets" },
+  { at = '// MD5 would be shorter, but the store asks for SHA-256.', rule = "weak-hash", verdict = "none", why = "a comment" },
+]
+
+[[file]]
+path = "go/users.go"
+labels = [
+  { at = '"crypto/md5"', rule = "weak-hash", verdict = "either", why = "an import" },
+  { at = '"crypto/sha1"', rule = "weak-hash", verdict = "either", why = "an import" },
+  { at = 'sum := sha1.Sum([]byte(password))', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'sum := md5.Sum([]byte(user + now.String()))', rule = "weak-hash", verdict = "problem", why = "the id of a session, made with MD5" },
+  { at = 'h := sha1.New()', rule = "weak-hash", verdict = "problem", why = "an invitation code, made with SHA-1" },
+]
+
+[[file]]
+path = "typescript/src/assets.ts"
+labels = [
+  { at = 'return createHash("md5").update(content).digest("hex").slice(0, 8);', rule = "weak-hash", verdict = "inventory", why = "the fingerprint in the name of an asset" },
+  { at = 'return `W/"${createHash("sha1").update(body).digest("base64")}"`;', rule = "weak-hash", verdict = "inventory", why = "the ETag of a response" },
+  { at = 'return createHash("md5").update(`${query}:${page}`).digest("hex");', rule = "weak-hash", verdict = "inventory", why = "the key of an entry of the cache" },
+  { at = 'const hash = createHash("sha1");', rule = "weak-hash", verdict = "inventory", why = "the revision of a set of files" },
+  { at = 'const FORBIDDEN = new Set(["md5", "sha1"]);', rule = "weak-hash", verdict = "none", why = "the list of what is refused" },
+]
+
+[[file]]
+path = "typescript/src/accounts.ts"
+labels = [
+  { at = 'return createHash("sha1").update(password).digest("hex");', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'return createHash("md5").update(email + Date.now()).digest("hex");', rule = "weak-hash", verdict = "problem", why = "an invitation code, made with MD5" },
+  { at = 'const hash = createHash("md5").update(email.trim().toLowerCase()).digest("hex");', rule = "weak-hash", verdict = "inventory", why = "the avatar service names a picture by the MD5 of the address" },
+  { at = 'return createHash("sha1").update(path + body + apiSecret).digest("hex");', rule = "weak-hash", verdict = "problem", why = "a signature made with SHA-1" },
+]
+
+[[file]]
+path = "ruby/lib/library/cache_store.rb"
+labels = [
+  { at = '# Digest::MD5 named the files of the first version too.', rule = "weak-hash", verdict = "none", why = "a comment" },
+  { at = '"views/#{record.id}-#{Digest::MD5.hexdigest(record.updated_at.to_s)}"', rule = "weak-hash", verdict = "inventory", why = "the key of an entry of the cache" },
+  { at = 'Digest::SHA1.file(path).hexdigest', rule = "weak-hash", verdict = "inventory", why = "the digest in the name of an asset" },
+  { at = '"lock-#{Digest::MD5.hexdigest(job.arguments.inspect)}"', rule = "weak-hash", verdict = "inventory", why = "the name of a lock" },
+]
+
+[[file]]
+path = "ruby/lib/library/user.rb"
+labels = [
+  { at = 'Digest::SHA1.hexdigest("--#{salt}--#{password}--")', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'Digest::MD5.hexdigest("#{email}#{Time.now}")', rule = "weak-hash", verdict = "problem", why = "a token made with MD5" },
+]
+
+[[file]]
+path = "php/src/Media.php"
+labels = [
+  { at = 'return md5_file($path);', rule = "weak-hash", verdict = "inventory", why = "the checksum of a file" },
+  { at = "return $this->dir . '/' . md5($key) . '.cache';", rule = "weak-hash", verdict = "inventory", why = "the name of a file of the cache" },
+  { at = "return sha1($original . microtime()) . '.tmp';", rule = "weak-hash", verdict = "inventory", why = "the name of a temporary file" },
+  { at = 'return sha1_file($left) === sha1_file($right);', rule = "weak-hash", verdict = "inventory", why = "says whether two files are the same" },
+]
+
+[[file]]
+path = "php/src/Account.php"
+labels = [
+  { at = '$this->hash = md5($password);', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = "return hash('sha1', $this->salt . $password) === $this->hash;", rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'return sha1($this->email . time());', rule = "weak-hash", verdict = "problem", why = "the key that activates an account, made with SHA-1" },
+]
+
+[[file]]
+path = "csharp/Checksums.cs"
+labels = [
+  { at = 'using var md5 = MD5.Create();', rule = "weak-hash", verdict = "inventory", why = "the checksum of a file" },
+  { at = 'return Convert.ToHexString(md5.ComputeHash(stream));', rule = "weak-hash", verdict = "either", why = "the second line of the use above" },
+  { at = 'public static string ETag(byte[] body) => "\"" + Convert.ToHexString(SHA1.HashData(body)) + "\"";', rule = "weak-hash", verdict = "inventory", why = "the ETag of a response" },
+  { at = 'public static Guid NameGuid(string name) => new Guid(MD5.HashData(Encoding.UTF8.GetBytes(name)));', rule = "weak-hash", verdict = "inventory", why = "an identifier made from a name" },
+  { at = '[Obsolete("Use Sha256Hex: MD5 is kept for the old clients only")]', rule = "weak-hash", verdict = "none", why = "the text of a notice" },
+  { at = 'public static string Legacy(byte[] body) => Convert.ToHexString(MD5.HashData(body));', rule = "weak-hash", verdict = "either", why = "what the digest is for is not said anywhere" },
+]
+
+[[file]]
+path = "csharp/Accounts.cs"
+labels = [
+  { at = 'Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'using var md5 = MD5.Create();', rule = "weak-hash", verdict = "problem", why = "a token that resets a password, made with MD5" },
+  { at = 'return Convert.ToHexString(md5.ComputeHash(Encoding.UTF8.GetBytes(email + now.Ticks)));', rule = "weak-hash", verdict = "either", why = "the second line of the use above" },
+]
+
+[[file]]
+path = "rust/src/dedup.rs"
+labels = [
+  { at = 'use sha1::{Digest, Sha1};', rule = "weak-hash", verdict = "either", why = "an import" },
+  { at = 'format!("{:x}", md5::compute(bytes))', rule = "weak-hash", verdict = "inventory", why = "the id of a content is its digest" },
+  { at = 'seen.contains(&<[u8; 20]>::from(Sha1::digest(bytes)))', rule = "weak-hash", verdict = "inventory", why = "finds a duplicate" },
+  { at = 'format!("\"{:x}\"", md5::compute(body))', rule = "weak-hash", verdict = "inventory", why = "the ETag of a response" },
+  { at = 'hex::encode(Sha1::digest(password.as_bytes()))', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'format!("{:x}", md5::compute(format!("{user}:{issued}")))', rule = "weak-hash", verdict = "problem", why = "the code of a link that signs a person in, made with MD5" },
+]
+
+[[file]]
+path = "c/src/transfer.c"
+labels = [
+  { at = '#include <openssl/md5.h>', rule = "weak-hash", verdict = "either", why = "an include" },
+  { at = 'return MD5(data, len, out) != NULL;', rule = "weak-hash", verdict = "inventory", why = "the checksum of a file after a transfer" },
+  { at = 'SHA1((const unsigned char *)password, strlen(password), digest);', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+  { at = 'MD5((const unsigned char *)name, strlen(name), digest);', rule = "weak-hash", verdict = "inventory", why = "spreads the names over slots" },
+]
+
+[[file]]
+path = "swift/Sources/Library/ImageCache.swift"
+labels = [
+  { at = 'let digest = Insecure.MD5.hash(data: Data(url.absoluteString.utf8))', rule = "weak-hash", verdict = "inventory", why = "the name of a file of the cache" },
+  { at = 'let digest = Insecure.SHA1.hash(data: Data(password.utf8))', rule = "weak-hash", verdict = "problem", why = "SHA-1 of a password" },
+]
+
+[[file]]
+path = "sql/queries.sql"
+labels = [
+  { at = 'SELECT id FROM media WHERE checksum = md5(content);', rule = "weak-hash", verdict = "inventory", why = "compares a checksum" },
+  { at = 'UPDATE users SET password = md5(:password) WHERE id = :id;', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'INSERT INTO invitations (email, code) VALUES (:email, sha1(random()::text));', rule = "weak-hash", verdict = "problem", why = "an invitation code, made with SHA-1" },
+  { at = "SELECT ('x' || substr(md5(:user_id::text), 1, 8))::bit(32)::int % 16 AS part;", rule = "weak-hash", verdict = "inventory", why = "spreads the users over partitions" },
+]
+
+[[file]]
+path = "config/library.yaml"
+labels = [
+  { at = 'checksum_algorithm: md5', rule = "weak-hash", verdict = "inventory", why = "the checksum of the store" },
+  { at = 'password_hash: sha1', rule = "weak-hash", verdict = "problem", why = "SHA-1 of passwords" },
+]

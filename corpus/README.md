@@ -36,6 +36,7 @@ files a project would have.
 | `back-office` | Credentials as PHP, Ruby, C#, Kotlin, Go, JavaScript, Python, Java, XML, shell, containers and Terraform write them: passwords in connection strings and command lines, tokens in headers, signing secrets, next to references, examples of a help text and public labels |
 | `transport` | The hybrid key exchange ruled out, and not: the groups and the versions of TLS and the methods of SSH as Java, JavaScript, Python, C, C#, Ruby and Go set them, as command lines and start scripts pass them, and as a database, a cache, a mail server, a TLS tunnel and proxies configure them |
 | `vault` | Records sealed at rest: keys, IVs, nonces and salts given straight to a cipher, a MAC or a derivation, as text, in base64 and as a buffer of zeros, in twelve languages, each next to the same call with a key that is given and a nonce that is drawn |
+| `media-library` | A library of media files: MD5 and SHA-1 as checksums, ETags, keys of a cache, names of stored objects, shards and identifiers, next to the same hashes over passwords, tokens, codes and signatures, in eleven languages |
 
 `calibration` is the set that detection may be adjusted against: when the
 scanner is wrong about one of its lines, the rule can be corrected. Its score

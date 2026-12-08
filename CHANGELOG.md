@@ -95,6 +95,35 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `weak-hash` reported as a problem where MD5 or SHA-1 protects nothing. A
+  new project of the `calibration` set, `media-library`, writes the two
+  hashes as checksums, ETags, keys of a cache, names of stored objects,
+  shards and identifiers, next to the same hashes over passwords, tokens,
+  codes and signatures, in eleven languages; 19 of its 48 lines that are
+  not a problem (39 non-security uses, 9 texts) were reported as one. Now:
+  - the name of the file says what a hash is for when the line and the
+    function do not (`cache.py`, `Checksums.java`, `etag.go`), where the
+    name of the function says nothing of its own (`get`, `md5Hex`);
+  - `verify` no longer makes a use a security one when the line or the
+    function also says checksum (`verify_checksum`);
+  - more words say a non-security use: the digest of a file (`md5_file`,
+    `FileMd5`, `Digest::SHA1.file`), a change (`has_changed`, `revision`),
+    a place among several (`shard`, `bucket`, `partition`, `slot`), a name
+    (`avatar`, `filename`, `tempname`, `lock_name`, `memo`), and the digest
+    or the hash of something a store keeps (`asset_digest`);
+  - `md5_file(...)` and `sha1_file(...)` of PHP are read, as non-security
+    uses;
+  - in the languages with no syntax tree here (Java, C, C++, C#, Rust,
+    Kotlin, Swift, PHP, Ruby and the like), a string on one line that reads
+    as a sentence is text, for every rule that reads the name of an
+    algorithm: the message of an error or of a notice is no longer a
+    finding. Neither is a name that the code compares with a value and
+    refuses on the next line.
+
+  One reading became stricter: a digest cut short is still `non-security`,
+  except in a function that makes a credential (`reset_code()`,
+  `session_token()`, `invite_code()`), where it stays `unknown` and is
+  reported.
 - `hardcoded-key-bytes` where a cipher, a MAC or a derivation is given the
   value. A new project of the `calibration` set, `vault`, writes keys, IVs,
   nonces and salts in twelve languages, each next to the same call with a

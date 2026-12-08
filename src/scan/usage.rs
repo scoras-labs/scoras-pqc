@@ -8,22 +8,32 @@
 //! Order of the decision:
 //! 1. `usedforsecurity=False` (or `usedForSecurity: false`): non-security,
 //!    because the code says so;
-//! 2. a security word (password, token, signature, verify, auth, ...):
-//!    security, even when a non-security word is also present;
+//! 2. a word for a secret or a proof (password, token, signature, auth,
+//!    ...): security, even when a non-security word is also present;
 //! 3. a non-security word (checksum, etag, cache, fingerprint, dedup, id,
 //!    ...) or the name of something a store keeps (`object_name`,
 //!    `chunk_id`): non-security;
-//! 4. a digest cut short (`hexdigest()[:12]`) or reduced to a bucket
+//! 4. a word for a check (`verify`): security. It comes after the
+//!    non-security words because a checksum is checked too
+//!    (`verify_checksum`);
+//! 5. a digest cut short (`hexdigest()[:12]`) or reduced to a bucket
 //!    (`int(..., 16) % 10`): non-security, because what is left is an
 //!    identifier, not a digest;
-//! 5. otherwise unknown.
+//! 6. otherwise unknown.
 //!
 //! When the line says nothing, the name of the function it is in can
 //! ([`classify_in`]): a hash computed in `cache_key()`, `fingerprint()` or
-//! `blob_name()` is a non-security use. A function name never makes a use a security one: a
-//! line without a security word stays unknown. The name comes from the
-//! syntax tree where there is one, and from the layout of the code
-//! everywhere else ([`super::enclosing`]).
+//! `blob_name()` is a non-security use. A function name never makes a use a
+//! security one: a line without a security word stays unknown. It can undo
+//! the weakest of the non-security readings, though: a digest cut short in
+//! `session_token()` or `reset_code()` is a credential, not an identifier.
+//! The name comes from the syntax tree where there is one, and from the
+//! layout of the code everywhere else ([`super::enclosing`]).
+//!
+//! When neither says anything, the name of the file can
+//! ([`file_names_the_use`]): `cache.py`, `Checksums.java`, `etag.go`. It
+//! counts only inside a function whose name says nothing of its own
+//! (`get`, `md5Hex`, `path_for`).
 //!
 //! Words are compared after splitting identifiers at `_`, `-`, `.` and
 //! camelCase boundaries, so `fileChecksum` and `file_checksum` both contain
@@ -46,8 +56,6 @@ const SECURITY: &[&str] = &[
     "sign",
     "signed",
     "signing",
-    "verify",
-    "verification",
     "auth",
     "authenticate",
     "authentication",
@@ -64,6 +72,73 @@ const SECURITY: &[&str] = &[
     "cnonce",
     "csrf",
     "xsrf",
+];
+
+/// Words for a check. A checksum is checked too (`verify_checksum`), so
+/// these count only when nothing on the line says checksum, cache or
+/// identifier.
+const CHECKS: &[&str] = &["verify", "verification"];
+
+/// A credential by another name, in the name of a function: the code that
+/// resets a password, an invitation, the key that activates an account.
+const CREDENTIALS: &[&str] = &["reset", "invite", "invitation", "activation", "recovery"];
+
+/// Words of the name of a function that say nothing about what a hash in it
+/// is for.
+const SAYS_NOTHING: &[&str] = &[
+    "get",
+    "set",
+    "put",
+    "add",
+    "has",
+    "is",
+    "of",
+    "for",
+    "to",
+    "from",
+    "by",
+    "with",
+    "as",
+    "make",
+    "build",
+    "compute",
+    "calculate",
+    "calc",
+    "generate",
+    "create",
+    "new",
+    "load",
+    "save",
+    "store",
+    "read",
+    "write",
+    "fetch",
+    "find",
+    "lookup",
+    "key",
+    "path",
+    "name",
+    "file",
+    "url",
+    "uri",
+    "hex",
+    "hexdigest",
+    "digest",
+    "hash",
+    "md5",
+    "sha1",
+    "sum",
+    "string",
+    "str",
+    "bytes",
+    "value",
+    "data",
+    "init",
+    "main",
+    "run",
+    "call",
+    "apply",
+    "update",
 ];
 
 /// Single words, and two-word phrases written as one (`contenthash` for
@@ -87,6 +162,42 @@ const NON_SECURITY: &[&str] = &[
     "contenthash",
     "contentmd5",
     "filehash",
+    // The digest of a file: `md5_file`, `FileMd5`, `Digest::SHA1.file`.
+    "filemd5",
+    "md5file",
+    "filesha1",
+    "sha1file",
+    "filedigest",
+    // Says whether something changed.
+    "changed",
+    "unchanged",
+    "modified",
+    "revision",
+    "revisions",
+    // Spreads keys over places.
+    "shard",
+    "shards",
+    "sharding",
+    "bucket",
+    "buckets",
+    "partition",
+    "partitions",
+    "slot",
+    "slots",
+    // Names something: a picture, a remembered result, a file, a lock.
+    "avatar",
+    "gravatar",
+    "memo",
+    "memoize",
+    "memoized",
+    "filename",
+    "tempname",
+    "tmpname",
+    "tempfile",
+    "tmpfile",
+    "lockname",
+    "lockkey",
+    "lockfile",
 ];
 
 /// The checksum commands, named after what they print. They count as one
@@ -106,7 +217,7 @@ const NAMING: &[&str] = &["id", "ids", "uid", "uuid", "guid", "slug"];
 const STORED: &[&str] = &["object", "blob", "chunk", "content", "asset", "artifact"];
 
 /// What a stored thing is found by.
-const NAME_OF: &[&str] = &["name", "id", "path", "address"];
+const NAME_OF: &[&str] = &["name", "id", "path", "address", "digest", "hash"];
 
 /// Whether the words say the name of something a store keeps.
 fn names_stored(w: &[String]) -> bool {
@@ -167,20 +278,39 @@ pub(crate) fn words(line: &str) -> Vec<String> {
 
 /// Classify the use of the primitive on `line`.
 pub fn classify(line: &str) -> Usage {
+    reading(line).0
+}
+
+/// The use that the line says, and whether only the cut of the digest says
+/// so: the weakest of the non-security readings.
+fn reading(line: &str) -> (Usage, bool) {
     static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)used_?for_?security\s*[:=]\s*false\b").expect("valid pattern")
     });
     if DECLARED.is_match(line) {
-        return Usage::NonSecurity;
+        return (Usage::NonSecurity, false);
     }
     let w = words(line);
-    if w.iter().any(|x| SECURITY.contains(&x.as_str())) {
-        return Usage::Security;
+    let any = |list: &[&str]| w.iter().any(|x| list.contains(&x.as_str()));
+    if any(SECURITY) {
+        return (Usage::Security, false);
     }
-    if checksum(&w) || names_stored(&w) || naming(line) || NOT_A_DIGEST.is_match(line) {
-        return Usage::NonSecurity;
+    if checksum(&w) || names_stored(&w) || naming(line) {
+        return (Usage::NonSecurity, false);
     }
-    Usage::Unknown
+    if any(CHECKS) {
+        return (Usage::Security, false);
+    }
+    if NOT_A_DIGEST.is_match(line) {
+        return (Usage::NonSecurity, true);
+    }
+    (Usage::Unknown, false)
+}
+
+/// Whether the words say a secret, a proof or a credential.
+fn secret(w: &[String]) -> bool {
+    w.iter()
+        .any(|x| SECURITY.contains(&x.as_str()) || CREDENTIALS.contains(&x.as_str()))
 }
 
 /// Whether the words say checksum, cache key, fingerprint and the like.
@@ -197,14 +327,41 @@ fn checksum(w: &[String]) -> bool {
 /// `function`. The name counts only when the line says nothing, and only
 /// towards a non-security use.
 pub fn classify_in(line: &str, function: Option<&str>) -> Usage {
-    let named = |name: &str| {
-        let w = words(name);
-        (checksum(&w) || names_stored(&w)) && !w.iter().any(|x| SECURITY.contains(&x.as_str()))
+    let (usage, cut) = reading(line);
+    let Some(name) = function else {
+        return usage;
     };
-    match (classify(line), function) {
-        (Usage::Unknown, Some(name)) if named(name) => Usage::NonSecurity,
-        (usage, _) => usage,
+    let w = words(name);
+    match usage {
+        Usage::Unknown if (checksum(&w) || names_stored(&w)) && !secret(&w) => Usage::NonSecurity,
+        // A digest cut short is an identifier, unless the function makes
+        // a credential with it.
+        Usage::NonSecurity if cut && secret(&w) => Usage::Unknown,
+        usage => usage,
     }
+}
+
+/// Whether the name of a file says that the hashes in it are checksums,
+/// keys of a cache or names of what a store keeps: `cache.py`,
+/// `Checksums.java`, `etag.go`, `image_cache.rb`.
+pub(crate) fn file_names_the_use(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let stem = name.split('.').next().unwrap_or(name);
+    let w = words(stem);
+    (checksum(&w) || names_stored(&w)) && !secret(&w)
+}
+
+/// Whether the name of a function says nothing about what a hash in it is
+/// for (`get`, `md5Hex`, `path_for`), so that the name of the file may.
+pub(crate) fn says_nothing(function: &str) -> bool {
+    words(function).iter().all(|w| {
+        // `md5Hex` is one word (`md5hex`): no capital follows a digit.
+        let rest = ["md5", "sha1"]
+            .iter()
+            .find_map(|algorithm| w.strip_prefix(algorithm))
+            .unwrap_or(w);
+        rest.is_empty() || SAYS_NOTHING.contains(&rest) || rest.chars().all(|c| c.is_ascii_digit())
+    })
 }
 
 #[cfg(test)]
@@ -328,5 +485,102 @@ mod tests {
             classify_in("return md5(password).hexdigest()", Some("cache_key")),
             Security
         );
+        // What the hash is for, by more names.
+        for name in [
+            "has_changed",
+            "revisionOf",
+            "avatar_url",
+            "bucketFor",
+            "slot_of",
+            "shard_of",
+            "memo_key",
+            "tempName",
+            "lock_name",
+            "fileName",
+            "FileMd5",
+            "asset_digest",
+            "verify_checksum",
+        ] {
+            assert_eq!(classify_in(line, Some(name)), NonSecurity, "{name}");
+        }
+        for name in [
+            "verify_signature_checksum",
+            "reset_cache_key",
+            "link_code",
+            "md5Hex",
+        ] {
+            assert_eq!(classify_in(line, Some(name)), Unknown, "{name}");
+        }
+    }
+
+    /// A checksum is checked too: `verify` says security only when nothing
+    /// says checksum.
+    #[test]
+    fn a_check_of_a_checksum_is_not_a_proof() {
+        use Usage::*;
+        assert_eq!(classify("ok = verify(md5(body), expected)"), Security);
+        assert_eq!(
+            classify("verify_checksum(md5(body), expected)"),
+            NonSecurity
+        );
+        assert_eq!(
+            classify("if etag != md5(body): verification_failed()"),
+            NonSecurity
+        );
+        assert_eq!(classify("verify_signature(md5(body), checksum)"), Security);
+        assert_eq!(classify("return md5_file($path);"), NonSecurity);
+        assert_eq!(classify("Digest::SHA1.file(path).hexdigest"), NonSecurity);
+    }
+
+    /// A digest cut short is an identifier, unless the function makes a
+    /// credential with it.
+    #[test]
+    fn a_short_digest_in_a_function_that_makes_a_credential() {
+        use Usage::*;
+        let line = "return hashlib.sha1(raw.encode()).hexdigest()[:8]";
+        assert_eq!(classify_in(line, Some("short_name")), NonSecurity);
+        assert_eq!(classify_in(line, None), NonSecurity);
+        for name in [
+            "reset_code",
+            "session_token",
+            "inviteCode",
+            "activation_key",
+        ] {
+            assert_eq!(classify_in(line, Some(name)), Unknown, "{name}");
+        }
+        // What the line says with a word stays.
+        let named = "etag = hashlib.sha1(raw.encode()).hexdigest()[:8]";
+        assert_eq!(classify_in(named, Some("session_token")), NonSecurity);
+    }
+
+    #[test]
+    fn the_file_names_the_use() {
+        for rel in [
+            "library/cache.py",
+            "lib/library/cache_store.rb",
+            "src/main/java/org/example/Checksums.java",
+            "Sources/Library/ImageCache.swift",
+            "go/etag.go",
+            "src/dedup.rs",
+            "src/content_hash.test.ts",
+        ] {
+            assert!(file_names_the_use(rel), "{rel}");
+        }
+        for rel in [
+            "library/storage.py",
+            "src/session_cache.py",
+            "src/accounts.ts",
+            "auth/token_cache.go",
+        ] {
+            assert!(!file_names_the_use(rel), "{rel}");
+        }
+        for name in [
+            "get", "path_for", "md5Hex", "__init__", "make_key", "sha1_hex",
+        ] {
+            assert!(says_nothing(name), "{name}");
+        }
+        for name in ["link_code", "invalidate_user", "sign", "login"] {
+            assert!(!says_nothing(name), "{name}");
+        }
     }
 }

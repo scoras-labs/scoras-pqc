@@ -22,6 +22,123 @@
 //! - a block comment that never closes is not a comment.
 
 use std::ops::Range;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+use super::ast;
+
+/// The most bytes of a line whose strings are read.
+const MAX_LINE: usize = 2000;
+
+/// The content of the string literal of `line` that holds the byte `at`.
+fn literal_around(line: &str, at: usize) -> Option<Range<usize>> {
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let quote = bytes[i];
+        if !matches!(quote, b'"' | b'\'' | b'`') {
+            i += 1;
+            continue;
+        }
+        let open = i + 1;
+        let mut close = open;
+        while close < bytes.len() && bytes[close] != quote {
+            close += if bytes[close] == b'\\' { 2 } else { 1 };
+        }
+        if close >= bytes.len() {
+            // Not a string: an apostrophe, a lifetime.
+            i += 1;
+            continue;
+        }
+        if (open..close).contains(&at) {
+            return Some(open..close);
+        }
+        i = close + 1;
+    }
+    None
+}
+
+/// The line of `text` that holds the byte `at`, and where it starts.
+fn line_at(text: &str, at: usize) -> (usize, &str) {
+    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+    (start, &text[start..end])
+}
+
+/// The strings that read as a sentence, among those that hold one of the
+/// matches at `offsets`: the text of an error or of a notice names an
+/// algorithm without using it
+/// (`throw new IllegalArgumentException("MD5 is not accepted")`). Embedded
+/// code, a command line and a short value are not text, and neither is a
+/// string that runs a command inside it.
+pub(crate) fn sentences(text: &str, offsets: &[usize]) -> Vec<Range<usize>> {
+    let mut out = Vec::new();
+    for &at in offsets {
+        let (start, line) = line_at(text, at);
+        if line.len() > MAX_LINE {
+            continue;
+        }
+        let Some(literal) = literal_around(line, at - start) else {
+            continue;
+        };
+        let content = &line[literal.clone()];
+        if !content.contains("$(") && !content.contains('`') && ast::reads_as_prose(content) {
+            out.push(start + literal.start..start + literal.end);
+        }
+    }
+    out
+}
+
+/// The names that the code refuses, among the matches at `offsets`: a
+/// string that is compared with a value, on a line that the next one
+/// answers with an error.
+///
+/// ```java
+/// if (algorithm.equalsIgnoreCase("MD5")) {
+///     throw new IllegalArgumentException("not accepted");
+/// }
+/// ```
+pub(crate) fn refusals(text: &str, offsets: &[usize]) -> Vec<Range<usize>> {
+    static COMPARED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?:[=!]==?|\.(?:equals|equalsIgnoreCase|Equals|eql\?)\s*\(|\bcase)\s*$")
+            .expect("valid pattern")
+    });
+    static COMPARES: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\s*(?:[=!]==?|\.(?:equals|equalsIgnoreCase|Equals|eql\?)\s*\()")
+            .expect("valid pattern")
+    });
+    static REFUSES: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\s*(?:throw\b|raise\b|panic\s*\(|die\s*\(|abort\s*\(|return\s+Err\s*\()")
+            .expect("valid pattern")
+    });
+    let mut out = Vec::new();
+    for &at in offsets {
+        let (start, line) = line_at(text, at);
+        if line.len() > MAX_LINE {
+            continue;
+        }
+        let Some(literal) = literal_around(line, at - start) else {
+            continue;
+        };
+        let (before, after) = (&line[..literal.start - 1], &line[literal.end + 1..]);
+        if line[literal.clone()].contains(' ')
+            || !(COMPARED.is_match(before) || COMPARES.is_match(after))
+        {
+            continue;
+        }
+        let rest = &text[(start + line.len()).min(text.len())..];
+        let answered = rest
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .take(2)
+            .any(|l| REFUSES.is_match(l));
+        if answered {
+            out.push(start + literal.start..start + literal.end);
+        }
+    }
+    out
+}
 
 /// Where on a line a marker starts a comment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -434,6 +551,108 @@ fn character(b: &[u8]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn at(text: &str, word: &str) -> Vec<usize> {
+        vec![text.find(word).expect("the word is in the text")]
+    }
+
+    #[test]
+    fn a_sentence_in_a_string_is_text() {
+        for (text, word) in [
+            (
+                r#"throw new IllegalArgumentException("MD5 is not accepted for new uploads");"#,
+                "MD5",
+            ),
+            (
+                r#"[Obsolete("Use Sha256Hex: MD5 is kept for the old clients only")]"#,
+                "MD5",
+            ),
+            (
+                r#"unreachable!("DES does not support the counter mode")"#,
+                "DES",
+            ),
+            (
+                "die('The SHA-1 digest of the upload did not match');",
+                "SHA-1",
+            ),
+        ] {
+            let found = sentences(text, &at(text, word));
+            assert_eq!(found.len(), 1, "{text}");
+            assert!(found[0].contains(&text.find(word).unwrap()), "{text}");
+        }
+        for (text, word) in [
+            // A value, embedded code, a command line.
+            (
+                r#"MessageDigest digest = MessageDigest.getInstance("MD5");"#,
+                "MD5",
+            ),
+            (
+                r#"String sql = "UPDATE users SET password = md5(?) WHERE id = ?";"#,
+                "md5",
+            ),
+            (r#"run("openssl dgst -md5 archive.tar");"#, "md5"),
+            // A string that runs a command.
+            (
+                r#"echo "The MD5 of the archive is $(openssl md5 archive.tar) as of today""#,
+                "MD5",
+            ),
+            // Not in a string.
+            (
+                r#"digest = MD5.Create(); log("the digest of the body is ready now");"#,
+                "MD5",
+            ),
+            // An apostrophe is not a string.
+            (
+                "let digest: Md5<'a> = md5::compute(body); // it's the checksum of the body",
+                "md5",
+            ),
+        ] {
+            assert!(sentences(text, &at(text, word)).is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_the_code_refuses() {
+        for (text, word) in [
+            (
+                "if (algorithm.equalsIgnoreCase(\"MD5\")) {\n    throw new IllegalArgumentException(\"not accepted\");\n}\n",
+                "MD5",
+            ),
+            (
+                "if (\"SHA1\".equals(name)) {\n\n    throw new IllegalStateException();\n}\n",
+                "SHA1",
+            ),
+            (
+                "if name == 'md5'\n  raise ArgumentError, 'refused'\nend\n",
+                "md5",
+            ),
+            (
+                "if algorithm == \"sha1\" {\n    return Err(Error::Refused);\n}\n",
+                "sha1",
+            ),
+        ] {
+            assert_eq!(refusals(text, &at(text, word)).len(), 1, "{text}");
+        }
+        for (text, word) in [
+            // The comparison chooses the algorithm.
+            (
+                "if (algorithm.equals(\"MD5\")) {\n    digest = MessageDigest.getInstance(algorithm);\n}\n",
+                "MD5",
+            ),
+            // Not a comparison.
+            (
+                "digest = MessageDigest.getInstance(\"MD5\");\nthrow new IllegalStateException();\n",
+                "MD5",
+            ),
+            // The error is too far to be the answer.
+            (
+                "if (name.equals(\"MD5\")) {\n    count++;\n    log(name);\n    throw new IllegalStateException();\n}\n",
+                "MD5",
+            ),
+        ] {
+            assert!(refusals(text, &at(text, word)).is_empty(), "{text}");
+        }
+    }
 
     /// The text of each comment of `text` in the style of `name`.
     fn comments<'a>(name: &str, text: &'a str) -> Vec<&'a str> {

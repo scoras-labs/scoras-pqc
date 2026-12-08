@@ -275,6 +275,26 @@ fn weak_randomness_by_function(
     }
 }
 
+/// A weak hash whose line and whose function do not say what it is for, in
+/// a file named for a checksum or a cache (`cache.py`, `Checksums.java`,
+/// `etag.go`): a non-security use. The name of the file counts only where
+/// the name of the function says nothing of its own (`get`, `md5Hex`): a
+/// hash in `link_code()` of the same file stays unknown.
+fn weak_hash_by_file(c: &Candidate, text: &str, found: &mut [Finding]) {
+    let open = |f: &Finding| f.usage == Some(Usage::Unknown) && f.line.is_some();
+    if !found.iter().any(open) || !usage::file_names_the_use(&c.rel) {
+        return;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    for f in found.iter_mut().filter(|f| open(f)) {
+        let Some(n) = f.line else { continue };
+        if enclosing::function_of(&c.rel, &lines, n).is_none_or(usage::says_nothing) {
+            f.usage = Some(Usage::NonSecurity);
+            f.severity = Severity::Info;
+        }
+    }
+}
+
 /// The most lines after a buffer of zeros in which its first use is looked
 /// for.
 const MAX_LINES_TO_FIRST_USE: usize = 80;
@@ -465,10 +485,16 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     }
     // A language with no syntax tree here: its comment markers still say
     // what is a comment, and a name in a comment is not a use.
+    // So do the strings on a line: a sentence that names an algorithm (the
+    // text of an error), and a name that the code compares with a value
+    // and refuses on the next line.
     if let Some(style) = comments::style_for(&c.rel)
-        && !ast::pattern_offsets(text, &out[first..]).all.is_empty()
+        && let offsets = ast::pattern_offsets(text, &out[first..]).all
+        && !offsets.is_empty()
     {
-        let non_code = comments::spans(text, style);
+        let mut non_code = comments::spans(text, style);
+        non_code.extend(comments::sentences(text, &offsets));
+        non_code.extend(comments::refusals(text, &offsets));
         if !non_code.is_empty() {
             let mut found = out.split_off(first);
             let analysis = ast::Analysis {
@@ -497,6 +523,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     // A weak hash on a line that does not say what it is for: the function
     // it is in may (the section, in an INI file).
     enclosing::classify(&c.rel, text, &mut out[first..]);
+    weak_hash_by_file(c, text, &mut out[first..]);
     // Whole-file heuristics are about claims in application code; test code
     // routinely names algorithms without calling them, so it is left out.
     if c.kind == FileKind::Code && context != Context::Test {
@@ -701,9 +728,12 @@ mod tests {
     fn python_comments_and_docstrings_are_not_uses() {
         let src = "\"\"\"Replaces the md5 digests of the old version.\"\"\"\nimport hashlib\n\n# was: hashlib.md5(body)\nh = hashlib.sha256(body)  # not sha1\n";
         assert!(run("src/digest.py", FileKind::Code, src).is_empty());
-        // The same lines in a language without a syntax detector keep the
-        // pattern findings.
-        assert!(!run("src/digest.rb", FileKind::Code, src).is_empty());
+        // In a language without a syntax detector the comment markers say
+        // what a comment is, and a string that reads as a sentence is text.
+        assert!(run("src/digest.rb", FileKind::Code, src).is_empty());
+        // A short value in a string is still a use there.
+        let value = "digest = OpenSSL::Digest.new(\"md5\")\n";
+        assert!(!run("src/digest.rb", FileKind::Code, value).is_empty());
     }
 
     #[test]
@@ -790,7 +820,7 @@ mod tests {
         assert_eq!(f.len(), 2);
         // The function says what a hash is for when the line does not.
         let f = run(
-            "src/cache.py",
+            "src/pages.py",
             FileKind::Code,
             "import hashlib\n\ndef cache_key(url):\n    return hashlib.sha1(url.encode()).hexdigest()\n\ndef build(url):\n    return hashlib.sha1(url.encode()).hexdigest()\n",
         );
@@ -1098,6 +1128,44 @@ mod tests {
         assert_eq!(
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
+        );
+    }
+
+    #[test]
+    fn a_weak_hash_in_a_file_named_for_its_use() {
+        let hashes = |path: &str, text: &str| -> Vec<(usize, Severity, Option<Usage>)> {
+            run(path, FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "weak-hash")
+                .filter_map(|f| f.line.map(|n| (n, f.severity, f.usage)))
+                .collect()
+        };
+        let java = "final class Sums {\n    static String md5Hex(byte[] body) throws Exception {\n        MessageDigest digest = MessageDigest.getInstance(\"MD5\");\n        return hex(digest.digest(body));\n    }\n}\n";
+        // The name of the file says what the hash is for, where the name
+        // of the function says nothing.
+        assert_eq!(
+            hashes("src/Checksums.java", java),
+            [(3, Severity::Info, Some(Usage::NonSecurity))]
+        );
+        assert_eq!(
+            hashes("src/Accounts.java", java),
+            [(3, Severity::Medium, Some(Usage::Unknown))]
+        );
+        // A function with a name of its own is not read by the file.
+        let ruby = "class CacheStore\n  def link_code(user)\n    Digest::MD5.hexdigest(user.email)\n  end\nend\n";
+        assert_eq!(
+            hashes("lib/cache_store.rb", ruby),
+            [(3, Severity::Medium, Some(Usage::Unknown))]
+        );
+        // The text of an error and a name that the code refuses are not
+        // uses.
+        let refused = "final class Digests {\n    static MessageDigest named(String algorithm) throws Exception {\n        if (algorithm.equalsIgnoreCase(\"MD5\")) {\n            throw new IllegalArgumentException(\"MD5 is not accepted for new uploads\");\n        }\n        return MessageDigest.getInstance(algorithm);\n    }\n}\n";
+        assert_eq!(hashes("src/Digests.java", refused), []);
+        // The same comparison with a use after it stays.
+        let chosen = "final class Digests {\n    static MessageDigest named(String algorithm) throws Exception {\n        if (algorithm.equalsIgnoreCase(\"MD5\")) {\n            return MessageDigest.getInstance(algorithm);\n        }\n        return null;\n    }\n}\n";
+        assert_eq!(
+            hashes("src/Digests.java", chosen),
+            [(3, Severity::Medium, Some(Usage::Unknown))]
         );
     }
 
