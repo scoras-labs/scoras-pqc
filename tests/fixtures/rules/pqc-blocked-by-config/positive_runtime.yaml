@@ -1,0 +1,5 @@
+services:
+  gateway:
+    image: registry.example.com/gateway:1.4
+    environment:
+      GODEBUG: "tlsmlkem=0,http2debug=0"

@@ -1,0 +1,8 @@
+# must not fire: the list starts with a hybrid group
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - X25519MLKEM768
+        - X25519

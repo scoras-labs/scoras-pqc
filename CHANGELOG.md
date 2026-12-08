@@ -86,6 +86,33 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `pqc-blocked-by-config` in code, on command lines and in the
+  configuration of more servers. A new project of the `calibration` set,
+  `transport`, writes the two facts of the rule (the groups pinned to
+  classical ones, TLS 1.3 left out) in thirty files; 54 of its 71 problems
+  were not reported. Now read:
+  - the groups as a list written in a call or a property
+    (`setNamedGroups`, `tls.DEFAULT_ECDH_CURVE`,
+    `SSL_CTX_set1_groups_list`, `CURLOPT_SSL_EC_CURVES`, `ecdh_curves =`,
+    Go's `CurvePreferences =` and `KeyExchanges`, `kex_algs=[...]`), and
+    on command lines (`openssl s_server -groups`, `curl --curves`,
+    `ssh -o KexAlgorithms=`);
+  - TLS 1.3 left out (`setEnabledProtocols`, `jdk.tls.client.protocols`,
+    `SslProtocols = SslProtocols.Tls12`, `tls.DEFAULT_MAX_VERSION`,
+    `secureProtocol`, `node --tls-max-v1.2`, `SSL_OP_NO_TLSv1_3`,
+    `ssl.PROTOCOL_TLSv1_2`, `max_version =`,
+    `CURL_SSLVERSION_MAX_TLSv1_2`, `curl --tls-max`, `-no_tls1_3`), and
+    the hybrid group turned off for the Go runtime
+    (`GODEBUG=tlsmlkem=0`);
+  - in configuration: `ssl_curve_list`, `ecdh_curves`, `curvePreferences`
+    (also as a block list of YAML), `tls_version`, `tls-protocols`,
+    `sslVersionMax`, `maxVersion: VersionTLS12` and
+    `<SSLHostConfig protocols="...">`.
+
+  A list that is a variable is not reported, and neither is
+  `ecdhCurve: 'auto'`, which was. `ecdh-dh` reports a classical curve as
+  the value of these settings, and `ecdsa-eddsa-dsa` no longer reports the
+  curve of a key exchange.
 - `fake-pqc`: a comment that makes the claim no longer hides it. A word for
   a post-quantum operation counted as the call wherever it was written, so
   `# Post-quantum key encapsulation of the data key` above an RSA-OAEP call

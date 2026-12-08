@@ -1,0 +1,7 @@
+tls:
+  options:
+    partner:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - CurveP256
+        - CurveP384

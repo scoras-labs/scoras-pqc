@@ -1,0 +1,312 @@
+description = "Transport: settings that leave TLS 1.3 or the hybrid groups out, as Java, JavaScript, Python, C, C#, Ruby and Go write them, as command lines and start scripts pass them, and as other servers configure them, each next to the same setting with TLS 1.3 and a hybrid group."
+
+[[file]]
+path = "java/src/main/java/org/example/transport/Channels.java"
+labels = [
+  { at = '/** The partner gateway is limited to TLS 1.2. */', rule = "pqc-blocked-by-config", verdict = "none", why = "comment" },
+  { at = 'socket.setEnabledProtocols(new String[] {"TLSv1.2"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'socket.setEnabledProtocols(new String[] {"TLSv1.3", "TLSv1.2"});', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+  { at = 'parameters.setProtocols(new String[] {"TLSv1.2"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'parameters.setNamedGroups(new String[] {"secp256r1", "secp384r1"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'parameters.setNamedGroups(new String[] {"secp256r1", "secp384r1"});', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = 'parameters.setProtocols(new String[] {"TLSv1.3"});', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+  { at = 'parameters.setNamedGroups(new String[] {"X25519MLKEM768", "x25519"});', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'parameters.setNamedGroups(new String[] {"X25519MLKEM768", "x25519"});', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'parameters.setNamedGroups(new String[] {"X25519MLKEM768", "x25519"});', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "java/bin/start.sh"
+labels = [
+  { at = '-Djdk.tls.namedGroups=secp256r1,secp384r1"', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves for every connection of the process" },
+  { at = '-Djdk.tls.namedGroups=secp256r1,secp384r1"', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = '-Djdk.tls.client.protocols=TLSv1.2 -Dhttps.protocols=TLSv1.2"', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out for the clients of the process" },
+]
+
+[[file]]
+path = "java/bin/start-batch.sh"
+labels = [
+  { at = '-Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1"', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = '-Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1"', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = '-Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1"', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+  { at = '-Djdk.tls.client.protocols=TLSv1.3,TLSv1.2"', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+]
+
+[[file]]
+path = "java/conf/server.xml"
+labels = [
+  { at = '<SSLHostConfig protocols="TLSv1.2">', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = '<SSLHostConfig protocols="TLSv1.2,TLSv1.3">', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+]
+
+[[file]]
+path = "java/conf/client.properties"
+labels = [
+  { at = 'security.protocol=SSL', rule = "tls-legacy-version", verdict = "none", why = "the name of the mode: the version is negotiated" },
+  { at = 'ssl.enabled.protocols=TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+]
+
+[[file]]
+path = "java/conf/consumer.properties"
+labels = [
+  { at = 'security.protocol=SSL', rule = "tls-legacy-version", verdict = "none", why = "the name of the mode: the version is negotiated" },
+  { at = 'ssl.enabled.protocols=TLSv1.3,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+  { at = 'ssl.protocol=TLSv1.3', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3" },
+]
+
+[[file]]
+path = "node/server.js"
+labels = [
+  { at = "tls.DEFAULT_MAX_VERSION = 'TLSv1.2';", rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out for every socket of the process" },
+  { at = "tls.DEFAULT_ECDH_CURVE = 'prime256v1';", rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve for every socket of the process" },
+  { at = "tls.DEFAULT_ECDH_CURVE = 'prime256v1';", rule = "ecdsa-eddsa-dsa", verdict = "none", why = "the curve of the key exchange, not of a signature" },
+  { at = "tls.DEFAULT_ECDH_CURVE = 'prime256v1';", rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+  { at = "secureProtocol: 'TLSv1_2_method'", rule = "pqc-blocked-by-config", verdict = "problem", why = "the method fixes TLS 1.2" },
+  { at = 'secureOptions: constants.SSL_OP_NO_TLSv1_3', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 turned off" },
+  { at = "minVersion: 'TLSv1.2'", rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = "ecdhCurve: 'X25519MLKEM768:X25519'", rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = "ecdhCurve: 'X25519MLKEM768:X25519'", rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = "ecdhCurve: 'X25519MLKEM768:X25519'", rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+  { at = "ecdhCurve: 'auto'", rule = "pqc-blocked-by-config", verdict = "none", why = "the library chooses the groups" },
+]
+
+[[file]]
+path = "node/package.json"
+labels = [
+  { at = '"start": "node --tls-max-v1.2 server.js",', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out for the process" },
+  { at = '"start:site": "node --tls-min-v1.2 server.js"', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+]
+
+[[file]]
+path = "python/transport/tls.py"
+labels = [
+  { at = 'return ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)', rule = "pqc-blocked-by-config", verdict = "problem", why = "the context is fixed to TLS 1.2" },
+  { at = 'ctx.options |= ssl.OP_NO_TLSv1_3', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 turned off" },
+  { at = 'ctx.minimum_version = ssl.TLSVersion.TLSv1_2', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'ctx.options |= ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1', rule = "pqc-blocked-by-config", verdict = "none", why = "the old versions are turned off, TLS 1.3 stays" },
+  { at = 'ctx.options |= ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1', rule = "tls-legacy-version", verdict = "none", why = "the old versions are turned off" },
+  { at = 'return urllib3.PoolManager(ssl_maximum_version=ssl.TLSVersion.TLSv1_2)', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'return urllib3.PoolManager(ssl_minimum_version=ssl.TLSVersion.TLSv1_2)', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+]
+
+[[file]]
+path = "python/transport/sshc.py"
+labels = [
+  { at = 'kex = ["curve25519-sha256", "ecdh-sha2-nistp256"]', rule = "pqc-blocked-by-config", verdict = "problem", why = "the methods that the next line pins the key exchange to" },
+  { at = 'kex = ["curve25519-sha256", "ecdh-sha2-nistp256"]', rule = "ecdh-dh", verdict = "problem", why = "classical methods only" },
+  { at = 'kex_algs=kex) as conn:', rule = "*", verdict = "either", why = "the list is on the line above" },
+  { at = 'kex_algs=["diffie-hellman-group14-sha256"]', rule = "pqc-blocked-by-config", verdict = "problem", why = "key exchange pinned to a classical method" },
+  { at = 'kex_algs=["diffie-hellman-group14-sha256"]', rule = "ecdh-dh", verdict = "problem", why = "finite-field Diffie-Hellman only" },
+  { at = 'kex_algs=["mlkem768x25519-sha256", "curve25519-sha256"]', rule = "pqc-adoption", verdict = "inventory", why = "hybrid key exchange offered first" },
+  { at = 'kex_algs=["mlkem768x25519-sha256", "curve25519-sha256"]', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid method" },
+  { at = 'kex_algs=["mlkem768x25519-sha256", "curve25519-sha256"]', rule = "ecdh-dh", verdict = "none", why = "classical method kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "c/src/listener.c"
+labels = [
+  { at = 'SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_3);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 turned off" },
+  { at = 'SSL_CTX_set1_groups_list(ctx, "P-256:P-384");', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'SSL_CTX_set1_groups_list(ctx, "P-256:P-384");', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = 'SSL_CTX_set1_curves_list(ctx, "prime256v1");', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = 'SSL_CTX_set1_curves_list(ctx, "prime256v1");', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "the curve of the key exchange, not of a signature" },
+  { at = 'SSL_CTX_set1_curves_list(ctx, "prime256v1");', rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+  { at = 'SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION);', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);', rule = "pqc-blocked-by-config", verdict = "none", why = "the old versions are turned off, TLS 1.3 stays" },
+  { at = 'SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);', rule = "tls-legacy-version", verdict = "none", why = "the old versions are turned off" },
+  { at = 'SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:X25519");', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:X25519");', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:X25519");', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "the curve of the key exchange, not of a signature" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");', rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.2 or later" },
+]
+
+[[file]]
+path = "dotnet/Listener.cs"
+labels = [
+  { at = '{ EnabledSslProtocols = SslProtocols.Tls12 };', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = '{ EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13 };', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+  { at = 'handler.SslProtocols = SslProtocols.Tls12;', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'handler.SslProtocols = SslProtocols.None;', rule = "pqc-blocked-by-config", verdict = "none", why = "the system chooses the versions" },
+  { at = 'ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out for every request of the process" },
+]
+
+[[file]]
+path = "ruby/lib/transport.rb"
+labels = [
+  { at = 'ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'ctx.ecdh_curves = "P-256:P-384"', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'ctx.ecdh_curves = "P-256:P-384"', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = 'ctx.ssl_version = :TLSv1_2', rule = "pqc-blocked-by-config", verdict = "problem", why = "the context is fixed to TLS 1.2" },
+  { at = 'ctx.min_version = OpenSSL::SSL::TLS1_2_VERSION', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'ctx.ecdh_curves = "X25519MLKEM768:X25519"', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'ctx.ecdh_curves = "X25519MLKEM768:X25519"', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'ctx.ecdh_curves = "X25519MLKEM768:X25519"', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "go/dial.go"
+labels = [
+  { at = 'cfg := &tls.Config{MinVersion: tls.VersionTLS12}', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'cfg.MaxVersion = tls.VersionTLS12', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'cfg.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256}', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'cfg.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256}', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = 'cfg.MinVersion = tls.VersionTLS12', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'return ssh.Config{KeyExchanges: []string{"curve25519-sha256", "ecdh-sha2-nistp256"}}', rule = "pqc-blocked-by-config", verdict = "problem", why = "key exchange pinned to classical methods" },
+  { at = 'return ssh.Config{KeyExchanges: []string{"curve25519-sha256", "ecdh-sha2-nistp256"}}', rule = "ecdh-dh", verdict = "problem", why = "classical methods only" },
+  { at = 'return ssh.Config{KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256"}}', rule = "pqc-adoption", verdict = "inventory", why = "hybrid key exchange offered first" },
+  { at = 'return ssh.Config{KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256"}}', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid method" },
+  { at = 'return ssh.Config{KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256"}}', rule = "ecdh-dh", verdict = "none", why = "classical method kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "go/Dockerfile"
+labels = [
+  { at = 'ENV GODEBUG=tlsmlkem=0', rule = "pqc-blocked-by-config", verdict = "problem", why = "the hybrid key exchange is turned off for the runtime" },
+]
+
+[[file]]
+path = "go/compose.yaml"
+labels = [
+  { at = 'GODEBUG: "tlsmlkem=0,http2debug=0"', rule = "pqc-blocked-by-config", verdict = "problem", why = "the hybrid key exchange is turned off for the runtime" },
+  { at = 'GODEBUG: "http2debug=1"', rule = "pqc-blocked-by-config", verdict = "none", why = "another setting of the runtime" },
+]
+
+[[file]]
+path = "scripts/check.sh"
+labels = [
+  { at = '-groups P-256:P-384 &', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = '-groups P-256:P-384 &', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = '-no_tls1_3 &', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 turned off" },
+  { at = '-groups X25519MLKEM768:X25519 &', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = '-groups X25519MLKEM768:X25519 &', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = '-groups X25519MLKEM768:X25519 &', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'curl --silent --tls-max 1.2 "https://$HOST/health"', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'curl --silent --curves prime256v1 "https://$HOST/health"', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = 'curl --silent --curves prime256v1 "https://$HOST/health"', rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+  { at = 'curl --silent --tlsv1.2 "https://$HOST/health"', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.2 or later" },
+  { at = 'ssh -o KexAlgorithms=curve25519-sha256 "deploy@$HOST" uptime', rule = "pqc-blocked-by-config", verdict = "problem", why = "key exchange pinned to a classical method" },
+  { at = 'ssh -o KexAlgorithms=curve25519-sha256 "deploy@$HOST" uptime', rule = "ecdh-dh", verdict = "problem", why = "classical method only" },
+  { at = 'ssh -o KexAlgorithms=mlkem768x25519-sha256,curve25519-sha256 "deploy@$HOST" uptime', rule = "pqc-adoption", verdict = "inventory", why = "hybrid key exchange offered first" },
+  { at = 'ssh -o KexAlgorithms=mlkem768x25519-sha256,curve25519-sha256 "deploy@$HOST" uptime', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid method" },
+  { at = 'ssh -o KexAlgorithms=mlkem768x25519-sha256,curve25519-sha256 "deploy@$HOST" uptime', rule = "ecdh-dh", verdict = "none", why = "classical method kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "ansible/ansible.cfg"
+labels = [
+  { at = 'host_key_checking = True', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "host keys are checked" },
+  { at = 'ssh_args = -o ControlMaster=auto -o KexAlgorithms=curve25519-sha256,ecdh-sha2-nistp256', rule = "pqc-blocked-by-config", verdict = "problem", why = "key exchange pinned to classical methods" },
+  { at = 'ssh_args = -o ControlMaster=auto -o KexAlgorithms=curve25519-sha256,ecdh-sha2-nistp256', rule = "ecdh-dh", verdict = "problem", why = "classical methods only" },
+]
+
+[[file]]
+path = "postgres/postgresql.conf"
+labels = [
+  { at = "ssl_min_protocol_version = 'TLSv1.2'", rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = "ssl_max_protocol_version = 'TLSv1.2'", rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = "ssl_ecdh_curve = 'prime256v1'", rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = "ssl_ecdh_curve = 'prime256v1'", rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+]
+
+[[file]]
+path = "postgres/replica.conf"
+labels = [
+  { at = "ssl_min_protocol_version = 'TLSv1.2'", rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = "ssl_max_protocol_version = ''", rule = "pqc-blocked-by-config", verdict = "none", why = "no limit" },
+  { at = "ssl_groups = 'X25519MLKEM768:X25519'", rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = "ssl_groups = 'X25519MLKEM768:X25519'", rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = "ssl_groups = 'X25519MLKEM768:X25519'", rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "mysql/my.cnf"
+labels = [
+  { at = 'tls_version = TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+]
+
+[[file]]
+path = "mysql/replica.cnf"
+labels = [
+  { at = 'tls_version = TLSv1.2,TLSv1.3', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+]
+
+[[file]]
+path = "redis/redis.conf"
+labels = [
+  { at = 'tls-protocols "TLSv1.2"', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+]
+
+[[file]]
+path = "redis/replica.conf"
+labels = [
+  { at = 'tls-protocols "TLSv1.2 TLSv1.3"', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+]
+
+[[file]]
+path = "dovecot/10-ssl.conf"
+labels = [
+  { at = 'ssl_min_protocol = TLSv1.2', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'ssl_curve_list = P-256:P-384', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'ssl_curve_list = P-256:P-384', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+]
+
+[[file]]
+path = "stunnel/stunnel.conf"
+labels = [
+  { at = 'sslVersionMax = TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'curves = prime256v1', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = 'curves = prime256v1', rule = "ecdh-dh", verdict = "problem", why = "classical group only" },
+  { at = 'sslVersionMin = TLSv1.2', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'curves = X25519MLKEM768:X25519', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'curves = X25519MLKEM768:X25519', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'curves = X25519MLKEM768:X25519', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "envoy/envoy.yaml"
+labels = [
+  { at = 'tls_minimum_protocol_version: TLSv1_2', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'tls_maximum_protocol_version: TLSv1_2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'ecdh_curves: [P-256, P-384]', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'ecdh_curves: [P-256, P-384]', rule = "ecdh-dh", verdict = "problem", why = "classical groups only" },
+  { at = 'tls_maximum_protocol_version: TLSv1_3', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 enabled" },
+  { at = 'ecdh_curves: [X25519MLKEM768, X25519]', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'ecdh_curves: [X25519MLKEM768, X25519]', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'ecdh_curves: [X25519MLKEM768, X25519]', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]
+
+[[file]]
+path = "traefik/partner.yaml"
+labels = [
+  { at = 'minVersion: VersionTLS12', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'maxVersion: VersionTLS12', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'curvePreferences:', rule = "pqc-blocked-by-config", verdict = "problem", why = "the list, on the next lines, has classical curves only" },
+  { at = '- CurveP256', rule = "*", verdict = "either", why = "a curve of the list above" },
+  { at = '- CurveP384', rule = "*", verdict = "either", why = "a curve of the list above" },
+]
+
+[[file]]
+path = "traefik/site.yaml"
+labels = [
+  { at = 'minVersion: VersionTLS12', rule = "pqc-blocked-by-config", verdict = "none", why = "a floor: TLS 1.3 stays enabled" },
+  { at = 'curvePreferences:', rule = "pqc-blocked-by-config", verdict = "none", why = "the list, on the next lines, starts with a hybrid group" },
+  { at = '- X25519MLKEM768', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = '- X25519', rule = "*", verdict = "either", why = "classical group kept as the fallback of a hybrid one" },
+]
+
+[[file]]
+path = "haproxy/haproxy.cfg"
+labels = [
+  { at = 'bind :8443 ssl crt /etc/haproxy/site.pem no-tlsv13', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 turned off" },
+  { at = 'bind :8444 ssl crt /etc/haproxy/site.pem force-tlsv12', rule = "pqc-blocked-by-config", verdict = "problem", why = "the listener is fixed to TLS 1.2" },
+  { at = 'ssl-min-ver TLSv1.2 curves X25519MLKEM768:X25519', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group offered first" },
+  { at = 'ssl-min-ver TLSv1.2 curves X25519MLKEM768:X25519', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has a hybrid group" },
+  { at = 'ssl-min-ver TLSv1.2 curves X25519MLKEM768:X25519', rule = "ecdh-dh", verdict = "none", why = "classical group kept as the fallback of the hybrid one" },
+]

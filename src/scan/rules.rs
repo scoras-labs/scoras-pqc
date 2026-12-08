@@ -941,13 +941,14 @@ fn unquoted_secret(name: &str, value: &str) -> bool {
 
 /// The name of a setting for the lowest or the highest version of TLS,
 /// after `min` or `max`: `min_tls_version`, `tls-min-version`,
-/// `ssl_minimal_tls_version_enforced`, `minimum_protocol_version`. For a
-/// pattern under `(?i)`; `{0}` is `min` or `max`.
+/// `ssl_minimal_tls_version_enforced`, `minimum_protocol_version`,
+/// `sslVersionMax`. For a pattern under `(?i)`; `{0}` is `min` or `max`.
 fn version_setting(bound: &str) -> String {
     format!(
         concat!(
             r"\b(?:{0}(?:imum|imal)?[_.\-]?(?:tls|ssl)[_.\-]?(?:protocol[_.\-]?)?version",
             r"|(?:tls|ssl)[_.\-]?{0}(?:imum|imal)?[_.\-]?(?:(?:tls|protocol)[_.\-]?)?version",
+            r"|(?:tls|ssl)[_.\-]?version[_.\-]?{0}(?:imum)?",
             r"|{0}(?:imum)?[_.\-]?protocol[_.\-]?version)\w*",
         ),
         bound
@@ -962,8 +963,6 @@ const END_OF_VALUE: &str = r#"["']?\s*(?:[,;#})\]]|$)"#;
 /// setting for the lowest version is not such a list. Any other match
 /// stands as it is.
 fn leaves_tls13_out(c: &Captures<'_>) -> bool {
-    static TLS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btlsv?1(?:[._][012])?\b"));
-    static TLS13: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)1[._]3|tls13|\ball\b"));
     let Some(list) = c.name("protocols") else {
         return true;
     };
@@ -971,8 +970,48 @@ fn leaves_tls13_out(c: &Captures<'_>) -> bool {
         .name("key")
         .map_or("", |m| m.as_str())
         .to_ascii_lowercase();
-    !key.contains("min") && TLS.is_match(list.as_str()) && !TLS13.is_match(list.as_str())
+    !key.contains("min") && enables_tls_below_13_only(list.as_str())
 }
+
+/// True when a list of protocols names a version of TLS up to 1.2 and not
+/// TLS 1.3, however the versions are written: `TLSv1.2`, `TLSv1_2`,
+/// `Tls12`, `tls1.2`.
+fn enables_tls_below_13_only(list: &str) -> bool {
+    static TLS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btls_?v?1(?:[._]?[012])?\b"));
+    static TLS13: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)1[._]3|tls13|\ball\b"));
+    TLS.is_match(list) && !TLS13.is_match(list)
+}
+
+/// For a match of the settings in code:
+///
+/// - a list of groups (the group `groups` is the rest of the line) counts
+///   unless it has a hybrid group or is `auto`;
+/// - a list of protocols (the groups `p1` to `p4`) counts when it leaves
+///   TLS 1.3 out: `setEnabledProtocols(new String[] {"TLSv1.2"})`,
+///   `SslProtocols = SslProtocols.Tls12`. A list that is a variable says
+///   nothing;
+/// - any other match stands as it is.
+fn blocks_the_hybrid_in_code(c: &Captures<'_>) -> bool {
+    if let Some(rest) = c.name("groups") {
+        // The whole match: the first name of the list is at its end.
+        let all = c.get(0).map_or("", |m| m.as_str());
+        return !PQ_CONTEXT_RE.is_match(all) && !rest.as_str().starts_with("auto");
+    }
+    match ["p1", "p2", "p3", "p4"].iter().find_map(|g| c.name(g)) {
+        Some(list) => enables_tls_below_13_only(list.as_str()),
+        None => true,
+    }
+}
+
+/// [`PQ_CONTEXT`], compiled.
+static PQ_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| re(PQ_CONTEXT));
+
+/// A classical group of TLS at the start of a value, as servers, OpenSSL
+/// and Go name them. For a pattern under `(?i)`.
+const CLASSICAL_GROUP: &str = concat!(
+    r"(?:prime256v1|secp(?:256|384|521)r1|x25519|x448|P-?(?:256|384|521)",
+    r"|CurveP(?:256|384|521)|Curve25519|brainpoolP\d+\w*|ffdhe\d+)\b",
+);
 
 /// A line that gives a TLS suite its number: the definition of the name in
 /// a library, not a suite in use. `TLS_RSA_WITH_RC4_128_SHA uint16 = 0x0005`,
@@ -991,7 +1030,8 @@ const LEGACY_VERSION_REMOVED: &str =
 /// or composite one, or lists the groups of a key exchange.
 const NOT_A_CLASSICAL_SIGNATURE: &str = concat!(
     r"(?i)(?:ml[-_]?dsa|slh[-_]?dsa|composite|dilithium|sphincs|falcon|fn[-_]?dsa",
-    r"|mlkem|ml-kem|kyber|ssl_ecdh_curve|\becdh|\bgroups?\b|\bcurves\b|named_?groups|kx_groups?",
+    r"|mlkem|ml-kem|kyber|ecdh[-_]curve|\becdh|\bgroups?\b|\bcurves\b|named_?groups|kx_groups?",
+    r"|ec_curves|(?:curves?|groups)_list",
     r"|KexAlgorithms|CurvePreferences|SSLOpenSSLConfCmd)",
 );
 
@@ -1032,10 +1072,27 @@ static KEY_VALUE_STARTS: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 
-/// A list of the groups of Go's `crypto/tls` that opens at the end of a
-/// line, with one group on each of the next lines.
-static GROUP_LIST_STARTS: LazyLock<Regex> =
-    LazyLock::new(|| re(r"\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{\s*$"));
+/// A list of groups that opens at the end of a line, with one group on each
+/// of the next lines: the groups of Go's `crypto/tls`, the methods of Go's
+/// `ssh`, and a block list in YAML (`curvePreferences:`, `ecdh_curves:`).
+static GROUP_LIST_STARTS: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"(?:\bCurvePreferences\s*[:=]\s*\[\]tls\.CurveID\{|\bKeyExchanges\s*[:=]\s*\[\]string\{",
+        r#"|(?i:\b(?:curve_?preferences|ecdh_curves)["']?\s*:))\s*$"#,
+    ))
+});
+
+/// How a line that may open a block list of groups ends. Cheap to see, and
+/// few lines pass it on to the pattern.
+fn may_open_a_block_of_groups(end: &str) -> bool {
+    let bytes = end.as_bytes();
+    [&b"preferences:"[..], &b"curves:"[..]]
+        .iter()
+        .any(|suffix| {
+            bytes.len() >= suffix.len()
+                && bytes[bytes.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+        })
+}
 
 /// A value that starts on one line and goes on over the next ones: the bytes
 /// of a key in a list that a formatter wraps, a list of groups with one name
@@ -1155,6 +1212,24 @@ pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
         });
     }
     let end = line.trim_end();
+    // A block list of YAML: one `- name` on each of the next lines.
+    if may_open_a_block_of_groups(end) && GROUP_LIST_STARTS.is_match(line) {
+        let mut text = String::from(line);
+        for next in rest.lines().skip(1).take(MAX_CONTINUATION_LINES) {
+            let part = without_comment(next);
+            if !part.starts_with('-') || text.len() + part.len() + 1 > MAX_CONTINUATION_BYTES {
+                break;
+            }
+            text.push(' ');
+            text.push_str(part);
+        }
+        return Some(Continued {
+            text,
+            keys: false,
+            groups: true,
+            named: false,
+        });
+    }
     // What is cheap to see first: the line ends inside a value.
     let goes_on = match *end.as_bytes().last()? {
         b'{' | b'[' | b'(' | b'=' => true,
@@ -1446,20 +1521,27 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             accept: None,
             gate: None,
         },
-        // In a configuration file, a classical curve as the value of the
-        // setting of the groups: `ssl-ecdh-curve: "prime256v1"`.
+        // A classical curve as the value of a setting of the groups, by the
+        // names that say only a curve (`prime256v1`, `P-256`):
+        // `ssl-ecdh-curve: "prime256v1"`, `-Djdk.tls.namedGroups=secp256r1`,
+        // `SSL_CTX_set1_groups_list(ctx, "P-256:P-384")`,
+        // `openssl s_server -groups P-256`, `curl --curves prime256v1`.
         LineRule {
             id: "ecdh-dh",
-            re: re(
-                r#"(?i)\bssl[-_]ecdh[-_]curve["']?\s*[:=]\s*["']?(?:prime256v1|secp(?:256|384|521)r1|x25519|x448|P-?(?:256|384|521))\b"#,
-            ),
+            re: re(concat!(
+                r"(?i)(?:ssl[-_]ecdh[-_]curve|ssl_curve_list|ssl_groups|ecdh_?curves?|curve_?preferences",
+                r"|named_?groups|set1_(?:groups|curves)_list|ec_curves|\s-(?:groups|curves)\s|--curves\s)",
+                r"[^\n]*?\b(?:prime256v1|secp(?:256|384|521)r1|P-?(?:256|384|521))\b",
+            )),
             unless: Some(re(PQ_CONTEXT)),
-            scope: Scope::Config,
+            scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
             accept: None,
-            gate: Some(re(r"(?i)ecdh[-_]curve")),
+            // Plain words, which cost less to look for on every line than
+            // the same words in any case.
+            gate: Some(re(r"curve|Curve|CURVE|groups|Groups|GROUPS")),
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -1715,16 +1797,80 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|\bssl-default-(?:bind|server)-curves\s+\S|(?i:^\s*KexAlgorithms\s+[^\s+\-^])",
                 r"|\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{|jdk\.tls\.namedGroups\s*=|\becdhCurve\s*:\s*\S|\bset_ecdh_curve\s*\(",
                 // The highest version below TLS 1.3, which has the hybrid groups.
-                r"|\bMaxVersion\s*[:=]\s*tls\.VersionTLS1[012]\b|\bmaximum_version\s*=\s*(?:ssl\.)?TLSVersion\.TLSv1(?:_[12])?\b",
+                r"|\bMaxVersion\s*[:=]\s*tls\.VersionTLS1[012]\b|\b(?:ssl_)?maximum_version\s*=\s*(?:ssl\.)?TLSVersion\.TLSv1(?:_[12])?\b",
                 r#"|\bmaxVersion\s*:\s*["']TLSv1(?:\.[012])?["']|set_max_proto_version\s*\([^\n]*\bTLS1(?:_[12])?_VERSION\b)"#,
             )),
-            unless: Some(re(PQ_CONTEXT)),
+            // `auto` leaves the choice of the groups to the library.
+            unless: Some(re(&format!(
+                r#"{PQ_CONTEXT}|\becdhCurve\s*:\s*["']auto["']"#
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
             classify_usage: false,
             accept: None,
             gate: None,
+        },
+        // The same as other runtimes, libraries and command lines write it:
+        // the groups pinned, TLS 1.3 left out, the hybrid group turned off.
+        // One entry, so that one gate is looked for on each line.
+        LineRule {
+            id: "pqc-blocked-by-config",
+            re: re(concat!(
+                // --- The groups. A call counts when the list is written in
+                // it: a variable says nothing about what the list holds.
+                // The rest of the line is captured, for the hybrid group
+                // that the list may have.
+                // Java, Node, OpenSSL and libcurl in C, Ruby.
+                r#"(?:(?:\.setNamedGroups\s*\([^\n"]*"|\btls\.DEFAULT_ECDH_CURVE\s*=\s*["']"#,
+                r#"|\bSSL(?:_CTX)?_set1_(?:groups|curves)_list\s*\([^\n"]*"|\bCURLOPT_SSL_EC_CURVES\b[^\n"']*["']"#,
+                r#"|\.ecdh_curves\s*=\s*["']"#,
+                // Go: the groups of a `tls.Config` by assignment, and the
+                // key exchange methods of `ssh`.
+                r"|\bCurvePreferences\s*=\s*\[\]tls\.CurveID\{|\bKeyExchanges\s*[:=]\s*\[\]string\{",
+                // A list of SSH methods given to a name that says key
+                // exchange: `kex_algs=["curve25519-sha256"]`.
+                r#"|(?i:\bkex(?:_?alg\w*)?["']?\s*[:=]\s*[\[(]\s*["'](?:curve25519-|ecdh-sha2-|diffie-hellman-))"#,
+                // Command lines.
+                r"|\bopenssl\s+s_(?:server|client)\b[^\n]*\s-(?:groups|curves)\s+\S|\bcurl\b[^\n]*\s--curves\s+\S",
+                r"|-o\s*KexAlgorithms=[^\s+\-^])(?P<groups>[^\n]*)",
+                // --- The versions.
+                // Java: the protocols of a socket, of an engine, of the
+                // clients of the process.
+                r"|\.set(?:Enabled)?Protocols\s*\((?P<p1>[^\n]*)",
+                r#"|(?:\b|-D)(?:jdk\.tls\.(?:client|server)\.protocols|https\.protocols)\s*=\s*(?P<p2>[^\s"']+)"#,
+                // .NET.
+                r"|\b(?:Enabled)?SslProtocols\s*=\s*(?P<p3>[^;\n]+)|\bSecurityProtocol\s*=\s*(?P<p4>[^;\n]+)",
+                // Node.
+                r#"|\btls\.DEFAULT_MAX_VERSION\s*=\s*["']TLSv1(?:\.[012])?["']"#,
+                r#"|\bsecureProtocol\s*:\s*["']TLSv1(?:_[12])?_(?:server_|client_)?method["']|--tls-max-v1\.[012]\b"#,
+                // The option of OpenSSL, set in C, Node, Python or Ruby.
+                r"|[Oo]ptions\s*(?:\(|[:=|])[^\n]*?(?:\b|_)OP_NO_TLSv1_3\b",
+                // Python: a context of one version.
+                r"|\b(?:SSLContext\s*\(|ssl_version\s*=|protocol\s*=)\s*(?:ssl\.)?PROTOCOL_TLSv1_2\b",
+                // Ruby.
+                r"|\.max_version\s*=\s*(?:OpenSSL::SSL::TLS1(?:_[12])?_VERSION|:TLS1(?:_[12])?\b)|\.ssl_version\s*=\s*:TLSv1_2\b",
+                // libcurl and command lines.
+                r"|\bCURL_SSLVERSION_MAX_TLSv1_[012]\b|\bcurl\b[^\n]*\s--tls-max\s+1\.[012]\b",
+                r"|\bopenssl\s+s_(?:server|client)\b[^\n]*\s-no_tls1_3\b",
+                // The Go runtime: the hybrid group turned off for the process.
+                r"|\bGODEBUG\b[^\n]*\btls(?:mlkem|kyber)=0\b)",
+            )),
+            // The definition of a constant, and an option that is cleared.
+            unless: Some(re(concat!(
+                r"(?:#\s*define|\bconst)\s+\w*(?:OP_NO_TLSv1_3|SSLVERSION_MAX_TLSv1_[012])\b",
+                r"|clear_options\b|\bCURL_SSLVERSION_MAX_TLSv1_[012]\s*[=:]",
+            ))),
+            scope: Scope::Any,
+            redact: false,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(blocks_the_hybrid_in_code),
+            gate: Some(re(concat!(
+                r"NamedGroups|ECDH_CURVE|set1_|EC_CURVES|ecdh_curves|CurvePreferences|KeyExchanges|kex|Kex|KEX",
+                r"|openssl|curl|Protocols|protocols|MAX_VERSION|max_version|ssl_version|secureProtocol|tls-max",
+                r"|NO_TLSv1_3|PROTOCOL_TLSv1_2|SecurityProtocol|SSLVERSION_MAX|GODEBUG",
+            ))),
         },
         // In a configuration file, the same by the name of the setting: the
         // groups (`ssl-ecdh-curve: "prime256v1"`), the highest version
@@ -1735,10 +1881,22 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             id: "pqc-blocked-by-config",
             re: re(&concat!(
                 r#"(?i)(?:\bssl[-_]ecdh[-_]curve["']?\s*[:=]\s*["']?[a-z0-9]"#,
+                // The groups by the names other servers give the setting,
+                // when the value starts with a classical one. The list can
+                // be a block of YAML, read with the line.
+                r#"|(?:\bssl_curve_list|\bssl_groups|\becdh_curves|\bcurve_?preferences|^\s*curves)["']?\s*[:=]\s*["'\[]?\s*(?:-\s+)?{group}"#,
                 r#"|{max}["']?\s*[:=]\s*["']?(?:TLS|SSL)?[_\-]?v?1(?:[._][012])?(?:_\d\d\d\d)?{end}"#,
-                r#"|(?P<key>[\w.\-]*(?:ssl|tls)[\w.\-]*protocols?)["']?\s*[:=]\s*(?P<protocols>[^\n#]+))"#,
+                // `maxVersion: VersionTLS12`: the name says no protocol, so
+                // the value has to.
+                r#"|\bmax[-_]?version["']?\s*[:=]\s*["']?(?:Version)?TLS[_\-]?v?1(?:[._]?[012])?{end}"#,
+                // A list of protocols: by a name with `ssl` or `tls` in it,
+                // `tls_version = TLSv1.2`, `tls-protocols "TLSv1.2"`, and
+                // `<SSLHostConfig protocols="TLSv1.2">`.
+                r#"|(?P<key>(?:[\w.\-]*(?:ssl|tls)[\w.\-]*protocols?|\btls[-_]versions?)["']?\s*[:=]"#,
+                r#"|\btls-protocols\s|<SSLHostConfig\b[^>\n]*?\bprotocols\s*=)\s*(?P<protocols>[^\n#]+))"#,
             )
             .replace("{max}", &version_setting("max"))
+            .replace("{group}", CLASSICAL_GROUP)
             .replace("{end}", END_OF_VALUE)),
             // `auto` leaves the choice of the groups to the library.
             unless: Some(re(&format!(
@@ -1749,7 +1907,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(leaves_tls13_out),
-            gate: Some(re(r"(?i)max|ecdh|protocol")),
+            gate: Some(re(r"(?i)max|ecdh|protocol|curve|groups|tls[-_]version")),
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -2972,6 +3130,153 @@ mod tests {
                 "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)",
                 "} else if (key->aux.tls_ver >= TLS1_1_VERSION) {",
                 "case tls.VersionTLS10:",
+            ],
+        );
+    }
+
+    /// The hybrid key exchange ruled out as runtimes, libraries, command
+    /// lines and other servers write it.
+    #[test]
+    fn the_hybrid_ruled_out_in_code_and_by_other_servers() {
+        check(
+            "pqc-blocked-by-config",
+            &[
+                // The groups.
+                r#"parameters.setNamedGroups(new String[] {"secp256r1", "secp384r1"});"#,
+                r#"JAVA_OPTS="-Xmx512m -Djdk.tls.namedGroups=secp256r1,secp384r1""#,
+                "tls.DEFAULT_ECDH_CURVE = 'prime256v1';",
+                r#"SSL_CTX_set1_groups_list(ctx, "P-256:P-384");"#,
+                r#"SSL_set1_curves_list(ssl, "prime256v1");"#,
+                r#"curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");"#,
+                r#"ctx.ecdh_curves = "P-256:P-384""#,
+                "cfg.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256}",
+                r#"return ssh.Config{KeyExchanges: []string{"curve25519-sha256", "ecdh-sha2-nistp256"}}"#,
+                r#"kex = ["curve25519-sha256", "ecdh-sha2-nistp256"]"#,
+                r#"async with asyncssh.connect(host, kex_algs=["diffie-hellman-group14-sha256"]) as conn:"#,
+                "openssl s_server -accept 8443 -cert site.crt -key site.key -groups P-256:P-384 &",
+                r#"curl --silent --curves prime256v1 "https://$HOST/health""#,
+                r#"ssh -o KexAlgorithms=curve25519-sha256 "deploy@$HOST" uptime"#,
+                "ssh_args = -o ControlMaster=auto -o KexAlgorithms=curve25519-sha256,ecdh-sha2-nistp256",
+                "ssl_curve_list = P-256:P-384",
+                "ecdh_curves: [P-256, P-384]",
+                "curvePreferences: [CurveP256, CurveP384]",
+                // TLS 1.3 left out.
+                r#"socket.setEnabledProtocols(new String[] {"TLSv1.2"});"#,
+                r#"parameters.setProtocols(new String[] {"TLSv1.2"});"#,
+                r#"JAVA_OPTS="$JAVA_OPTS -Djdk.tls.client.protocols=TLSv1.2 -Dhttps.protocols=TLSv1.2""#,
+                "jdk.tls.client.protocols=TLSv1.2",
+                r#"<SSLHostConfig protocols="TLSv1.2">"#,
+                "return new SslServerAuthenticationOptions { EnabledSslProtocols = SslProtocols.Tls12 };",
+                "handler.SslProtocols = SslProtocols.Tls12;",
+                "ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;",
+                "tls.DEFAULT_MAX_VERSION = 'TLSv1.2';",
+                "const partner = https.createServer({ key, cert, secureProtocol: 'TLSv1_2_method' }, handle);",
+                "const batch = tls.createServer({ key, cert, secureOptions: constants.SSL_OP_NO_TLSv1_3 }, pipe);",
+                r#""start": "node --tls-max-v1.2 server.js","#,
+                "SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_3);",
+                "ctx.options |= ssl.OP_NO_TLSv1_3",
+                "return ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)",
+                "return urllib3.PoolManager(ssl_maximum_version=ssl.TLSVersion.TLSv1_2)",
+                "ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION",
+                "ctx.ssl_version = :TLSv1_2",
+                "curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);",
+                r#"curl --silent --tls-max 1.2 "https://$HOST/health""#,
+                "openssl s_server -accept 8444 -cert site.crt -key site.key -no_tls1_3 &",
+                "tls_version = TLSv1.2",
+                r#"tls-protocols "TLSv1.2""#,
+                "sslVersionMax = TLSv1.2",
+                "maxVersion: VersionTLS12",
+                // The hybrid group turned off for the Go runtime.
+                "ENV GODEBUG=tlsmlkem=0",
+                r#"GODEBUG: "tlsmlkem=0,http2debug=0""#,
+            ],
+            &[
+                // A hybrid group in the list, or the choice left to the
+                // library.
+                r#"parameters.setNamedGroups(new String[] {"X25519MLKEM768", "x25519"});"#,
+                r#"JAVA_OPTS="-Xmx1g -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1""#,
+                "tls.DEFAULT_ECDH_CURVE = 'auto';",
+                "const status = https.createServer({ key, cert, ecdhCurve: 'auto' }, handle);",
+                r#"SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:X25519");"#,
+                r#"ctx.ecdh_curves = "X25519MLKEM768:X25519""#,
+                "cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}",
+                r#"return ssh.Config{KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256"}}"#,
+                r#"async with asyncssh.connect(host, kex_algs=["mlkem768x25519-sha256", "curve25519-sha256"]) as conn:"#,
+                "openssl s_server -accept 8445 -cert site.crt -key site.key -groups X25519MLKEM768:X25519 &",
+                r#"ssh -o KexAlgorithms=mlkem768x25519-sha256,curve25519-sha256 "deploy@$HOST" uptime"#,
+                // Added to the defaults, which stay.
+                r#"ssh -o KexAlgorithms=+diffie-hellman-group14-sha256 "deploy@$HOST" uptime"#,
+                "ecdh_curves: [X25519MLKEM768, X25519]",
+                "ssl_groups = 'X25519MLKEM768:X25519'",
+                // A list that is a variable says nothing.
+                "SSL_CTX_set1_groups_list(ctx, groups);",
+                "parameters.setNamedGroups(groups);",
+                "async with asyncssh.connect(host, kex_algs=kex) as conn:",
+                "socket.setEnabledProtocols(protocols);",
+                // Another list with the same name.
+                "curves = 12",
+                // TLS 1.3 stays enabled.
+                r#"socket.setEnabledProtocols(new String[] {"TLSv1.3", "TLSv1.2"});"#,
+                r#"JAVA_OPTS="$JAVA_OPTS -Djdk.tls.client.protocols=TLSv1.3,TLSv1.2""#,
+                r#"<SSLHostConfig protocols="TLSv1.2,TLSv1.3">"#,
+                r#"<SSLHostConfig protocols="all">"#,
+                "return new SslServerAuthenticationOptions { EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13 };",
+                "handler.SslProtocols = SslProtocols.None;",
+                "const site = https.createServer({ key, cert, minVersion: 'TLSv1.2' }, handle);",
+                r#""start:site": "node --tls-min-v1.2 server.js""#,
+                "SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);",
+                "ctx.options |= ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1",
+                "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)",
+                "ctx.min_version = OpenSSL::SSL::TLS1_2_VERSION",
+                "curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);",
+                r#"curl --silent --tlsv1.2 "https://$HOST/health""#,
+                "tls_version = TLSv1.2,TLSv1.3",
+                r#"tls-protocols "TLSv1.2 TLSv1.3""#,
+                "sslVersionMin = TLSv1.2",
+                "minVersion: VersionTLS12",
+                "max_version: 1.2",
+                // The option cleared, and the definitions of the constants.
+                "SSL_CTX_clear_options(ctx, SSL_OP_NO_TLSv1_3);",
+                "# define SSL_OP_NO_TLSv1_3 SSL_OP_BIT(29)",
+                "pub const SSL_OP_NO_TLSv1_3: u64 = 0x20000000;",
+                "CURL_SSLVERSION_MAX_TLSv1_2 = (CURL_SSLVERSION_TLSv1_2 << 16),",
+                "if (options & SSL_OP_NO_TLSv1_3) {",
+                // Another setting of the Go runtime.
+                r#"GODEBUG: "http2debug=1""#,
+            ],
+        );
+        check(
+            "ecdh-dh",
+            &[
+                r#"parameters.setNamedGroups(new String[] {"secp256r1", "secp384r1"});"#,
+                r#"JAVA_OPTS="-Xmx512m -Djdk.tls.namedGroups=secp256r1,secp384r1""#,
+                "tls.DEFAULT_ECDH_CURVE = 'prime256v1';",
+                r#"SSL_CTX_set1_groups_list(ctx, "P-256:P-384");"#,
+                r#"curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");"#,
+                r#"ctx.ecdh_curves = "P-256:P-384""#,
+                "openssl s_server -accept 8443 -cert site.crt -key site.key -groups P-256:P-384 &",
+                r#"curl --silent --curves prime256v1 "https://$HOST/health""#,
+                "ssl_curve_list = P-256:P-384",
+                "ecdh_curves: [P-256, P-384]",
+            ],
+            &[
+                r#"parameters.setNamedGroups(new String[] {"X25519MLKEM768", "secp256r1"});"#,
+                r#"SSL_CTX_set1_groups_list(ctx, "X25519MLKEM768:P-256");"#,
+                // A curve with no setting of the groups on the line.
+                r#"page_size = "P-256 pages""#,
+            ],
+        );
+        // The curve of a key exchange is not the curve of a signature.
+        check(
+            "ecdsa-eddsa-dsa",
+            &[
+                r#"KeyPairGenerator.getInstance("EC").initialize(new ECGenParameterSpec("secp256r1"));"#,
+            ],
+            &[
+                "tls.DEFAULT_ECDH_CURVE = 'prime256v1';",
+                r#"SSL_CTX_set1_curves_list(ctx, "prime256v1");"#,
+                r#"curl_easy_setopt(curl, CURLOPT_SSL_EC_CURVES, "prime256v1");"#,
+                r#"ctx.set_ecdh_curve("prime256v1")"#,
             ],
         );
     }

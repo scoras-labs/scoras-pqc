@@ -796,9 +796,9 @@ read by the name of the key, with or without quotes around the value:
 |---|---|---|
 | The lowest version of TLS is 1.0 or 1.1 | `min_tls_version = "1.0"`, `minimum_protocol_version = "TLSv1_2016"` | `tls-legacy-version` |
 | A load-balancer policy named for TLS 1.0 or 1.1 | `ssl_policy = "ELBSecurityPolicy-TLS-1-0-2015-04"` | `tls-legacy-version` |
-| A list of protocols with no TLS 1.3 | `ssl-protocols: "TLSv1.2"`, `server.ssl.enabled-protocols=TLSv1.1,TLSv1.2` | `pqc-blocked-by-config` |
-| The highest version of TLS is below 1.3 | `max_tls_version = "1.2"` | `pqc-blocked-by-config` |
-| The groups pinned to a classical curve | `ssl-ecdh-curve: "prime256v1"` | `ecdh-dh` and `pqc-blocked-by-config` |
+| A list of protocols with no TLS 1.3 | `ssl-protocols: "TLSv1.2"`, `server.ssl.enabled-protocols=TLSv1.1,TLSv1.2`, `tls_version = TLSv1.2`, `tls-protocols "TLSv1.2"`, `<SSLHostConfig protocols="TLSv1.2">` | `pqc-blocked-by-config` |
+| The highest version of TLS is below 1.3 | `max_tls_version = "1.2"`, `sslVersionMax = TLSv1.2`, `maxVersion: VersionTLS12` | `pqc-blocked-by-config` |
+| The groups pinned to a classical curve | `ssl-ecdh-curve: "prime256v1"`, `ssl_curve_list = P-256:P-384`, `ecdh_curves: [P-256, P-384]`, `curvePreferences: [CurveP256]` | `ecdh-dh` and `pqc-blocked-by-config` |
 | The signature algorithm of a token | `jwt.signature-algorithm=RS256`, `algorithm: ES256` | `ecdsa-eddsa-dsa` |
 | The kind of key to create | `algorithm = "RSA"`, `keyAlgorithm: rsa` | `rsa` |
 
@@ -807,14 +807,50 @@ gives both findings on its line. A value that is a reference
 (`var.min_tls_version`, `${JWT_ALGORITHM}`, `{{ curves }}`) is not read,
 and `auto` for the groups leaves the choice to the library.
 
-In code, the calls that set the highest version are read
-(`MaxVersion: tls.VersionTLS12`,
-`ctx.maximum_version = ssl.TLSVersion.TLSv1_2`,
-`SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION)`), and so are
-`openssl dhparam`, `keytool -keyalg RSA` and `--key-type rsa` in a script.
+A name that says no protocol (`max_version`, `curves`) counts only when its
+value does: `maxVersion: VersionTLS12` is read, `max_version: 1.2` and
+`curves = 12` are not.
 
-These are patterns on one line. A list written over several lines, and
-infrastructure described in a programming language, are not read.
+### The same settings in code and on command lines
+
+`pqc-blocked-by-config` also reads the calls, properties and options that
+say the same two things. The finding is on the line of the setting.
+
+| What is said | Read as |
+|---|---|
+| The groups of TLS, as a list written in the call | `setNamedGroups(new String[] {"secp256r1"})`, `-Djdk.tls.namedGroups=secp256r1`, `tls.DEFAULT_ECDH_CURVE = 'prime256v1'`, `ecdhCurve: 'prime256v1'`, `set_ecdh_curve("prime256v1")`, `SSL_CTX_set1_groups_list(ctx, "P-256")`, `CURLOPT_SSL_EC_CURVES`, `ctx.ecdh_curves = "P-256"`, `CurvePreferences: []tls.CurveID{tls.CurveP256}` |
+| The key exchange methods of SSH | `KeyExchanges: []string{"curve25519-sha256"}`, `kex_algs=["curve25519-sha256"]`, a list of methods given to a name with `kex` in it |
+| The highest version of TLS | `MaxVersion: tls.VersionTLS12`, `ctx.maximum_version = ssl.TLSVersion.TLSv1_2`, `ssl_maximum_version=`, `SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION)`, `tls.DEFAULT_MAX_VERSION = 'TLSv1.2'`, `maxVersion: 'TLSv1.2'`, `ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION`, `CURL_SSLVERSION_MAX_TLSv1_2` |
+| A list of protocols with no TLS 1.3 | `setEnabledProtocols(new String[] {"TLSv1.2"})`, `setProtocols(...)`, `-Djdk.tls.client.protocols=TLSv1.2`, `-Dhttps.protocols=TLSv1.2`, `SslProtocols = SslProtocols.Tls12`, `SecurityProtocol = SecurityProtocolType.Tls12` |
+| One version only | `ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)`, `secureProtocol: 'TLSv1_2_method'`, `ctx.ssl_version = :TLSv1_2` |
+| TLS 1.3 turned off | `SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_3)`, `ctx.options \|= ssl.OP_NO_TLSv1_3`, `secureOptions: constants.SSL_OP_NO_TLSv1_3` |
+| Command lines | `openssl s_server -groups P-256`, `-curves`, `-no_tls1_3`; `curl --curves prime256v1`, `curl --tls-max 1.2`; `node --tls-max-v1.2`; `ssh -o KexAlgorithms=curve25519-sha256` |
+| The hybrid group turned off for the Go runtime | `GODEBUG=tlsmlkem=0`, `tlskyber=0` |
+
+What is not a finding:
+
+- a list with a hybrid group or method in it (`X25519MLKEM768`,
+  `mlkem768x25519-sha256`), and `auto` for the groups;
+- a lowest version (`minVersion`, `--tlsv1.2`, `CURL_SSLVERSION_TLSv1_2`),
+  and the options that turn the old versions off;
+- a list that is a variable (`setNamedGroups(groups)`, `kex_algs=kex`): the
+  call says nothing about what the list holds, and a value is not followed
+  to another statement;
+- `ssh -o KexAlgorithms=+name`, which adds to the defaults;
+- an option that is cleared (`SSL_CTX_clear_options`) or only tested, and
+  the definition of the constant in a library.
+
+A classical curve in a list of groups is also `ecdh-dh`, and it is not
+`ecdsa-eddsa-dsa`: the curve of a key exchange signs nothing.
+
+`openssl dhparam`, `keytool -keyalg RSA` and `--key-type rsa` in a script
+are read in the same way.
+
+A list of groups over several lines is read from the line that opens it:
+Go's `CurvePreferences: []tls.CurveID{` and `KeyExchanges: []string{`, and
+a block list in YAML (`curvePreferences:` or `ecdh_curves:` with one
+`- name` on each of the next lines). Infrastructure described in a
+programming language is not read.
 
 ### Keys written in the source
 
@@ -863,9 +899,9 @@ Known-answer vectors of a cryptographic library are keys written in its
 source, and they are reported: suppress the file or the line when that is
 what they are.
 
-The list of groups of Go's `crypto/tls` is read over several lines in the
-same way: `CurvePreferences: []tls.CurveID{` with a hybrid group on one of
-the next lines is not `pqc-blocked-by-config`.
+A list of groups is read over several lines in the same way:
+`CurvePreferences: []tls.CurveID{` with a hybrid group on one of the next
+lines is not `pqc-blocked-by-config`.
 
 ### Secrets
 

@@ -1,0 +1,8 @@
+{
+  "name": "report-gateway",
+  "private": true,
+  "scripts": {
+    "start": "node --tls-max-v1.2 server.js",
+    "start:site": "node --tls-min-v1.2 server.js"
+  }
+}
