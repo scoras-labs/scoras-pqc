@@ -37,6 +37,7 @@ files a project would have.
 | `transport` | The hybrid key exchange ruled out, and not: the groups and the versions of TLS and the methods of SSH as Java, JavaScript, Python, C, C#, Ruby and Go set them, as command lines and start scripts pass them, and as a database, a cache, a mail server, a TLS tunnel and proxies configure them |
 | `vault` | Records sealed at rest: keys, IVs, nonces and salts given straight to a cipher, a MAC or a derivation, as text, in base64 and as a buffer of zeros, in twelve languages, each next to the same call with a key that is given and a nonce that is drawn |
 | `media-library` | A library of media files: MD5 and SHA-1 as checksums, ETags, keys of a cache, names of stored objects, shards and identifiers, next to the same hashes over passwords, tokens, codes and signatures, in eleven languages |
+| `help-desk` | A help desk: session tokens, reset codes and invitation codes from the general-purpose generator of each language, next to the secure one and to the same generator where nothing is secret; the notes of a ticket encrypted block by block, next to an authenticated mode, in twelve languages |
 
 `calibration` is the set that detection may be adjusted against: when the
 scanner is wrong about one of its lines, the rule can be corrected. Its score

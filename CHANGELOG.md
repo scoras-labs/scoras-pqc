@@ -95,6 +95,34 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `weak-randomness` and `ecb-mode` missed outside the languages they were
+  written for. A new project of the `calibration` set, `help-desk`, draws
+  session tokens, reset codes and invitation codes from the general-purpose
+  generator of each language, next to the same values from the secure one
+  and to the general-purpose generator where nothing is secret, and
+  encrypts the notes of a ticket block by block, next to an authenticated
+  mode, in twelve languages; 20 of its 41 problems were missed (14 of 24 of
+  `weak-randomness`, 6 of 17 of `ecb-mode`). Now:
+  - `weak-randomness` knows the general-purpose generators of Kotlin,
+    Scala, C#, Dart, Ruby, PHP, Rust and Swift (`ThreadLocalRandom`,
+    `Random.nextInt`, `Random.Shared`, `Random()`, `rand(n)`,
+    `str_shuffle`, `uniqid`, `SmallRng`, `StdRng::seed_from_u64`,
+    `drand48`); the table is in the usage guide;
+  - a function that is one expression on the line of its header is read by
+    its name (`fun inviteCode(): String = ...`,
+    `string ResetCode() => ...;`);
+  - `ecb-mode` reads the mode in the name of a call or of an option
+    (`EncryptEcb`, `kCCOptionECBMode`), and ECB written by hand in Rust (a
+    loop that gives each block to `encrypt_block`, or `encrypt_blocks`) and
+    in Go (`block.Encrypt(dst[i:], src[i:])`, or two slices that move on
+    after each block). One block outside a loop and a call with an XOR in
+    the lines of its block (a chained mode, a counter mode, a MAC) are not
+    reported;
+  - the seed of a generator that is named (`SeedableRng`,
+    `let mut seed = SmallRng::seed_from_u64(7)`) is not a secret drawn
+    from it.
+  `weak-randomness` now has a gate of plain words, so its pattern is
+  searched only on the lines that can have a generator.
 - `weak-hash` reported as a problem where MD5 or SHA-1 protects nothing. A
   new project of the `calibration` set, `media-library`, writes the two
   hashes as checksums, ETags, keys of a cache, names of stored objects,

@@ -1038,6 +1038,58 @@ from the layout of the code; a use outside any function is judged by the
 whole file. The MAC may also live in another file, which the rule cannot
 see: the confidence is `low` and the finding asks to confirm.
 
+### Generators that are not cryptographic
+
+`weak-randomness` reports a general-purpose generator where a secret is
+made. It looks in two places:
+
+- a line that names the secret before the generator: a key, a token, a
+  password, a nonce, a salt, a seed, an OTP or an IV;
+- a function whose name says it makes one (`reset_code`, `newSessionId`,
+  `InviteCode`, `generate_password`), on any line of its body. A function
+  that is one expression on the line of its header counts too
+  (`fun inviteCode(): String = ...`, `string ResetCode() => ...;`).
+
+The generators it knows, besides `random.*` of Python, `Math.random`,
+`rand()`, `rand.Intn` of Go, `new Random()` and `SHA1PRNG`:
+
+| Language | Generator |
+| --- | --- |
+| Java, Kotlin, Scala | `ThreadLocalRandom`, `SplittableRandom`, `RandomStringUtils`, `Random.nextInt(...)`, `Random.alphanumeric`, `Random(42)` |
+| C# | `Random.Shared` |
+| Dart | `Random()` |
+| Ruby | `rand(n)`, `Random.rand`, `Random.new.rand` |
+| PHP | `rand(a, b)`, `mt_rand`, `str_shuffle`, `uniqid`, `lcg_value`, `array_rand` |
+| Rust | `SmallRng`, `fastrand::`, a generator seeded with a number (`StdRng::seed_from_u64`) |
+| Swift, C | `drand48`, `lrand48`, `mrand48`, `srand48` |
+
+Not reported: the secure generator of each language (`SecureRandom`,
+`RandomNumberGenerator`, `random_bytes`, `Random.secure()`, `OsRng`); the
+general-purpose generator in a function that makes nothing secret (a delay
+before a retry, the pick of one item of a list); and the seed of a
+generator that is named (`SeedableRng`,
+`let mut seed = SmallRng::seed_from_u64(7)`), which says how the generator
+starts and not what is drawn from it.
+
+### ECB written by hand
+
+`ecb-mode` reports the mode by its name (`AES.MODE_ECB`, `"AES/ECB/..."`,
+`aes-256-ecb`, `CipherMode.ECB`, `EncryptEcb`, `kCCOptionECBMode`) and a
+Java transformation with the cipher alone, whose mode is ECB. In Rust and
+Go it also reports the mode written by hand, a block cipher called on each
+block of a message:
+
+- Rust: `cipher.encrypt_block(block)` on the block that a `for` loop
+  draws, and `cipher.encrypt_blocks(blocks)`;
+- Go, which has no ECB mode: `block.Encrypt(dst[i:], src[i:])`, from a
+  place of one slice to the same place of another, and
+  `block.Encrypt(dst, src[:size])` followed by the two slices moving on
+  (`src = src[size:]`, `dst = dst[size:]`).
+
+One block given to the cipher outside a loop is not reported, and neither
+is a call with an XOR in the lines of its block: that is a chained mode, a
+counter mode or a MAC written by hand, and not ECB.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists
