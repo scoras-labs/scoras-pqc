@@ -1,0 +1,9 @@
+# must not fire: names of objects that hold a secret, references and paths
+database:
+  existingSecret: app-admin-credentials
+  passwordSecret: db-credentials-2024
+  secretKey: admin-password
+smtp:
+  password: ${SMTP_PASSWORD}
+  password_file: /run/secrets/smtp
+url: postgres://user:password@db:5432/app

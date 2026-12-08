@@ -426,8 +426,7 @@ pub(crate) fn line_evidence(kind: FileKind, line: &str) -> String {
     let secret_span = LINE_RULES
         .iter()
         .filter(|r| r.redact && r.scope.applies(kind))
-        .filter_map(|r| r.re.find(line))
-        .map(|m| (m.start(), m.end()))
+        .filter_map(|r| r.secret_span(line))
         .min();
     match secret_span {
         Some((s, e)) => redact::redact(line, s, e),
@@ -794,6 +793,60 @@ mod tests {
                 (5, Usage::Unknown, Severity::Medium)
             ]
         );
+    }
+
+    #[test]
+    fn secrets_as_defaults_and_with_no_quotes_are_found_and_hidden() {
+        let secrets = |rel: &str, kind: FileKind, text: &str| -> Vec<(String, usize, String)> {
+            run(rel, kind, text)
+                .into_iter()
+                .filter(|f| f.category == Category::Secret)
+                .map(|f| (f.rule, f.line.unwrap_or(0), f.evidence))
+                .collect()
+        };
+        let py = "import os\n\nWEBHOOK_SECRET = os.environ.get(\"WEBHOOK_SECRET\", \"wh-4Qp2mXv9Lr4Kd8Ts1Zc6Bn3\")\nAPI_TOKEN = os.environ.get(\"API_TOKEN\", \"\")\n";
+        assert_eq!(
+            secrets("app/settings.py", FileKind::Code, py),
+            [(
+                "hardcoded-secret".to_string(),
+                3,
+                "WEBHOOK_SECRET = os.environ.get(\"WEBHOOK_SECRET\", [REDACTED]".to_string()
+            )]
+        );
+        let js = "const SESSION_SECRET = process.env.SESSION_SECRET || \"fallback session secret 42\";\nconst key = process.env.API_KEY;\n";
+        assert_eq!(
+            secrets("src/server.js", FileKind::Code, js),
+            [(
+                "hardcoded-secret".to_string(),
+                1,
+                "const SESSION_SECRET = process.env.SESSION_SECRET || [REDACTED]".to_string()
+            )]
+        );
+        let properties = "spring.datasource.username=ledger\nspring.datasource.password=ld-4Js5Kq7Zt2Lm9Xc4Vb6N\nserver.ssl.key-store-password=${KEYSTORE_PASSWORD}\n";
+        assert_eq!(
+            secrets(
+                "src/main/resources/application.properties",
+                FileKind::Config,
+                properties
+            ),
+            [(
+                "secret-in-config".to_string(),
+                2,
+                "spring.datasource.password= [REDACTED]".to_string()
+            )]
+        );
+        let compose = "services:\n  app:\n    environment:\n      DATABASE_URL: postgres://app:pg-4Xc5Vb8Nf4Ht6Zk3@db:5432/app\n      SMTP_PASSWORD: ${SMTP_PASSWORD}\n";
+        assert_eq!(
+            secrets("deploy/docker-compose.yml", FileKind::Config, compose),
+            [(
+                "secret-in-config".to_string(),
+                4,
+                "DATABASE_URL: postgres://app: [REDACTED]".to_string()
+            )]
+        );
+        // A reference to a variable is not a value.
+        let terraform = "module \"database\" {\n  source   = \"./modules/database\"\n  password = var.db_password\n}\n";
+        assert!(secrets("infra/main.tf", FileKind::Config, terraform).is_empty());
     }
 
     #[test]

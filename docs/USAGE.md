@@ -760,6 +760,40 @@ enabled:
   The confidence is `high` and the detection `parsed`. A directive
   inherited from an enclosing block is reported once, where it is written.
 
+### Secrets
+
+`hardcoded-secret` and `secret-in-config` report a password, a token or an
+API key written in a file. The value is never shown.
+
+| Where | Reported |
+|---|---|
+| An assignment with a quoted value | `API_KEY = "..."`, `password: '...'`, `"token": "..."` |
+| A default value | `os.environ.get("JWT_SECRET", "...")`, `process.env.JWT_SECRET \|\| "..."`, `env::var("JWT_SECRET").unwrap_or_else(\|_\| "...".into())`, `${JWT_SECRET:-...}` |
+| A value with no quotes, in a configuration file | `spring.datasource.password=...`, `api_key = ...`, `DB_PASSWORD: ...` |
+| A password inside a URL | `postgres://app:...@db:5432/app` |
+
+A default value is a secret that works wherever the variable is not set,
+so it is reported like any other. The name decides: it must end in a word
+for a secret (`JWT_SECRET`, `db.password`, `apiKey`), which `PASSWORD_FILE`,
+`token_ttl_seconds`, `MAX_TOKENS` and `cache_key` do not.
+
+Not reported:
+
+- a reference: `${DB_PASSWORD}`, `var.db_password`, `ENC(...)`,
+  `vault:...`, a path;
+- a placeholder or a note that there is none: `<your token>`, `changeme`,
+  `not-needed`, `NOT_AVAILABLE`;
+- in a URL, a word for the password (`user:password@`), the user name
+  again (`guest:guest@`) and a host reserved for documentation
+  (`example.com`, `.invalid`, `.test`).
+
+With no quotes there is less to tell a secret from a name, so the rule
+asks for more: a password must have a digit in it (`password: Passwort`
+is taken for a text), and a token or a key must look generated
+(`secretKey: admin-password` is the name of an entry). A password in a URL
+must have a digit too. A secret made only of letters is missed in these
+two places.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists

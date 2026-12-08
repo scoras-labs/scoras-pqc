@@ -71,6 +71,33 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Secrets written in three more places are found. On the labelled corpus
+  `hardcoded-secret` and `secret-in-config` missed 5 of 23; now none, with
+  no false alarm.
+  - As a default value, which is the secret wherever the variable is not
+    set: `os.environ.get("JWT_SECRET", "...")`,
+    `process.env.JWT_SECRET || "..."`, `getenv('DB_PASSWORD') ?: '...'`,
+    `env::var("JWT_SECRET").unwrap_or_else(|_| "...".into())`,
+    `getOrDefault("DB_PASSWORD", "...")`, `${JWT_SECRET:-...}`,
+    `@Value("${jwt.secret:...}")`.
+  - With no quotes in a configuration file:
+    `spring.datasource.password=...`, `api_key = ...`, `DB_PASSWORD: ...`,
+    `- POSTGRES_PASSWORD=...`.
+  - As the password of a URL: `postgres://app:...@db:5432/app`.
+  - The name must end in a word for a secret: `PASSWORD_FILE`,
+    `token_ttl_seconds`, `MAX_TOKENS`, `cache_key` and `secretName` are not
+    such names.
+  - Not reported: a reference (`${DB_PASSWORD}`, `var.db_password`,
+    `ENC(...)`, a path), a placeholder (`your-api-key`, `not-needed`),
+    `user:password@` and `guest:guest@` in a URL, and a URL on a host
+    reserved for documentation (`example.com`, `.invalid`).
+  - With no quotes, a password must have a digit in it and a token or a
+    key must look generated; a password in a URL must have a digit. A
+    secret made only of letters is missed in these places.
+- The evidence of a secret found after other text on its line (a default
+  value, a password in a URL) is cut at the start of the value, so a `=` or
+  a `:` inside the value cannot leave part of it in the report.
+
 - `weak-randomness` finds a secret made with a generator that is not
   cryptographic when the function says what is being made and the line does
   not. Before, the line of the call had to have a word such as `token` or

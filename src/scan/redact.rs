@@ -70,8 +70,7 @@ mod tests {
         let (s, e) = LINE_RULES
             .iter()
             .filter(|r| r.redact)
-            .filter_map(|r| r.re.find(line))
-            .map(|m| (m.start(), m.end()))
+            .filter_map(|r| r.secret_span(line))
             .min()
             .expect("line should contain a secret");
         redact(line, s, e)
@@ -100,6 +99,30 @@ mod tests {
     fn prefix_before_match_is_kept() {
         let out = red("aws_access_key_id = AKIAZ2SCORASFIXTURE0");
         assert_eq!(out, "aws_access_key_id = [REDACTED]");
+    }
+
+    #[test]
+    fn default_value_is_hidden_from_its_start() {
+        // An `=` or a `:` inside the value must not move the cut into it.
+        let out = red(r#"SECRET = os.environ.get("JWT_SECRET", "ab=cd:q81JmVb20pLx")"#);
+        assert_eq!(out, r#"SECRET = os.environ.get("JWT_SECRET", [REDACTED]"#);
+        let out = red(r#"const s = process.env.JWT_SECRET || "a=b:q81JmVb20pLx";"#);
+        assert_eq!(out, "const s = process.env.JWT_SECRET || [REDACTED]");
+    }
+
+    #[test]
+    fn password_in_a_url_is_hidden() {
+        let out = red("DATABASE_URL: postgres://app:pg-2Xc5=Vb8N:f4Ht6Zk3@db:5432/app");
+        assert_eq!(out, "DATABASE_URL: postgres://app: [REDACTED]");
+        assert!(!out.contains("pg-2"));
+    }
+
+    #[test]
+    fn value_with_no_quotes_is_hidden() {
+        let out = red("spring.datasource.password=ld=3Js5:Kq7Zt2Lm9");
+        assert_eq!(out, "spring.datasource.password= [REDACTED]");
+        let out = red("      - POSTGRES_PASSWORD=q81JmVb20pLx");
+        assert_eq!(out, "- POSTGRES_PASSWORD= [REDACTED]");
     }
 
     #[test]
