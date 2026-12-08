@@ -794,6 +794,24 @@ is taken for a text), and a token or a key must look generated
 must have a digit too. A secret made only of letters is missed in these
 two places.
 
+### Encryption with no authentication
+
+`cbc-ctr-without-mac` reports CBC or CTR mode, of any block cipher, when
+nothing authenticates what is encrypted. It looks where the mode is used:
+
+- in a file with no MAC and no AEAD at all, the file is reported;
+- in a file that has one, the function that uses the mode is reported, by
+  name, when the MAC or the AEAD is in neither that function, a function
+  that calls it nor a function it calls. A GCM cipher or an HMAC of a
+  request elsewhere in the file says nothing about the function that
+  encrypts with CBC.
+
+A key derivation is not a MAC (`pbkdf2_hmac`, `PBKDF2WithHmacSHA256`,
+HKDF), and a comment that names a mode is not a use. The functions come
+from the layout of the code; a use outside any function is judged by the
+whole file. The MAC may also live in another file, which the rule cannot
+see: the confidence is `low` and the finding asks to confirm.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists

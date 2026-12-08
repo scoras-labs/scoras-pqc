@@ -156,8 +156,14 @@ impl Headers {
 /// parameters of the header) are steps on the way out; a line in the first
 /// column that is not a header ends the search.
 fn function<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<&'a str> {
+    header(lines, n, headers).map(|(_, name)| name)
+}
+
+/// The header of the function that line `n` (1-based) is in: its line
+/// (1-based) and the name it gives.
+fn header<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<(usize, &'a str)> {
     let mut level = indent(lines.get(n.checked_sub(1)?)?);
-    for line in lines[..n - 1].iter().rev().take(MAX_LINES) {
+    for (i, line) in lines[..n - 1].iter().enumerate().rev().take(MAX_LINES) {
         let text = line.trim();
         // A brace alone on its line belongs to the header above it.
         if text.is_empty() || text == "{" {
@@ -169,13 +175,48 @@ fn function<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<&'a st
         }
         level = width;
         if let Some(name) = headers.name(line) {
-            return Some(name);
+            return Some((i + 1, name));
         }
         if level == 0 {
             return None;
         }
     }
     None
+}
+
+/// A function of a file, from the layout of the code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Function<'a> {
+    /// Its name.
+    pub name: &'a str,
+    /// The line of its header (1-based).
+    pub first: usize,
+    /// The last line of its body (1-based).
+    pub last: usize,
+}
+
+/// The function that line `n` (1-based) of the file is in, with the lines
+/// it spans: from its header to the line before the next one that is not
+/// indented more than the header.
+pub(crate) fn function_around<'a>(rel: &str, lines: &[&'a str], n: usize) -> Option<Function<'a>> {
+    let (headers, sections) = headers(rel)?;
+    if sections {
+        return None;
+    }
+    let (first, name) = header(lines, n, &headers)?;
+    let level = indent(lines[first - 1]);
+    let mut last = first;
+    for (i, line) in lines.iter().enumerate().skip(first) {
+        let text = line.trim();
+        if text.is_empty() || (text == "{" && i == first) {
+            continue;
+        }
+        if indent(line) <= level {
+            break;
+        }
+        last = i + 1;
+    }
+    Some(Function { name, first, last })
 }
 
 /// The name of the function that line `n` (1-based) of the file is in,
@@ -303,5 +344,23 @@ mod tests {
         assert_eq!(name_of("a.ini", ini, 6).as_deref(), Some("checksums"));
         assert_eq!(name_of("a.ini", ini, 2).as_deref(), Some("app"));
         assert_eq!(name_of("a.ini", "algorithm = md5\n", 1), None);
+    }
+
+    #[test]
+    fn the_lines_of_a_function() {
+        let py = "import os\n\ndef first(a):\n    x = 1\n\n    return x\n\ndef second(b):\n    return b\n";
+        let lines: Vec<&str> = py.lines().collect();
+        let f = function_around("a.py", &lines, 6).unwrap();
+        assert_eq!((f.name, f.first, f.last), ("first", 3, 6));
+        let f = function_around("a.py", &lines, 9).unwrap();
+        assert_eq!((f.name, f.first, f.last), ("second", 8, 9));
+        assert_eq!(function_around("a.py", &lines, 1), None);
+        // A brace on the line after the header, and one that closes the body.
+        let c = "static int seal(void)\n{\n    int n = 1;\n    return n;\n}\n\nint other(void) {\n    return 2;\n}\n";
+        let lines: Vec<&str> = c.lines().collect();
+        let f = function_around("a.c", &lines, 3).unwrap();
+        assert_eq!((f.name, f.first, f.last), ("seal", 1, 4));
+        let f = function_around("a.c", &lines, 8).unwrap();
+        assert_eq!((f.name, f.first, f.last), ("other", 7, 8));
     }
 }

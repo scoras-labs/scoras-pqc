@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 150 | 28 | 5 | 97% | 84% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 154 | 24 | 5 | 97% | 87% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -34,7 +34,7 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | Rule | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | `aws-access-key-id` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `cbc-ctr-without-mac` | 1 | 4 | 0 | 100% | 20% | 0 | 0 | 0 |
+| `cbc-ctr-without-mac` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-certificate` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -63,11 +63,11 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 6 | 3 | 0 | 100% | 67% | 2 | 0 | 0 |
 | Configuration | 49 | 10 | 0 | 100% | 83% | 7 | 0 | 1 |
-| Go | 16 | 6 | 2 | 89% | 73% | 1 | 0 | 0 |
-| Java | 16 | 3 | 0 | 100% | 84% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 19 | 1 | 0 | 100% | 95% | 3 | 0 | 0 |
+| Go | 17 | 5 | 2 | 89% | 77% | 1 | 0 | 0 |
+| Java | 17 | 2 | 0 | 100% | 89% | 1 | 0 | 0 |
+| JavaScript and TypeScript | 20 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 24 | 2 | 2 | 92% | 92% | 4 | 0 | 0 |
+| Python | 25 | 1 | 2 | 93% | 96% | 4 | 0 | 0 |
 | Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
 | Shell | 12 | 1 | 0 | 100% | 92% | 1 | 0 | 0 |
 
@@ -75,16 +75,12 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (28)
+#### Problems not reported (24)
 
 The label says problem and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
-| `cbc-ctr-without-mac` | Go | Triple DES in CBC mode with no authentication of the ciphertext | [gateway/internal/box/box.go](../corpus/calibration/gateway/internal/box/box.go) |
-| `cbc-ctr-without-mac` | Java | Triple DES in CBC mode with no authentication of the ciphertext | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java) |
-| `cbc-ctr-without-mac` | JavaScript and TypeScript | Triple DES in CBC mode with no authentication of the ciphertext | [storefront/src/payments/gateway.ts](../corpus/calibration/storefront/src/payments/gateway.ts) |
-| `cbc-ctr-without-mac` | Python | CBC encryption with no authentication of the ciphertext | [web-service/app/archive.py](../corpus/calibration/web-service/app/archive.py) |
 | `ecb-mode` | Java | AES with no mode, which the default provider runs in ECB | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java:29](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java#L29) |
 | `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:29](../corpus/calibration/device-agent/agent/src/crypto.rs#L29) |
 | `ecdh-dh` | Configuration | classical group only | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
