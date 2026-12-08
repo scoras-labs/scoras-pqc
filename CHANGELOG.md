@@ -71,6 +71,29 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Names that the APIs and the registries give to weak or
+  quantum-vulnerable algorithms are found. On the labelled corpus seven
+  problems were missed for this reason.
+  - `weak-hash`: OpenSSL in C (`EVP_sha1()`, `EVP_md5()`, `SHA1_Init`,
+    `MD5_Update`), signature names as a value (`"SHA1withRSA"`,
+    `"MD5withRSA"`, `sha1WithRSAEncryption`), and the classes
+    `SHA1Managed` and `MD5CryptoServiceProvider`. Before, `sha1` had to
+    stand as a word of its own.
+  - `rsa`: key generation in OpenSSL 3 (`EVP_RSA_gen`,
+    `EVP_PKEY_Q_keygen(..., "RSA", ...)`) and the TLS suites with RSA key
+    transport, by their registered names (`TLS_RSA_WITH_AES_128_CBC_SHA`),
+    in code and in configuration.
+  - `weak-cipher`: the cipher inside the name of a TLS suite
+    (`TLS_RSA_WITH_3DES_EDE_CBC_SHA`, `TLS_ECDHE_RSA_WITH_RC4_128_SHA`).
+  - `ecb-mode`: a Java transformation with the cipher alone
+    (`Cipher.getInstance("AES")`), which the provider runs in ECB.
+  - The definition of a name is not a use: the declaration of a function
+    of the API (`const EVP_MD *EVP_sha1(void);`, `int SHA1_Init(SHA_CTX *c);`,
+    `pub fn EVP_sha1() -> ...`), the number of a suite
+    (`TLS_RSA_WITH_RC4_128_SHA uint16 = 0x0005`) and a table of object
+    identifiers are not reported. Declarations with a parameter named
+    `md5` were reported before and no longer are.
+
 - `cbc-ctr-without-mac` looks at the function that uses the mode. Before,
   a MAC or an AEAD anywhere in the file kept the rule quiet, so a file
   with `seal()` on AES-GCM and `export()` on Triple DES in CBC mode was

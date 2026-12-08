@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 154 | 24 | 5 | 97% | 87% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 161 | 17 | 5 | 97% | 90% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -38,7 +38,7 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `classical-certificate` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecb-mode` | 3 | 1 | 0 | 100% | 75% | 0 | 0 | 0 |
+| `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdh-dh` | 7 | 4 | 0 | 100% | 64% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 19 | 3 | 0 | 100% | 86% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
@@ -48,23 +48,23 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
 | `pqc-blocked-by-config` | 8 | 4 | 1 | 89% | 67% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `rsa` | 10 | 5 | 0 | 100% | 67% | 0 | 0 | 0 |
+| `rsa` | 13 | 2 | 0 | 100% | 87% | 0 | 0 | 0 |
 | `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 11 | 2 | 0 | 100% | 85% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `weak-cipher` | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
-| `weak-hash` | 7 | 2 | 3 | 70% | 78% | 12 | 0 | 1 |
+| `weak-cipher` | 13 | 0 | 1 | 93% | 100% | 0 | 0 | 0 |
+| `weak-hash` | 9 | 0 | 3 | 75% | 100% | 12 | 0 | 1 |
 | `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 6 | 3 | 0 | 100% | 67% | 2 | 0 | 0 |
-| Configuration | 49 | 10 | 0 | 100% | 83% | 7 | 0 | 1 |
-| Go | 17 | 5 | 2 | 89% | 77% | 1 | 0 | 0 |
-| Java | 17 | 2 | 0 | 100% | 89% | 1 | 0 | 0 |
+| C and C++ | 8 | 1 | 0 | 100% | 89% | 2 | 0 | 0 |
+| Configuration | 50 | 9 | 0 | 100% | 85% | 7 | 0 | 1 |
+| Go | 19 | 3 | 2 | 90% | 86% | 1 | 0 | 0 |
+| Java | 19 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 | JavaScript and TypeScript | 20 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Python | 25 | 1 | 2 | 93% | 96% | 4 | 0 | 0 |
@@ -75,13 +75,12 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (24)
+#### Problems not reported (17)
 
 The label says problem and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
-| `ecb-mode` | Java | AES with no mode, which the default provider runs in ECB | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java:29](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java#L29) |
 | `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:29](../corpus/calibration/device-agent/agent/src/crypto.rs#L29) |
 | `ecdh-dh` | Configuration | classical group only | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
 | `ecdh-dh` | Shell | finite-field Diffie-Hellman parameters | [edge/scripts/provision.sh:9](../corpus/calibration/edge/scripts/provision.sh#L9) |
@@ -96,15 +95,9 @@ The label says problem and the scanner reports nothing on the line.
 | `pqc-blocked-by-config` | Go | TLS 1.3 left out, so no hybrid key exchange | [gateway/internal/tlsconf/tlsconf.go:26](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L26) |
 | `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [ledger/src/main/resources/application.properties:6](../corpus/calibration/ledger/src/main/resources/application.properties#L6) |
 | `rsa` | Rust | RSA PKCS #1 v1.5 encryption | [device-agent/agent/src/crypto.rs:19](../corpus/calibration/device-agent/agent/src/crypto.rs#L19) |
-| `rsa` | C and C++ | RSA key generation | [device-agent/src/tls.c:47](../corpus/calibration/device-agent/src/tls.c#L47) |
 | `rsa` | Configuration | RSA key generation | [edge/terraform/main.tf:23](../corpus/calibration/edge/terraform/main.tf#L23) |
-| `rsa` | Go | RSA key transport | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
-| `rsa` | Configuration | a suite with RSA key transport | [ledger/src/main/resources/application.properties:7](../corpus/calibration/ledger/src/main/resources/application.properties#L7) |
 | `tls-legacy-version` | Configuration | TLS 1.0 as the minimum | [device-agent/config/agent.toml:4](../corpus/calibration/device-agent/config/agent.toml#L4) |
 | `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:6](../corpus/calibration/edge/terraform/main.tf#L6) |
-| `weak-cipher` | Go | Triple DES cipher suite | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
-| `weak-hash` | C and C++ | SHA-1 in a signature | [device-agent/src/tls.c:42](../corpus/calibration/device-agent/src/tls.c#L42) |
-| `weak-hash` | Java | SHA-1 in a signature | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:28](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L28) |
 
 #### Reported as a problem, and not one (5)
 
