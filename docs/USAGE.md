@@ -145,9 +145,11 @@ when some are left out that way, the run says so on stderr. They are still in
 
 A file is a test file when a directory in its path is `test`, `tests`, `spec`,
 `specs`, `__tests__`, `testdata`, `fixtures` or `__fixtures__`, or its name
-starts with `test_`, contains `.test.` or `.spec.`, ends with `_test` or
-`_spec` before the extension, or its stem ends with `Test` or `Tests`. Secrets
-and fixed keys found in test code (test paths and `#[cfg(test)]` items) keep
+starts with `test_`, contains `.test.` or `.spec.`, ends with `_test`,
+`_tests` or `_spec` before the extension, or its stem ends with `Test` or
+`Tests`. In a Rust file, the item after `#[cfg(test)]` or
+`#[cfg(all(test, ...))]` is test code too. Secrets
+and fixed keys found in test code (test paths and these items) keep
 their rule id but are reported in the category `secret-in-test` with **low**
 severity. Whole-file heuristics skip test code.
 

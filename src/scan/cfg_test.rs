@@ -2,21 +2,77 @@
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
 //! Rust test code inside production files: the item after `#[cfg(test)]`
-//! (usually `mod tests { ... }`) is test code, whatever the file path.
+//! (usually `mod tests { ... }`) is test code, whatever the file path. So is
+//! the item after `#[cfg(all(test, ...))]`: every condition of `all` must
+//! hold, and one of them is `test`.
 //!
 //! The extent of the item is found by counting braces outside comments,
 //! string, raw-string and character literals. This is a lexer, not a parser:
 //! macros that build braces from tokens can confuse it, in which case the
 //! item ends early or at the end of the file.
 
-/// 1-based inclusive line ranges of `#[cfg(test)]` items, in order.
+/// The rest of the line after an attribute that compiles its item only for
+/// tests: `#[cfg(test)]`, or `#[cfg(all(...))]` with `test` as one of its
+/// conditions. `any(test, ...)` and `not(test)` are not such attributes.
+fn after_test_only(line: &str) -> Option<&str> {
+    let predicate_on = line.strip_prefix("#[cfg(")?;
+    // The parenthesis that closes `cfg(`.
+    let mut depth = 1usize;
+    let mut end = None;
+    for (i, c) in predicate_on.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let end = end?;
+    let rest = predicate_on[end + 1..].strip_prefix(']')?;
+    let predicate = predicate_on[..end].trim();
+    let test_only = predicate == "test"
+        || predicate
+            .strip_prefix("all(")
+            .and_then(|p| p.strip_suffix(')'))
+            .is_some_and(|conditions| top_level(conditions).any(|c| c.trim() == "test"));
+    test_only.then_some(rest)
+}
+
+/// The conditions of a predicate, split at the commas outside parentheses
+/// and strings.
+fn top_level(conditions: &str) -> impl Iterator<Item = &str> {
+    let (mut depth, mut quoted, mut start) = (0usize, false, 0usize);
+    let mut out = Vec::new();
+    for (i, c) in conditions.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth = depth.saturating_sub(1),
+            ',' if !quoted && depth == 0 => {
+                out.push(&conditions[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&conditions[start..]);
+    out.into_iter()
+}
+
+/// 1-based inclusive line ranges of the items compiled only for tests
+/// (`#[cfg(test)]`, `#[cfg(all(test, ...))]`), in order.
 pub fn test_line_ranges(text: &str) -> Vec<(usize, usize)> {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < lines.len() {
         let trimmed = lines[i].trim_start();
-        let Some(rest) = trimmed.strip_prefix("#[cfg(test)]") else {
+        let Some(rest) = after_test_only(trimmed) else {
             i += 1;
             continue;
         };
@@ -186,6 +242,30 @@ fn char_literal_len(ch: &[char], k: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_with_test_is_test_only() {
+        for attribute in [
+            "#[cfg(all(test, feature = \"std\"))]",
+            "#[cfg(all(feature = \"std\", test))]",
+            "#[cfg(all(test, any(unix, windows)))]",
+        ] {
+            let src = format!(
+                "fn real() {{}}\n{attribute}\nmod tests {{\n    fn t() {{}}\n}}\nfn after() {{}}\n"
+            );
+            assert_eq!(test_line_ranges(&src), [(2, 5)], "{attribute}");
+        }
+        for attribute in [
+            "#[cfg(any(test, feature = \"testing\"))]",
+            "#[cfg(not(test))]",
+            "#[cfg(all(not(test), feature = \"std\"))]",
+            "#[cfg(all(feature = \"test\", unix))]",
+            "#[cfg(feature = \"std\")]",
+        ] {
+            let src = format!("{attribute}\nmod m {{\n    fn t() {{}}\n}}\n");
+            assert!(test_line_ranges(&src).is_empty(), "{attribute}");
+        }
+    }
 
     #[test]
     fn module_after_attribute() {
