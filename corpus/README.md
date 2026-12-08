@@ -32,6 +32,7 @@ files a project would have.
 | `ledger` | Java ledger: digests, ciphers, keys, TLS client, application properties |
 | `device-agent` | Device agent in C and Rust: TLS client, keys, digests, settings in TOML |
 | `edge` | Infrastructure: nginx, Apache httpd, HAProxy, OpenSSH, OpenSSL, a provisioning script, containers, Terraform, public keys |
+| `key-tools` | Key handling in eight languages (Java, Kotlin, Go, Rust, Python, TypeScript, C#, C): keys, IVs, nonces and salts written in the source, next to tables, public keys and random buffers |
 
 `calibration` is the set that detection may be adjusted against: when the
 scanner is wrong about one of its lines, the rule can be corrected. Its score

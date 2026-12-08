@@ -86,6 +86,30 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Keys written in the source are found in the shapes that code has them.
+  A new project of the `calibration` set, `key-tools`, has them in eight
+  languages; the scanner found 2 of its 22. See "Keys written in the
+  source" in `docs/USAGE.md`.
+  - A value that goes on over the next lines is read whole and reported
+    where it starts: the bytes of a key in a list that a formatter wraps,
+    hexadecimal text on the line after the call that decodes it, a list
+    whose brace is on its own line. The evidence stops at the name.
+  - `hardcoded-key-bytes`: a byte with a cast, a conversion or a suffix
+    (`(byte) 0x9c`, `0x9c.toByte()`, `0x9cu8`); numbers in decimal inside
+    what opens a list of bytes (`new byte[] {12, -87, ...}`); a text turned
+    into bytes (`b"..."`, `[]byte("...")`, `"...".getBytes()`,
+    `Encoding.UTF8.GetBytes("...")`, `Buffer.from("...")`, an array of
+    characters in C); `b"\x00" * 16`. Twelve bytes are enough, the length
+    of the nonce of AES-GCM (it was sixteen).
+  - Names in PascalCase are names of keys too (`SigningKey`, `MasterKey`).
+    A public key named after its algorithm (`kEd25519PublicKey`) and a
+    table (`key_table`) are not.
+  - `pqc-blocked-by-config`: a list of groups of Go's `crypto/tls` that
+    opens at the end of a line is read with the lines after it, so a
+    hybrid group on one of them counts.
+  - The two rules about keys run their pattern only on a line that has one
+    of the words of a key name. The scan is 2% to 3% faster on the trees
+    measured.
 - Names of the Go and Rust APIs that the patterns did not know. On the
   `calibration` set of the corpus four problems were missed for this reason.
   - `rsa`: the encryption paddings of the Rust `rsa` crate

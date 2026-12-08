@@ -188,6 +188,7 @@ fn language(path: &str) -> &'static str {
         "kt" | "kts" => "Kotlin",
         "php" => "PHP",
         "c" | "h" | "cc" | "cpp" => "C and C++",
+        "cs" => "C#",
         "rs" => "Rust",
         "sh" | "bash" => "Shell",
         "pub" | "jwks" | "jwk" | "pem" | "crt" | "cer" | "key" | "csr" => "Key files",

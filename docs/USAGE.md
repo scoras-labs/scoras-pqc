@@ -790,6 +790,57 @@ In code, the calls that set the highest version are read
 These are patterns on one line. A list written over several lines, and
 infrastructure described in a programming language, are not read.
 
+### Keys written in the source
+
+`hardcoded-key-or-nonce` and `hardcoded-key-bytes` report a key, an IV, a
+nonce, a salt or a seed whose value is in the file. The value is never
+shown.
+
+| Written as | Reported |
+|---|---|
+| Hexadecimal text of 32 digits or more | `KEY = "9f1c..."`, `bytes.fromhex("9f1c...")`, `Buffer.from("9f1c...", "hex")`, `hex!("9f1c...")` |
+| A list of twelve bytes or more | `{0x9c, 0x41, ...}`, `[]byte{0x9c, ...}`, `byteArrayOf(0x9c.toByte(), ...)`, `{(byte) 0x9c, ...}`, `b"\x9c\x41..."` |
+| Numbers in decimal, in what opens a list of bytes | `new byte[] {12, -87, ...}`, `bytes([12, 169, ...])`, `new Uint8Array([12, 169, ...])` |
+| One byte repeated | `[0x42; 32]`, `bytes([0x00]) * 16`, `b"\x00" * 16` |
+| A text of sixteen characters or more turned into bytes | `b"..."`, `[]byte("...")`, `"...".getBytes()`, `"...".toByteArray()`, `Encoding.UTF8.GetBytes("...")`, `Buffer.from("...")`, `unsigned char iv[16] = "..."` |
+
+The name decides: it must have a word for key material (`key`, `iv`,
+`nonce`, `secret`, `seed`, `salt`) as one of its words, in snake_case,
+camelCase or PascalCase (`MASTER_KEY`, `fixedIv`, `SigningKey`). A name
+that says something else is not reported: a public key
+(`update_public_key`), a table (`key_table`), the key of a lookup
+(`cache_key`), a fact about a key (`KEY_LENGTH`, `key_id`), the credential
+of a service (`api_key`, which `hardcoded-secret` reports).
+
+A value that goes on over the next lines is read whole, up to 64 lines,
+and reported on the line where it starts: a list that a formatter wraps,
+with one row or one byte on each line, a call with its argument on the
+next line, a list whose brace is on a line of its own.
+
+```c
+static const uint8_t hmac_key[32] = {
+    0x9c, 0x41, 0xe2, 0x07, 0x5b, 0xd8, 0x33, 0x6a,
+    ...
+};
+```
+
+Not reported:
+
+- a buffer that the generator fills: `new byte[32]`, `make([]byte, 12)`,
+  `[0u8; 16]`, `os.urandom(32)`;
+- a list of numbers that nothing says are bytes (`keyCodes = [37, 38, ...]`);
+- a text with `:`, `%`, `{` or `/` in it, which is the name of an entry or a
+  format rather than a key (`b"users:%d:profile"`);
+- in a test, the severity is low (see [Test paths](#test-paths)).
+
+Known-answer vectors of a cryptographic library are keys written in its
+source, and they are reported: suppress the file or the line when that is
+what they are.
+
+The list of groups of Go's `crypto/tls` is read over several lines in the
+same way: `CurvePreferences: []tls.CurveID{` with a hybrid group on one of
+the next lines is not `pqc-blocked-by-config`.
+
 ### Secrets
 
 `hardcoded-secret` and `secret-in-config` report a password, a token or an

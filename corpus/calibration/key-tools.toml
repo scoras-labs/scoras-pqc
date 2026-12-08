@@ -1,0 +1,96 @@
+description = "Key handling in eight languages: keys, IVs, nonces and salts written in the source in the shapes formatters give them, next to tables, public keys and random buffers."
+
+[[file]]
+path = "java/src/main/java/com/example/keytools/ExportKeys.java"
+labels = [
+  { at = 'static final int KEY_LENGTH = 32;', rule = "hardcoded-key-bytes", verdict = "none", why = "a length" },
+  { at = 'byte[] EXPORT_KEY = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines, with casts" },
+  { at = 'byte[] FIXED_IV = new byte[] {', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed initialization vector, in decimal" },
+  { at = 'byte[] ARCHIVE_KEY = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text turned into the bytes of the key" },
+  { at = 'int[] KEY_COLUMN_ORDER = {', rule = "hardcoded-key-bytes", verdict = "none", why = "a table of positions" },
+  { at = 'byte[] sessionKey = new byte[KEY_LENGTH];', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/com/example/keytools/TokenKeys.kt"
+labels = [
+  { at = 'private val signingKey = byteArrayOf(', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines, with conversions" },
+  { at = 'private val wrappingKey = ', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source, in hexadecimal" },
+  { at = 'private val cookieKey = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text turned into the bytes of the key" },
+  { at = 'private val keyAliases = listOf(', rule = "hardcoded-key-bytes", verdict = "none", why = "names of keys" },
+  { at = 'val iv = ByteArray(12)', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+]
+
+[[file]]
+path = "go/keys.go"
+labels = [
+  { at = 'var masterKey = []byte{', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines" },
+  { at = 'var legacyKey = []byte(', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text turned into the bytes of the key" },
+  { at = 'var recordNonce = [12]byte{', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of twelve bytes that never changes" },
+  { at = 'var keyKinds = []string{', rule = "hardcoded-key-bytes", verdict = "none", why = "names of kinds of key" },
+  { at = 'nonce := make([]byte, 12)', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+  { at = 'sessionKey := make([]byte, 32)', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+]
+
+[[file]]
+path = "go/keys_test.go"
+labels = [
+  { at = 'var vectorKey = []byte{', rule = "hardcoded-key-bytes", verdict = "either", why = "a key of a test" },
+]
+
+[[file]]
+path = "rust/src/keys.rs"
+labels = [
+  { at = 'const MASTER_KEY: [u8; 32] = [', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines" },
+  { at = 'static FIXED_NONCE: &[u8; 12] = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of twelve bytes that never changes" },
+  { at = 'const PACKAGE_KEY: &[u8; 16] = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a literal of bytes as the key" },
+  { at = 'const RELEASE_PUBLIC_KEY: [u8; 32] = [', rule = "hardcoded-key-bytes", verdict = "none", why = "a public key" },
+  { at = 'const KEY_ORDER: [usize; 16] = [', rule = "hardcoded-key-bytes", verdict = "none", why = "a table of positions" },
+  { at = 'let mut salt = [0u8; 16];', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+]
+
+[[file]]
+path = "python/keytools/keys.py"
+labels = [
+  { at = 'KEY_SIZE = 32', rule = "hardcoded-key-bytes", verdict = "none", why = "a length" },
+  { at = 'SIGNING_KEY = bytes.fromhex(', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source, in hexadecimal on the next line" },
+  { at = 'AES_KEY = bytes(', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, one byte on each line" },
+  { at = 'STATIC_IV = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "initialization vector of zeros" },
+  { at = 'BACKUP_KEY = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a literal of bytes as the key" },
+  { at = 'KEY_NAMES = [', rule = "hardcoded-key-bytes", verdict = "none", why = "names of keys" },
+  { at = 'iv = os.urandom(16)', rule = "hardcoded-key-bytes", verdict = "none", why = "from the generator of the system" },
+]
+
+[[file]]
+path = "typescript/src/keys.ts"
+labels = [
+  { at = 'const encryptionKey = Buffer.from(', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "key written in the source, in hexadecimal on the next line" },
+  { at = 'const fixedIv = new Uint8Array([', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed initialization vector, over several lines" },
+  { at = 'const cookieSecret = Buffer.from(', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text turned into the bytes of the key" },
+  { at = 'export const keyCodes = [', rule = "hardcoded-key-bytes", verdict = "none", why = "codes of the keys of a keyboard" },
+  { at = 'const iv = new Uint8Array(12);', rule = "hardcoded-key-bytes", verdict = "none", why = "a buffer that the generator fills" },
+]
+
+[[file]]
+path = "csharp/Keys.cs"
+labels = [
+  { at = 'byte[] SigningKey = new byte[]', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, the list opens on the next line" },
+  { at = 'byte[] Salt = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "one salt for every password" },
+  { at = 'byte[] StorageKey = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text turned into the bytes of the key" },
+  { at = 'string[] KeyNames =', rule = "hardcoded-key-bytes", verdict = "none", why = "names of keys" },
+]
+
+[[file]]
+path = "c/keys.c"
+labels = [
+  { at = 'uint8_t hmac_key[32] = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, from the line of the name on" },
+  { at = 'unsigned char storage_iv[16] = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed initialization vector, as an array of characters" },
+  { at = 'uint8_t update_public_key[32] = {', rule = "hardcoded-key-bytes", verdict = "none", why = "a public key" },
+  { at = 'uint8_t key_schedule_shift[16] = {', rule = "hardcoded-key-bytes", verdict = "none", why = "a table of shifts" },
+]
+
+[[file]]
+path = "c/tests/test_keys.c"
+labels = [
+  { at = 'uint8_t expected_key[16] = {', rule = "hardcoded-key-bytes", verdict = "either", why = "a key of a test" },
+]

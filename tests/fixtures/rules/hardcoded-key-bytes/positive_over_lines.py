@@ -1,0 +1,22 @@
+"""Key of the report archive."""
+
+AES_KEY = bytes(
+    [
+        0xFD,
+        0xCF,
+        0x27,
+        0xDC,
+        0x02,
+        0x38,
+        0x10,
+        0xC0,
+        0x40,
+        0x13,
+        0x85,
+        0x82,
+        0x59,
+        0x2C,
+        0x23,
+        0x17,
+    ]
+)
