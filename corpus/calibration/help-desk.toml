@@ -1,0 +1,185 @@
+description = "A help desk: session tokens, reset codes and invitation codes drawn from the general-purpose generator of each language, next to the same values drawn from the secure one and to the general-purpose generator where nothing is secret; and the notes of a ticket encrypted block by block, next to an authenticated mode, in twelve languages."
+
+[[file]]
+path = "python/desk/tokens.py"
+labels = [
+  { at = 'return "".join(random.choice(ALPHABET) for _ in range(32))', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'return str(random.randint(100000, 999999))', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'return "%032x" % random.getrandbits(128)', rule = "weak-randomness", verdict = "problem", why = "a key of the API from the general-purpose generator" },
+  { at = 'return "".join(random.choices(ALPHABET, k=length))', rule = "weak-randomness", verdict = "problem", why = "a password from the general-purpose generator" },
+  { at = 'return secrets.token_urlsafe(32)', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return "".join(secrets.choice(string.digits) for _ in range(6))', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return "".join(random.SystemRandom().choice(ALPHABET) for _ in range(32))', rule = "weak-randomness", verdict = "none", why = "the generator of the system" },
+  { at = 'return min(30.0, 2 ** attempt) * random.uniform(0.5, 1.5)', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'return random.choice(agents)', rule = "weak-randomness", verdict = "none", why = "picks one of a list, not a secret" },
+  { at = 'return random.sample(tickets, k=min(20, len(tickets)))', rule = "weak-randomness", verdict = "none", why = "a sample for a survey, not a secret" },
+]
+
+[[file]]
+path = "python/desk/records.py"
+labels = [
+  { at = 'cipher = AES.new(key, AES.MODE_ECB)', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'encryptor = Cipher(algorithms.AES(key), modes.ECB()).encryptor()', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = '# The ECB of a ticket is its event control block: who waits for its next event.', rule = "ecb-mode", verdict = "none", why = "a comment, about an event control block" },
+  { at = 'def ecb_waiters(blocks: dict, ticket: str) -> list:', rule = "ecb-mode", verdict = "none", why = "an event control block" },
+  { at = 'return blocks["ecb"][ticket]', rule = "ecb-mode", verdict = "none", why = "an event control block" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/desk/Tokens.java"
+labels = [
+  { at = 'Random random = new Random();', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'return String.format("%06d", (int) (Math.random() * 1_000_000));', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'return ThreadLocalRandom.current().nextLong();', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'private static final SecureRandom SECURE = new SecureRandom();', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'SECURE.nextBytes(raw);', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return (1L << attempt) * 100 + ThreadLocalRandom.current().nextInt(250);', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'return agents.get(new Random().nextInt(agents.size()));', rule = "weak-randomness", verdict = "none", why = "picks one of a list, not a secret" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/desk/Records.java"
+labels = [
+  { at = 'Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'Cipher cipher = Cipher.getInstance("AES");', rule = "ecb-mode", verdict = "problem", why = "no mode is named, and the default of the platform is ECB" },
+  { at = 'Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+  { at = 'if (mode.equalsIgnoreCase("ECB")) {', rule = "ecb-mode", verdict = "none", why = "a comparison that refuses the mode" },
+  { at = 'throw new IllegalArgumentException("ECB is not accepted: it shows which blocks repeat");', rule = "ecb-mode", verdict = "none", why = "the text of an error" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/desk/Desk.kt"
+labels = [
+  { at = 'fun inviteCode(): String = (1..8).map { ALPHABET[Random.nextInt(ALPHABET.length)] }.joinToString("")', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'val secure = SecureRandom()', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'fun <T> shuffledQueue(tickets: List<T>): List<T> = tickets.shuffled(Random(42))', rule = "weak-randomness", verdict = "none", why = "the order of a queue, not a secret" },
+  { at = 'val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'val cipher = Cipher.getInstance("AES/GCM/NoPadding")', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+]
+
+[[file]]
+path = "typescript/src/tokens.ts"
+labels = [
+  { at = 'return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'return String(Math.floor(100000 + Math.random() * 900000));', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'return randomBytes(24).toString("base64url");', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return randomUUID();', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return Math.min(30_000, 2 ** attempt * 100) * (0.5 + Math.random());', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'return COLORS[Math.floor(Math.random() * COLORS.length)];', rule = "weak-randomness", verdict = "none", why = "a colour, not a secret" },
+]
+
+[[file]]
+path = "typescript/src/records.ts"
+labels = [
+  { at = 'const cipher = createCipheriv("aes-256-ecb", key, null);', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'const cipher = createCipheriv("aes-256-gcm", key, iv);', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+]
+
+[[file]]
+path = "ruby/lib/desk/tokens.rb"
+labels = [
+  { at = 'Array.new(32) { ALPHABET[rand(ALPHABET.size)] }.join', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'format("%06d", Random.new.rand(1_000_000))', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'SecureRandom.urlsafe_base64(24)', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'format("%06d", SecureRandom.random_number(1_000_000))', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = '[30.0, 2**attempt].min * (0.5 + rand)', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'agents[rand(agents.size)]', rule = "weak-randomness", verdict = "none", why = "picks one of a list, not a secret" },
+]
+
+[[file]]
+path = "ruby/lib/desk/records.rb"
+labels = [
+  { at = 'cipher = OpenSSL::Cipher.new("aes-256-ecb")', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'cipher = OpenSSL::Cipher.new("aes-256-gcm")', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+]
+
+[[file]]
+path = "csharp/Tokens.cs"
+labels = [
+  { at = 'var random = new Random();', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'public static string ResetCode() => Random.Shared.Next(100000, 1000000).ToString();', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'public static string NewSessionToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'public static int NewResetCode() => RandomNumberGenerator.GetInt32(100000, 1000000);', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt) + Random.Shared.Next(250));', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+]
+
+[[file]]
+path = "csharp/Records.cs"
+labels = [
+  { at = 'aes.Mode = CipherMode.ECB;', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'return aes.EncryptEcb(note, PaddingMode.PKCS7);', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'using var aes = new AesGcm(key, 16);', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+]
+
+[[file]]
+path = "rust/src/tokens.rs"
+labels = [
+  { at = 'let mut rng = SmallRng::from_entropy();', rule = "weak-randomness", verdict = "problem", why = "a token from a generator that is fast and not secure" },
+  { at = 'let mut rng = StdRng::seed_from_u64(now);', rule = "weak-randomness", verdict = "problem", why = "a code from a generator seeded with the time" },
+  { at = 'OsRng.fill_bytes(&mut raw);', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'Duration::from_millis(100 * 2u64.pow(attempt) + fastrand::u64(0..250))', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'use rand::{Rng, RngCore, SeedableRng, rngs::SmallRng};', rule = "weak-randomness", verdict = "none", why = "an import" },
+  { at = 'let mut seed = SmallRng::seed_from_u64(7);', rule = "weak-randomness", verdict = "none", why = "a generator with a fixed seed for a demonstration, not a secret" },
+]
+
+[[file]]
+path = "rust/src/records.rs"
+labels = [
+  { at = 'type EcbEnc = ecb::Encryptor<Aes256>;', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'EcbEnc::new(key.into()).encrypt_padded_vec_mut::<Pkcs7>(note)', rule = "ecb-mode", verdict = "either", why = "the use of the type reported above" },
+  { at = 'cipher.encrypt_block(block);', rule = "ecb-mode", verdict = "problem", why = "each block alone, which is ECB" },
+  { at = 'Aes256::new(key.into()).encrypt_blocks(blocks);', rule = "ecb-mode", verdict = "problem", why = "each block alone, which is ECB" },
+  { at = 'cipher.encrypt_block(&mut zeros);', rule = "ecb-mode", verdict = "none", why = "one block, the check value of a key" },
+]
+
+[[file]]
+path = "go/records.go"
+labels = [
+  { at = 'block.Encrypt(out[start:], padded[start:])', rule = "ecb-mode", verdict = "problem", why = "each block alone, which is ECB" },
+  { at = 'block.Encrypt(dst, src[:size])', rule = "ecb-mode", verdict = "problem", why = "each block alone, which is ECB" },
+  { at = 'block.Encrypt(last, mixed)', rule = "ecb-mode", verdict = "none", why = "the blocks are chained, which is not ECB" },
+]
+
+[[file]]
+path = "swift/Sources/Desk/Tokens.swift"
+labels = [
+  { at = 'srand48(Int(Date().timeIntervalSince1970))', rule = "weak-randomness", verdict = "either", why = "the seed of the generator reported below" },
+  { at = 'return (0..<32).map { _ in String(alphabet[Int(drand48() * Double(alphabet.count))]) }.joined()', rule = "weak-randomness", verdict = "problem", why = "a token from a generator seeded with the time" },
+  { at = 'String(format: "%06d", Int(arc4random_uniform(1_000_000)))', rule = "weak-randomness", verdict = "none", why = "the generator of the system" },
+  { at = '_ = SecRandomCopyBytes(kSecRandomDefault, raw.count, &raw)', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'agents.randomElement()', rule = "weak-randomness", verdict = "none", why = "picks one of a list, not a secret" },
+  { at = 'CCOptions(kCCOptionECBMode | kCCOptionPKCS7Padding),', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+]
+
+[[file]]
+path = "php/src/Tokens.php"
+labels = [
+  { at = "return bin2hex(pack('N4', mt_rand(), mt_rand(), mt_rand(), mt_rand()));", rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'return (string) rand(100000, 999999);', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'return substr(str_shuffle(self::ALPHABET), 0, 8);', rule = "weak-randomness", verdict = "problem", why = "a code shuffled by the general-purpose generator" },
+  { at = "return uniqid('key_', true);", rule = "weak-randomness", verdict = "problem", why = "a key of the API made from the clock" },
+  { at = 'return bin2hex(random_bytes(24));', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return (string) random_int(100000, 999999);', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'return min(30000, 100 * 2 ** $attempt) + mt_rand(0, 250);', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+]
+
+[[file]]
+path = "dart/lib/desk.dart"
+labels = [
+  { at = 'final random = Random();', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'final random = Random.secure();', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'Duration retryDelay(int attempt) => Duration(milliseconds: 100 * (1 << attempt) + Random().nextInt(250));', rule = "weak-randomness", verdict = "none", why = "a delay, not a secret" },
+  { at = 'String sealV1(Key key, String note) => Encrypter(AES(key, mode: AESMode.ecb)).encrypt(note).base64;', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+  { at = 'String seal(Key key, IV iv, String note) => Encrypter(AES(key, mode: AESMode.gcm)).encrypt(note, iv: iv).base64;', rule = "ecb-mode", verdict = "none", why = "an authenticated mode" },
+]
+
+[[file]]
+path = "scala/src/main/scala/org/example/desk/Desk.scala"
+labels = [
+  { at = 'def sessionToken(): String = Random.alphanumeric.take(32).mkString', rule = "weak-randomness", verdict = "problem", why = "a token from the general-purpose generator" },
+  { at = 'def resetCode(): String = f"${Random.nextInt(1000000)}%06d"', rule = "weak-randomness", verdict = "problem", why = "a code that signs a person in, from the general-purpose generator" },
+  { at = 'private val secure = new SecureRandom()', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'secure.nextBytes(raw)', rule = "weak-randomness", verdict = "none", why = "the secure generator" },
+  { at = 'def pickAgent[T](agents: Seq[T]): T = agents(Random.nextInt(agents.size))', rule = "weak-randomness", verdict = "none", why = "picks one of a list, not a secret" },
+  { at = 'val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")', rule = "ecb-mode", verdict = "problem", why = "ECB: equal blocks of the note give equal blocks of ciphertext" },
+]

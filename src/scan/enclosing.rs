@@ -219,6 +219,28 @@ pub(crate) fn function_around<'a>(rel: &str, lines: &[&'a str], n: usize) -> Opt
     Some(Function { name, first, last })
 }
 
+// A function whose body is an expression on the line of its header, with a
+// `;` after it: `public static string Code() => Draw().ToString();`.
+header!(
+    EXPRESSION,
+    r"^\s*(?:[\w<>\[\],.?@]+\s+)+(\w+)\s*(?:<[^>]*>)?\s*\([^()]*\)\s*=>"
+);
+
+/// The name of the function that line `n` (1-based) is in, or that it is
+/// the whole of: `fun inviteCode(): String = ...`,
+/// `def resetCode(): String = ...`, `string Code() => ...;`.
+pub(crate) fn function_at<'a>(rel: &str, lines: &[&'a str], n: usize) -> Option<&'a str> {
+    let (headers, sections) = headers(rel)?;
+    if sections {
+        return None;
+    }
+    let line = lines.get(n.checked_sub(1)?)?;
+    headers
+        .name(line)
+        .or_else(|| Headers(&EXPRESSION).name(line))
+        .or_else(|| function(lines, n, &headers))
+}
+
 /// The name of the function that line `n` (1-based) of the file is in,
 /// when the language of the file has functions and the layout says which.
 pub(crate) fn function_of<'a>(rel: &str, lines: &[&'a str], n: usize) -> Option<&'a str> {
@@ -336,6 +358,29 @@ mod tests {
         assert_eq!(name_of("a.php", php, 3).as_deref(), Some("cacheKey"));
         let kt = "class A {\n    fun fileChecksum(b: ByteArray): ByteArray {\n        return md.digest(b)\n    }\n}\n";
         assert_eq!(name_of("a.kt", kt, 3).as_deref(), Some("fileChecksum"));
+    }
+
+    #[test]
+    fn a_function_on_one_line() {
+        let at = |rel: &str, text: &str, n: usize| {
+            let lines: Vec<&str> = text.lines().collect();
+            function_at(rel, &lines, n).map(str::to_string)
+        };
+        let kt = "fun inviteCode(): String = (1..8).map { draw() }.joinToString(\"\")\n";
+        assert_eq!(at("a.kt", kt, 1).as_deref(), Some("inviteCode"));
+        let scala = "object Desk {\n  def resetCode(): String = draw().toString\n}\n";
+        assert_eq!(at("a.scala", scala, 2).as_deref(), Some("resetCode"));
+        let cs = "class Tokens\n{\n    public static string ResetCode() => Draw().ToString();\n}\n";
+        assert_eq!(at("Tokens.cs", cs, 3).as_deref(), Some("ResetCode"));
+        let dart = "Duration retryDelay(int attempt) => Duration(milliseconds: draw());\n";
+        assert_eq!(at("a.dart", dart, 1).as_deref(), Some("retryDelay"));
+        // A line of a body is in the function above it.
+        let java =
+            "class K {\n    static String newResetCode() {\n        return draw();\n    }\n}\n";
+        assert_eq!(at("K.java", java, 3).as_deref(), Some("newResetCode"));
+        // A function kept in a variable is not a function with a name.
+        let field = "class K\n{\n    Func<int> draw = () => 4;\n}\n";
+        assert_eq!(at("K.cs", field, 3), None);
     }
 
     #[test]

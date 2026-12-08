@@ -143,16 +143,82 @@ const KEY_NAME: &str = concat!(
     r")",
 );
 
+/// A generator that is not cryptographic by its name alone, wherever the
+/// name stands: the default generators of the JVM languages and of C#
+/// (`ThreadLocalRandom`, Kotlin's and Scala's `Random.nextInt`,
+/// `Random.Shared`), a helper built on them (`RandomStringUtils`), the
+/// fast generators of Rust (`SmallRng`, `fastrand::`) and any generator
+/// seeded with a number (`StdRng::seed_from_u64(now)`).
+const NON_CRYPTO_RNG_NAME: &str = concat!(
+    r"(?-i:\bThreadLocalRandom\b|\bSplittableRandom\b|\bRandomStringUtils\b",
+    r"|\bRandom\.(?:next[A-Z]\w*|Next\w*|alphanumeric|Shared|Default|new\.rand|rand)\b",
+    r"|\bSmallRng\b|Rng::seed_from_u64\b|\bfastrand::)",
+);
+
+/// Plain words, one of which is on every line that [`NON_CRYPTO_RNG`]
+/// matches: the gate of `weak-randomness`, and the first look at a file.
+const NON_CRYPTO_RNG_GATE: &str = "(?i)rand|rng|str_shuffle|uniqid|lcg_value";
+
+/// [`NON_CRYPTO_RNG_GATE`], for the whole of a file.
+pub(crate) static NON_CRYPTO_RNG_HINT: LazyLock<Regex> = LazyLock::new(|| re(NON_CRYPTO_RNG_GATE));
+
 /// A call to a generator that is not cryptographic. For a pattern that
 /// starts with `(?i)`.
 const NON_CRYPTO_RNG: &str = concat!(
     r"(?:\brandom\.(?:random|randint|randrange|choice|choices|getrandbits|sample)\b|\bMath\.random\b",
-    r"|\bmt_rand\b|\brand\(\)|\bsrand\(|\brand\.(?:Intn|Int63|Int31|Float64|Seed)\b|new\s+Random\(|\bjava\.util\.Random\b|SHA1PRNG)",
+    r"|\bmt_rand\b|\brand\(\)|\bsrand\(|\brand\.(?:Intn|Int63|Int31|Float64|Seed)\b|new\s+Random\(|\bjava\.util\.Random\b|SHA1PRNG",
+    // A generator made with no `new` (Dart, Kotlin, Scala, Python's
+    // `random.Random()`), the 48-bit generators of C, and `rand` with the
+    // range it draws in (Ruby, PHP).
+    r"|(?-i:\bRandom\(\s*\d*\s*\)|\b[dlm]rand48\(|\bsrand48\(",
+    r"|\brand\(\s*(?-u:[\w$.]+)(?:\(\))?\s*(?:,\s*(?-u:[\w$.]+)\s*)?\)",
+    // PHP: what is shuffled or named by the general-purpose generator or
+    // by the clock.
+    r"|\b(?:str_shuffle|uniqid|lcg_value|array_rand)\()",
+    r"|{NAME})",
 );
 
 /// The calls of [`NON_CRYPTO_RNG`], wherever they are on a line.
 pub(crate) static NON_CRYPTO_RNG_CALL: LazyLock<Regex> =
-    LazyLock::new(|| re(&format!("(?i){NON_CRYPTO_RNG}")));
+    LazyLock::new(|| re(&format!("(?i){}", non_crypto_rng())));
+
+/// [`NON_CRYPTO_RNG`] with the names of [`NON_CRYPTO_RNG_NAME`] in it.
+fn non_crypto_rng() -> String {
+    NON_CRYPTO_RNG.replace("{NAME}", NON_CRYPTO_RNG_NAME)
+}
+
+/// True when what [`NON_CRYPTO_RNG_CALL`] matched is a generator by its
+/// name, with no call needed after it (`ThreadLocalRandom.current()`,
+/// `SmallRng::from_entropy()`).
+pub(crate) fn names_a_generator(matched: &str) -> bool {
+    static NAME: LazyLock<Regex> = LazyLock::new(|| re(NON_CRYPTO_RNG_NAME));
+    NAME.is_match(matched)
+}
+
+/// False for the seed of a generator that is named, which says how the
+/// generator starts and not what is drawn from it: `SeedableRng`,
+/// `let mut seed = SmallRng::seed_from_u64(7)`.
+fn drawn_for_a_secret(c: &Captures<'_>, _line: &str) -> bool {
+    let seed = c
+        .name("word")
+        .is_some_and(|w| w.as_str().eq_ignore_ascii_case("seed"));
+    !(seed && names_a_generator(&c[0]))
+}
+
+/// A block cipher called on blocks, with no mode around it. In Rust, one
+/// block (`cipher.encrypt_block(block)`, group `block`) or several at once
+/// (`cipher.encrypt_blocks(blocks)`, group `many`). In Go, which has no
+/// ECB mode, one block from a slice to another
+/// (`block.Encrypt(dst[i:], src[i:])`): the names of the slices are `dst`
+/// and `src`, and where each block starts is `to` and `of`.
+pub(crate) static BLOCK_ALONE: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"\.(?:en|de)crypt_block(?:_mut)?\(\s*(?:&mut\s+)?\*?(?P<block>\w+)\s*\)",
+        r"|\.(?:en|de)crypt_(?P<many>blocks)(?:_mut)?\(",
+        r"|\.(?:Encrypt|Decrypt)\(\s*(?P<dst>\w+)(?:\[(?P<to>[^:\]\n]*):?[^\]\n]*\])?",
+        r"\s*,\s*(?P<src>\w+)(?:\[(?P<of>[^:\]\n]*):?[^\]\n]*\])?\s*\)",
+    ))
+});
 
 /// Words that say a secret on their own.
 const SECRET: &[&str] = &[
@@ -1899,7 +1965,10 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             // the provider, which is ECB: `Cipher.getInstance("AES")`.
             re: re(concat!(
                 r"(?i)(?:\bECB\b|_ECB\b|\bEcbMode\b|\bECBMode\b",
-                r#"|\bCipher\.getInstance\(\s*"(?:AES|DES|DESede|TripleDES|Blowfish)"\s*[,)])"#,
+                r#"|\bCipher\.getInstance\(\s*"(?:AES|DES|DESede|TripleDES|Blowfish)"\s*[,)]"#,
+                // The mode in the name of a call or of an option:
+                // `aes.EncryptEcb(...)`, `kCCOptionECBMode`.
+                r"|(?-i:\b(?:Try)?(?:Encrypt|Decrypt)Ecb\b|\bkCCOptionECBMode\b))",
             )),
             unless: None,
             scope: Scope::Any,
@@ -2200,15 +2269,16 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         LineRule {
             id: "weak-randomness",
             re: re(&format!(
-                r"(?i)(?:key|token|secret|passw|pwd|nonce|salt|seed|otp|senha|chave|\biv\b)\w*[^\n]{{0,60}}{NON_CRYPTO_RNG}",
+                r"(?i)(?P<word>key|token|secret|passw|pwd|nonce|salt|seed|otp|senha|chave|\biv\b)\w*[^\n]{{0,60}}{}",
+                non_crypto_rng()
             )),
             unless: None,
             scope: Scope::Any,
             redact: false,
             names_algorithm: false,
             classify_usage: false,
-            accept: None,
-            gate: None,
+            accept: Some(drawn_for_a_secret),
+            gate: Some(re(NON_CRYPTO_RNG_GATE)),
         },
         // ------------------------------------------------------------ signals
         LineRule {
@@ -3976,6 +4046,79 @@ mod tests {
                 "nonce := make([]byte, 12); rand.Read(nonce)",
                 "const id = crypto.randomUUID()",
                 "five = random.randint(1, 5)",
+            ],
+        );
+    }
+
+    #[test]
+    fn generators_by_their_language() {
+        check(
+            "weak-randomness",
+            &[
+                // Kotlin and Scala: the default generator, with no `new`.
+                r#"val token = (1..32).map { chars[Random.nextInt(chars.length)] }.joinToString("")"#,
+                "val sessionToken = Random.alphanumeric.take(32).mkString",
+                // Java.
+                "String token = RandomStringUtils.randomAlphanumeric(32);",
+                "long csrfToken = ThreadLocalRandom.current().nextLong();",
+                // C#.
+                "var resetToken = Random.Shared.Next(100000, 1000000);",
+                // Ruby and PHP.
+                "otp = format('%06d', rand(1_000_000))",
+                "salt = Random.new.rand(2**32)",
+                "$token = uniqid('', true);",
+                "$password = substr(str_shuffle($chars), 0, 12);",
+                // Rust.
+                "let token: u64 = SmallRng::from_entropy().gen();",
+                "let nonce = StdRng::seed_from_u64(now).gen::<u64>();",
+                "let api_key = fastrand::u64(..);",
+                // Dart and Swift.
+                "final token = Random().nextInt(1 << 32);",
+                "let otp = Int(drand48() * 1_000_000)",
+            ],
+            &[
+                "val token = SecureRandom().nextInt()",
+                "token = SecureRandom.random_number(1_000_000)",
+                "$token = bin2hex(random_bytes(24));",
+                "let token = OsRng.next_u64();",
+                "final token = Random.secure().nextInt(1 << 32);",
+                // The seed of a generator that is named says how it
+                // starts, not what is drawn from it.
+                "use rand::{Rng, SeedableRng, rngs::SmallRng};",
+                "impl SeedableRng for SmallRng {",
+                "let mut seed = SmallRng::seed_from_u64(7);",
+                // No generator on the line.
+                "let token = brand(name);",
+            ],
+        );
+        assert!(names_a_generator("ThreadLocalRandom"));
+        assert!(names_a_generator("fastrand::"));
+        assert!(!names_a_generator("rand()"));
+        // Every line that the pattern matches has a word of the gate.
+        for line in [
+            "token = random.choice(chars)",
+            "key = SecureRandom.getInstance(\"SHA1PRNG\")",
+            "$token = uniqid();",
+            "$salt = lcg_value();",
+            "let key = StdRng::seed_from_u64(1);",
+        ] {
+            assert!(NON_CRYPTO_RNG_HINT.is_match(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn ecb_in_the_name_of_a_call_or_of_an_option() {
+        check(
+            "ecb-mode",
+            &[
+                "return aes.EncryptEcb(note, PaddingMode.PKCS7);",
+                "aes.TryDecryptEcb(sealed, note, PaddingMode.None, out var written);",
+                "CCOptions(kCCOptionECBMode | kCCOptionPKCS7Padding),",
+            ],
+            &[
+                "return aes.EncryptCbc(note, iv, PaddingMode.PKCS7);",
+                "CCOptions(kCCOptionPKCS7Padding),",
+                "let webcam = devices.first",
             ],
         );
     }

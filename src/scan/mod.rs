@@ -224,7 +224,10 @@ fn weak_randomness_by_function(
     out: &mut Vec<Finding>,
 ) {
     const RULE: &str = "weak-randomness";
-    if c.kind != FileKind::Code || !rules::NON_CRYPTO_RNG_CALL.is_match(text) {
+    if c.kind != FileKind::Code
+        || !rules::NON_CRYPTO_RNG_HINT.is_match(text)
+        || !rules::NON_CRYPTO_RNG_CALL.is_match(text)
+    {
         return;
     }
     let lines: Vec<&str> = text.lines().collect();
@@ -252,17 +255,145 @@ fn weak_randomness_by_function(
         let after = &text[m.end()..];
         let called = m.as_str().ends_with(['(', ')'])
             || after.starts_with('(')
-            || m.as_str().eq_ignore_ascii_case("SHA1PRNG");
+            || m.as_str().eq_ignore_ascii_case("SHA1PRNG")
+            || rules::names_a_generator(m.as_str());
         let compared = after
             .trim_start_matches(['(', ')', ' '])
             .starts_with(['<', '>']);
         if !called || compared {
             continue;
         }
-        if !enclosing::function_of(&c.rel, &lines, n).is_some_and(rules::makes_a_secret) {
+        if !enclosing::function_at(&c.rel, &lines, n).is_some_and(rules::makes_a_secret) {
             continue;
         }
         reported.push(n);
+        let mut f = catalog::expect(RULE).finding(line_evidence(c.kind, line));
+        f.file = Some(c.rel.clone());
+        f.line = Some(n);
+        f.context = Some(if cfg_test::contains(test_lines, n) {
+            Context::Test
+        } else {
+            context
+        });
+        out.push(f);
+    }
+}
+
+/// The most lines on each side of a call that are read as its block.
+const MAX_LINES_OF_A_BLOCK: usize = 8;
+
+/// The lines next to line `i` (0-based) that are in its block: the ones
+/// before and after it that are not indented less.
+fn block_around(lines: &[&str], i: usize) -> std::ops::Range<usize> {
+    let width = |line: &str| line.len() - line.trim_start().len();
+    let level = width(lines[i]);
+    let inside = |line: &str| line.trim().is_empty() || width(line) >= level;
+    let before = lines[..i]
+        .iter()
+        .rev()
+        .take(MAX_LINES_OF_A_BLOCK)
+        .take_while(|line| inside(line))
+        .count();
+    let after = lines[i + 1..]
+        .iter()
+        .take(MAX_LINES_OF_A_BLOCK)
+        .take_while(|line| inside(line))
+        .count();
+    i - before..i + 1 + after
+}
+
+/// True when the line moves a slice on to its next block:
+/// `src = src[size:]`.
+fn moves_on(line: &str, name: &str) -> bool {
+    line.split_once('=')
+        .is_some_and(|(left, right)| mentions(left, name) && right.contains(&format!("{name}[")))
+}
+
+/// `ecb-mode` written by hand: a block cipher called on each block of a
+/// message, with nothing that chains one block to the next.
+///
+/// ```text
+/// for block in blocks.iter_mut() {          // Rust
+///     cipher.encrypt_block(block);
+/// }
+/// cipher.encrypt_blocks(blocks);
+///
+/// block.Encrypt(out[i:], padded[i:])        // Go, which has no ECB mode
+///
+/// block.Encrypt(dst, src[:size])
+/// src = src[size:]
+/// dst = dst[size:]
+/// ```
+///
+/// One block given to the cipher outside a loop is a building block of
+/// something else, and so is a call with an XOR in the lines of its block:
+/// a chained mode, a counter mode or a MAC written by hand. Neither is
+/// reported here.
+fn ecb_by_hand(
+    c: &Candidate,
+    context: Context,
+    test_lines: &[(usize, usize)],
+    text: &str,
+    first: usize,
+    out: &mut Vec<Finding>,
+) {
+    const RULE: &str = "ecb-mode";
+    let go = c.rel.ends_with(".go");
+    let hint = if go {
+        text.contains(".Encrypt(") || text.contains(".Decrypt(")
+    } else {
+        c.rel.ends_with(".rs") && text.contains("crypt_block")
+    };
+    if c.kind != FileKind::Code || !hint {
+        return;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    for (i, line) in lines.iter().enumerate() {
+        if !line.contains("crypt(") && !line.contains("crypt_block")
+            || line.len() > MAX_LINE_BYTES
+            || line.trim_start().starts_with("//")
+        {
+            continue;
+        }
+        let Some(found) = rules::BLOCK_ALONE.captures(line) else {
+            continue;
+        };
+        let block = block_around(&lines, i);
+        let name = |group: &str| found.name(group).map(|m| m.as_str().trim());
+        let each_block_alone = match (name("block"), name("dst"), name("src")) {
+            // Rust: the block that a loop draws, on one of the lines above.
+            (Some(drawn), ..) => {
+                !go && lines[..i].iter().rev().take(3).any(|above| {
+                    above
+                        .trim_start()
+                        .strip_prefix("for ")
+                        .and_then(|rest| rest.split(" in ").next())
+                        .is_some_and(|names| mentions(names, drawn))
+                })
+            }
+            // Go: the same place of two slices, or two slices that move on.
+            (None, Some(dst), Some(src)) => {
+                let same_place = name("to")
+                    .zip(name("of"))
+                    .is_some_and(|(to, of)| to == of && to.contains(|ch: char| ch.is_alphabetic()));
+                let later = &lines[i + 1..block.end];
+                let moves = |name: &str| later.iter().any(|l| moves_on(l, name));
+                go && (same_place || (moves(dst) && moves(src)))
+            }
+            _ => !go && found.name("many").is_some(),
+        };
+        let chained = lines[block]
+            .iter()
+            .any(|l| l.contains('^') || l.to_ascii_lowercase().contains("xor"));
+        let n = i + 1;
+        if !each_block_alone
+            || chained
+            || out[first..]
+                .iter()
+                .any(|f| f.rule == RULE && f.line == Some(n))
+        {
+            continue;
+        }
         let mut f = catalog::expect(RULE).finding(line_evidence(c.kind, line));
         f.file = Some(c.rel.clone());
         f.line = Some(n);
@@ -430,6 +561,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     }
     weak_randomness_by_function(c, context, &test_lines, text, first, out);
     zero_buffers_given_to_a_cipher(c, context, &test_lines, text, first, out);
+    ecb_by_hand(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
     // Minified files (a line the patterns skip) are not parsed: the tree
@@ -1066,6 +1198,64 @@ mod tests {
         // The line that says it is reported once.
         let once = "def reset_code():\n    token = random.getrandbits(128)\n    return token\n";
         assert_eq!(lines("app/c.py", once), [2]);
+    }
+
+    #[test]
+    fn weak_randomness_in_a_function_on_one_line() {
+        let lines = |rel: &str, text: &str| -> Vec<usize> {
+            run(rel, FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "weak-randomness")
+                .map(|f| f.line.unwrap())
+                .collect()
+        };
+        let kt = "fun inviteCode(): String = (1..8).map { ALPHABET[Random.nextInt(ALPHABET.length)] }.joinToString(\"\")\n\nfun <T> shuffledQueue(tickets: List<T>): List<T> = tickets.shuffled(Random(42))\n";
+        assert_eq!(lines("src/Desk.kt", kt), [1]);
+        let cs = "public static class Tokens\n{\n    public static string ResetCode() => Random.Shared.Next(100000, 1000000).ToString();\n\n    public static TimeSpan RetryDelay(int attempt) =>\n        TimeSpan.FromMilliseconds(100 + Random.Shared.Next(250));\n}\n";
+        assert_eq!(lines("src/Tokens.cs", cs), [3]);
+        // A generator by its name, with no call after the name.
+        let rust = "pub fn session_token() -> String {\n    let mut rng = SmallRng::from_entropy();\n    draw(&mut rng)\n}\n\npub fn retry_delay() -> u64 {\n    fastrand::u64(0..250)\n}\n";
+        assert_eq!(lines("src/tokens.rs", rust), [2]);
+        let rb = "def self.reset_code\n  format('%06d', Random.new.rand(1_000_000))\nend\n\ndef self.pick_agent(agents)\n  agents[rand(agents.size)]\nend\n";
+        assert_eq!(lines("lib/tokens.rb", rb), [2]);
+    }
+
+    #[test]
+    fn ecb_written_by_hand() {
+        let lines = |rel: &str, text: &str| -> Vec<usize> {
+            run(rel, FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "ecb-mode")
+                .map(|f| f.line.unwrap())
+                .collect()
+        };
+        let none = Vec::<usize>::new();
+        // Rust: a loop over the blocks, and the blocks together.
+        let each = "pub fn seal(cipher: &Aes256, blocks: &mut [Block]) {\n    for block in blocks.iter_mut() {\n        cipher.encrypt_block(block);\n    }\n}\n";
+        assert_eq!(lines("src/seal.rs", each), [3]);
+        let many = "pub fn seal(cipher: &Aes256, blocks: &mut [Block]) {\n    cipher.encrypt_blocks(blocks);\n}\n";
+        assert_eq!(lines("src/seal.rs", many), [2]);
+        // One block outside a loop is a building block of something else.
+        let one = "pub fn check_value(cipher: &Aes256) -> Block {\n    let mut zeros = Block::default();\n    cipher.encrypt_block(&mut zeros);\n    zeros\n}\n";
+        assert_eq!(lines("src/kcv.rs", one), none);
+        // A chain: each block is mixed with the one before it.
+        let chain = "pub fn seal(cipher: &Aes256, blocks: &mut [Block], iv: &Block) {\n    let mut last = *iv;\n    for block in blocks.iter_mut() {\n        xor(block, &last);\n        cipher.encrypt_block(block);\n        last = *block;\n    }\n}\n";
+        assert_eq!(lines("src/chain.rs", chain), none);
+        // A keystream made from counters.
+        let counters = "pub fn mask(cipher: &Aes256, pads: &mut [Block], note: &mut [u8]) {\n    cipher.encrypt_blocks(pads);\n    for (byte, pad) in note.iter_mut().zip(pads.iter().flatten()) {\n        *byte ^= pad;\n    }\n}\n";
+        assert_eq!(lines("src/mask.rs", counters), none);
+        // Go: the same place of two slices, and two slices that move on.
+        let place = "func seal(block cipher.Block, in []byte) []byte {\n\tout := make([]byte, len(in))\n\tfor i := 0; i < len(in); i += block.BlockSize() {\n\t\tblock.Encrypt(out[i:], in[i:])\n\t}\n\treturn out\n}\n";
+        assert_eq!(lines("seal.go", place), [4]);
+        let moving = "func seal(block cipher.Block, dst, src []byte) {\n\tsize := block.BlockSize()\n\tfor len(src) > 0 {\n\t\tblock.Encrypt(dst, src[:size])\n\t\tsrc = src[size:]\n\t\tdst = dst[size:]\n\t}\n}\n";
+        assert_eq!(lines("seal.go", moving), [4]);
+        // A chain in Go, and one block at a place that is a number.
+        let cbc = "func seal(block cipher.Block, dst, src, iv []byte) {\n\tsize := block.BlockSize()\n\tfor len(src) > 0 {\n\t\tsubtle.XORBytes(dst[:size], src[:size], iv)\n\t\tblock.Encrypt(dst[:size], dst[:size])\n\t\tiv = dst[:size]\n\t\tsrc = src[size:]\n\t\tdst = dst[size:]\n\t}\n}\n";
+        assert_eq!(lines("cbc.go", cbc), none);
+        let single = "func wrap(block cipher.Block, out, in []byte) {\n\tblock.Encrypt(out[0:16], in[0:16])\n}\n";
+        assert_eq!(lines("wrap.go", single), none);
+        // The same calls in another language are not read this way.
+        assert_eq!(lines("seal.py", "block.Encrypt(out[i:], data[i:])\n"), none);
     }
 
     #[test]

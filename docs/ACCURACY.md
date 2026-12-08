@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 11 | 147 | 826 | 416 | 0 | 0 | 100% | 100% | 77 | 0 | 2 |
+| `calibration` | 12 | 165 | 918 | 457 | 0 | 0 | 100% | 100% | 77 | 0 | 3 |
 | `holdout` | 6 | 64 | 390 | 174 | 41 | 12 | 94% | 81% | 26 | 2 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 333 lines labelled as nothing to report, 331 are not reported. 70 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 384 lines labelled as nothing to report, 381 are not reported. 72 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -41,7 +41,7 @@ Of the 333 lines labelled as nothing to report, 331 are not reported. 70 more la
 | `classical-certificate` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecb-mode` | 21 | 0 | 0 | 100% | 100% | 0 | 0 | 1 |
 | `ecdh-dh` | 30 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 24 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -58,35 +58,36 @@ Of the 333 lines labelled as nothing to report, 331 are not reported. 70 more la
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-hash` | 37 | 0 | 0 | 100% | 100% | 54 | 0 | 2 |
-| `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `weak-randomness` | 34 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 26 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
-| C# | 15 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
-| Configuration | 121 | 0 | 0 | 100% | 100% | 20 | 0 | 0 |
-| Go | 44 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
-| Java | 42 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| JavaScript and TypeScript | 42 | 0 | 0 | 100% | 100% | 9 | 0 | 1 |
+| C# | 19 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| Configuration | 131 | 0 | 0 | 100% | 100% | 20 | 0 | 0 |
+| Go | 46 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
+| Java | 47 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| JavaScript and TypeScript | 45 | 0 | 0 | 100% | 100% | 9 | 0 | 1 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| PHP | 11 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Python | 58 | 0 | 0 | 100% | 100% | 16 | 0 | 1 |
-| Rust | 16 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
+| Kotlin | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| PHP | 15 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Python | 64 | 0 | 0 | 100% | 100% | 16 | 0 | 2 |
+| Rust | 21 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
 | Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Listed, with nothing to list (2)
+#### Listed, with nothing to list (3)
 
 The scanner reports the line at `info`; the label says nothing to report.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
+| `ecb-mode` | Python | an event control block | [help-desk/python/desk/records.py:26](../corpus/calibration/help-desk/python/desk/records.py#L26) |
 | `weak-hash` | Python | reads a value, computes nothing | [media-library/python/library/storage.py:30](../corpus/calibration/media-library/python/library/storage.py#L30) |
 | `weak-hash` | JavaScript and TypeScript | the list of what is refused | [media-library/typescript/src/assets.ts:23](../corpus/calibration/media-library/typescript/src/assets.ts#L23) |
 
