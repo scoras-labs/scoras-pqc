@@ -86,6 +86,13 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `fake-pqc`: a comment that makes the claim no longer hides it. A word for
+  a post-quantum operation counted as the call wherever it was written, so
+  `# Post-quantum key encapsulation of the data key` above an RSA-OAEP call
+  was not reported. In a comment that itself says post-quantum or names a
+  post-quantum algorithm, the word is now part of the claim. The
+  cryptographic operation of the file has to be code: a page of
+  documentation written as comments is not reported.
 - Text that names an algorithm, in two places where it was reported. The
   `calibration` set of the corpus now has no false alarm.
   - `weak-cipher`: where the pattern needs a word for a cipher and the

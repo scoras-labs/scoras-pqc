@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 8 | 76 | 436 | 240 | 1 | 0 | 100% | 100% | 23 | 0 | 0 |
+| `calibration` | 8 | 76 | 436 | 241 | 0 | 0 | 100% | 100% | 23 | 0 | 0 |
 | `holdout` | 6 | 64 | 390 | 168 | 47 | 13 | 93% | 78% | 24 | 4 | 2 |
 
 ## The `calibration` set
@@ -44,7 +44,7 @@ Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more la
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdh-dh` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
+| `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 26 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 7 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -73,21 +73,13 @@ Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more la
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 37 | 1 | 0 | 100% | 97% | 5 | 0 | 0 |
+| Python | 38 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
 | Rust | 10 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Shell | 18 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
-
-#### Problems not reported (1)
-
-The label says problem and the scanner reports nothing on the line.
-
-| Rule | Language | The line | Where |
-|---|---|---|---|
-| `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
 
 ## The `holdout` set
 
