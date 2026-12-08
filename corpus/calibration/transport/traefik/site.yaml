@@ -1,0 +1,7 @@
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - X25519MLKEM768
+        - X25519

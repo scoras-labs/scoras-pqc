@@ -644,7 +644,15 @@ mod tests {
             FileKind::Code,
             "KEX_ALGORITHMS = [\"curve25519-sha256\", \"ecdh-sha2-nistp256\"]\n",
         );
-        assert_eq!(rules(&f), [("ecdh-dh", 1, Detection::Pattern)]);
+        // The methods are uses, and a list of them with no hybrid method,
+        // given to a name that says key exchange, rules the hybrid out.
+        assert_eq!(
+            rules(&f),
+            [
+                ("ecdh-dh", 1, Detection::Pattern),
+                ("pqc-blocked-by-config", 1, Detection::Pattern)
+            ]
+        );
         assert_eq!(f[0].severity, Severity::High);
         assert_eq!(f[0].confidence, Confidence::Medium);
         // A JOSE identifier is a parameter wherever it is written.
@@ -999,6 +1007,29 @@ mod tests {
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
+    }
+
+    #[test]
+    fn a_block_list_of_groups_is_read_with_its_key() {
+        let classical = "tls:\n  options:\n    partner:\n      curvePreferences:\n        - CurveP256\n        - CurveP384\n";
+        let f = run("traefik/partner.yaml", FileKind::Config, classical);
+        assert!(
+            f.iter()
+                .any(|f| f.rule == "pqc-blocked-by-config" && f.line == Some(4)),
+            "{:?}",
+            rules(&f)
+        );
+        let hybrid = "tls:\n  options:\n    default:\n      curvePreferences:\n        - X25519MLKEM768\n        - X25519\n";
+        let f = run("traefik/site.yaml", FileKind::Config, hybrid);
+        assert!(
+            f.iter().all(|f| f.rule != "pqc-blocked-by-config"),
+            "{:?}",
+            rules(&f)
+        );
+        // The list ends where the items end.
+        let other = "tls:\n  options:\n    default:\n      curvePreferences:\n      sniStrict: true\n      note: X25519MLKEM768\n";
+        let f = run("traefik/other.yaml", FileKind::Config, other);
+        assert!(f.iter().all(|f| f.rule != "pqc-blocked-by-config"));
     }
 
     #[test]

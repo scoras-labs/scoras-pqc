@@ -1,0 +1,6 @@
+# must not fire: another setting of the runtime
+services:
+  worker:
+    image: registry.example.com/worker:1.4
+    environment:
+      GODEBUG: "http2debug=1"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server port="8005" shutdown="SHUTDOWN">
+  <Service name="reports">
+    <Connector port="8443" SSLEnabled="true" scheme="https" secure="true">
+      <SSLHostConfig protocols="TLSv1.2">
+        <Certificate certificateKeyFile="conf/site.key" certificateFile="conf/site.crt" />
+      </SSLHostConfig>
+    </Connector>
+    <Connector port="9443" SSLEnabled="true" scheme="https" secure="true">
+      <SSLHostConfig protocols="TLSv1.2,TLSv1.3">
+        <Certificate certificateKeyFile="conf/admin.key" certificateFile="conf/admin.crt" />
+      </SSLHostConfig>
+    </Connector>
+  </Service>
+</Server>

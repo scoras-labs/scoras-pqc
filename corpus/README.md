@@ -34,6 +34,7 @@ files a project would have.
 | `edge` | Infrastructure: nginx, Apache httpd, HAProxy, OpenSSH, OpenSSL, a provisioning script, containers, Terraform, public keys |
 | `key-tools` | Key handling in eight languages (Java, Kotlin, Go, Rust, Python, TypeScript, C#, C): keys, IVs, nonces and salts written in the source, next to tables, public keys and random buffers |
 | `back-office` | Credentials as PHP, Ruby, C#, Kotlin, Go, JavaScript, Python, Java, XML, shell, containers and Terraform write them: passwords in connection strings and command lines, tokens in headers, signing secrets, next to references, examples of a help text and public labels |
+| `transport` | The hybrid key exchange ruled out, and not: the groups and the versions of TLS and the methods of SSH as Java, JavaScript, Python, C, C#, Ruby and Go set them, as command lines and start scripts pass them, and as a database, a cache, a mail server, a TLS tunnel and proxies configure them |
 
 `calibration` is the set that detection may be adjusted against: when the
 scanner is wrong about one of its lines, the rule can be corrected. Its score

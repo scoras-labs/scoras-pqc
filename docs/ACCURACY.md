@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 8 | 76 | 436 | 241 | 0 | 0 | 100% | 100% | 23 | 0 | 0 |
-| `holdout` | 6 | 64 | 390 | 168 | 47 | 13 | 93% | 78% | 24 | 4 | 2 |
+| `calibration` | 9 | 106 | 593 | 312 | 0 | 0 | 100% | 100% | 38 | 0 | 0 |
+| `holdout` | 6 | 64 | 390 | 172 | 43 | 13 | 93% | 80% | 24 | 4 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 243 lines labelled as nothing to report, 243 are not reported. 60 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -42,14 +42,14 @@ Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more la
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdh-dh` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdh-dh` | 30 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 26 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 7 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
-| `pqc-blocked-by-config` | 12 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 23 | 0 | 0 |
+| `pqc-blocked-by-config` | 64 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `rsa` | 15 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `secret-in-config` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -64,18 +64,18 @@ Of the 172 lines labelled as nothing to report, 172 are not reported. 56 more la
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 11 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
-| C# | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Configuration | 69 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
-| Go | 29 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
-| Java | 24 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 27 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| C and C++ | 19 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| C# | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Configuration | 97 | 0 | 0 | 100% | 100% | 13 | 0 | 0 |
+| Go | 34 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Java | 28 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
+| JavaScript and TypeScript | 32 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 38 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
+| Python | 45 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
 | Rust | 10 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
-| Shell | 18 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
+| Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
 
@@ -87,7 +87,7 @@ This set only measures. Its projects were written and labelled without running t
 
 Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 77%.
+21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 79%.
 
 ### By rule
 
@@ -106,7 +106,7 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 | `hardcoded-key-or-nonce` | 3 | 4 | 0 | 100% | 43% | 0 | 0 | 0 |
 | `hardcoded-secret` | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
-| `pqc-blocked-by-config` | 10 | 6 | 0 | 100% | 62% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
 | `rsa` | 8 | 1 | 0 | 100% | 89% | 0 | 0 | 0 |
 | `secret-in-config` | 21 | 6 | 0 | 100% | 78% | 0 | 0 | 0 |
@@ -123,12 +123,12 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 4 | 2 | 1 | 80% | 67% | 0 | 0 | 0 |
 | Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
-| Go | 11 | 4 | 2 | 85% | 73% | 1 | 0 | 0 |
-| Java | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
+| Go | 12 | 3 | 2 | 86% | 80% | 1 | 0 | 0 |
+| Java | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 8 | 3 | 0 | 100% | 73% | 2 | 0 | 0 |
-| PHP | 9 | 4 | 1 | 90% | 69% | 0 | 2 | 0 |
+| Kotlin | 9 | 2 | 0 | 100% | 82% | 2 | 0 | 0 |
+| PHP | 10 | 3 | 1 | 91% | 77% | 0 | 2 | 0 |
 | Python | 15 | 4 | 0 | 100% | 79% | 4 | 0 | 1 |
 | Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
 | Shell | 12 | 3 | 3 | 80% | 80% | 2 | 0 | 0 |
@@ -137,7 +137,7 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (46)
+#### Problems not reported (42)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -165,12 +165,8 @@ The label says problem and the scanner reports nothing on the line.
 | `hardcoded-secret` | Go | key of a deployed staging service, in a test | [fleet-agent/daemon/transport/client_test.go:15](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L15) |
 | `hardcoded-secret` | Shell | password as the default of the variable | [platform/scripts/provision.sh:8](../corpus/holdout/platform/scripts/provision.sh#L8) |
 | `hardcoded-secret` | Python | password of an account on a shared server, in a test | [records-service/tests/test_storage.py:14](../corpus/holdout/records-service/tests/test_storage.py#L14) |
-| `pqc-blocked-by-config` | Kotlin | client protocols limited to TLS 1.2, so TLS 1.3 is off | [claims-portal/build.gradle.kts:37](../corpus/holdout/claims-portal/build.gradle.kts#L37) |
-| `pqc-blocked-by-config` | Java | the protocol list leaves TLS 1.3 out | [claims-portal/src/main/java/com/example/claims/http/PartnerTlsFactory.java:48](../corpus/holdout/claims-portal/src/main/java/com/example/claims/http/PartnerTlsFactory.java#L48) |
 | `pqc-blocked-by-config` | Configuration | groups pinned to classical ones | [claims-portal/src/main/resources/application.yml:12](../corpus/holdout/claims-portal/src/main/resources/application.yml#L12) |
 | `pqc-blocked-by-config` | Configuration | TLS groups pinned to classical ones | [fleet-agent/config/agent.toml:34](../corpus/holdout/fleet-agent/config/agent.toml#L34) |
-| `pqc-blocked-by-config` | Go | SSH key exchange pinned to classical algorithms | [fleet-agent/daemon/bastion/tunnel.go:46](../corpus/holdout/fleet-agent/daemon/bastion/tunnel.go#L46) |
-| `pqc-blocked-by-config` | PHP | maximum version leaves TLS 1.3 out | [membership-site/src/Http/Client.php:32](../corpus/holdout/membership-site/src/Http/Client.php#L32) |
 | `rsa` | PHP | RSA-OAEP encryption of the refund request | [membership-site/src/Payment/GatewayCallback.php:53](../corpus/holdout/membership-site/src/Payment/GatewayCallback.php#L53) |
 | `secret-in-config` | Configuration | password inside a connection URL | [billing-api/.env:6](../corpus/holdout/billing-api/.env#L6) |
 | `secret-in-config` | Configuration | encryption key in a configuration file | [billing-api/.env:14](../corpus/holdout/billing-api/.env#L14) |
