@@ -568,6 +568,11 @@ into a syntax tree, and the two levels are combined per file:
     report as inventory: severity `info`, confidence `low`. A value is not
     followed to another statement, so look at these when the list feeds a
     cryptographic call somewhere else.
+  - **Where a pattern needs two words**, a word for a cipher and the name of
+    one, the string that holds the name decides. In
+    `"weak_cipher": "The partner offered 3DES or RC4, which is refused."`
+    the name is in a sentence, so the line is text, although `cipher` is in
+    the key.
 - Some files are left to the patterns alone, as are all other languages:
   - a file that does not parse;
   - a file larger than 2 MB;
@@ -608,10 +613,16 @@ an algorithm, mode, randomness, TLS or post-quantum name in it is:
 - **Any other short value** (a keyword in a list, a tag, a title) stays in
   the report as inventory: severity `info`, confidence `low`.
 
+A configuration or data file under a directory of translations (`locales/`,
+`locale/`, `_locales/`, `i18n/`, `l10n/`, `translations/`) holds the texts
+of an interface. Nothing in it is a setting: a name in a value or in a key
+(`"checkout.card.md5": "Card fingerprint (MD5)"`) is not reported. Secrets
+are still looked for there, and so are keys and certificates.
+
 What stays as it was:
 
 - **Keys.** A key that names an algorithm (`md5: ...`, `enable_3des: true`)
-  is reported as before.
+  is reported as before, outside a directory of translations.
 - **Secrets**, wherever they are.
 - **What does not parse.** A template (`{{ ... }}` in a YAML or JSON file)
   keeps its pattern findings in the part that does not parse; so does a file

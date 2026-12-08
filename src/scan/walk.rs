@@ -221,6 +221,27 @@ const EXAMPLE_DIRS: &[&str] = &["examples", "example", "samples", "sample"];
 /// Directories of documentation.
 const DOCS_DIRS: &[&str] = &["docs", "doc", "documentation"];
 
+/// Directories that hold the texts of an interface, one file or one
+/// directory for each language. `lang/` is left out: it also holds what a
+/// project keeps for each programming language.
+const TRANSLATION_DIRS: &[&str] = &[
+    "locales",
+    "locale",
+    "_locales",
+    "i18n",
+    "l10n",
+    "translations",
+];
+
+/// True for a file under a directory of translations (`locales/en.json`,
+/// `i18n/pt-BR/checkout.yml`). What such a data file holds is text for
+/// people.
+pub fn is_translation_path(rel: &str) -> bool {
+    let mut parts = rel.split('/').filter(|p| !p.is_empty()).rev();
+    parts.next();
+    parts.any(|d| TRANSLATION_DIRS.contains(&d.to_ascii_lowercase().as_str()))
+}
+
 /// How a file is treated by the rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
@@ -644,6 +665,28 @@ mod tests {
             "docs/testing.md",
         ] {
             assert!(!is_test_path(p), "{p} should not be a test path");
+        }
+    }
+
+    #[test]
+    fn translation_paths() {
+        for p in [
+            "src/locales/en.json",
+            "config/locales/pt-BR.yml",
+            "public/_locales/en/messages.json",
+            "app/i18n/checkout.yaml",
+            "web/translations/messages.en.yaml",
+        ] {
+            assert!(is_translation_path(p), "{p}");
+        }
+        for p in [
+            "src/settings.json",
+            "locales.json",
+            "src/language/server.yml",
+            "lang/go/settings.yaml",
+            "config/tls.yml",
+        ] {
+            assert!(!is_translation_path(p), "{p}");
         }
     }
 

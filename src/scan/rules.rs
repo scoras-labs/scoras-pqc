@@ -1514,7 +1514,10 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // `TLS_RSA_WITH_3DES_EDE_CBC_SHA`, `TLS_ECDHE_RSA_WITH_RC4_128_SHA`.
                 r"|\b(?:TLS|SSL)_\w+_WITH_(?:3DES_EDE|DES|DES40|RC4_(?:40|128)|RC2_CBC_40)_\w+",
                 r"|(?i:\b(?:blowfish|tdea|desede|triple[_-]?des|des[_-]?ede3?|des-(?:cbc|ecb|cfb|ofb|ede3?-cbc))\b)",
-                r"|(?i:(?:cipher|crypt)\w*[^\n]{0,40}\b(?:des|a?rc4|rc2)\b|\b(?:des|a?rc4|rc2)\b[^\n]{0,40}(?:cipher|crypt)))",
+                // A word that says cipher and the name, in either order. The
+                // group marks the name: what holds it (a sentence, a
+                // parameter) decides, not what holds the other word.
+                r"|(?i:(?:cipher|crypt)\w*[^\n]{0,40}\b(?P<alg>des|a?rc4|rc2)\b|\b(?:des|a?rc4|rc2)\b[^\n]{0,40}(?:cipher|crypt)))",
             )),
             unless: Some(re(SUITE_DEFINITION)),
             scope: Scope::Any,

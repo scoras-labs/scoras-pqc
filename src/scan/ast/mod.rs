@@ -243,11 +243,17 @@ fn line_starts(text: &str) -> Vec<usize> {
         .collect()
 }
 
+/// The group of a pattern that marks the name of the algorithm, where a
+/// match starts before it: in `"weak_cipher": "... 3DES or RC4 ..."` the
+/// match starts at `cipher`, in the key, and the name is in the sentence.
+const ALGORITHM: &str = "alg";
+
 /// A line can name an algorithm several times; this many are looked at.
 const MAX_MATCHES_PER_LINE: usize = 8;
 
 /// Where the pattern of `f`'s rule matches on its line, as byte offsets in
-/// the file.
+/// the file: the start of each match, or of the name of the algorithm in it
+/// when the pattern marks one.
 fn match_offsets(f: &Finding, text: &str, starts: &[usize]) -> Vec<usize> {
     let Some(start) = f.line.and_then(|n| starts.get(n - 1).copied()) else {
         return Vec::new();
@@ -257,8 +263,9 @@ fn match_offsets(f: &Finding, text: &str, starts: &[usize]) -> Vec<usize> {
         return Vec::new();
     };
     rule.re
-        .find_iter(line)
+        .captures_iter(line)
         .take(MAX_MATCHES_PER_LINE)
+        .filter_map(|c| c.name(ALGORITHM).or(c.get(0)))
         .map(|m| start + m.start())
         .collect()
 }

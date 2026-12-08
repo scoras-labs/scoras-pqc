@@ -359,6 +359,19 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
             out.append(&mut found);
         }
     }
+    // A file of translations holds the texts of an interface: naming an
+    // algorithm there is not using it, in a key (`"card.md5"`) as in a
+    // value. Secrets are still looked for.
+    if c.kind == FileKind::Config && walk::is_translation_path(&c.rel) && out.len() > first {
+        let mut found = out.split_off(first);
+        let whole = 0..text.len();
+        let analysis = ast::Analysis {
+            non_code: [whole].into(),
+            ..ast::Analysis::default()
+        };
+        ast::merge(text, &mut found, analysis);
+        out.append(&mut found);
+    }
     // A language with no syntax tree here: its comment markers still say
     // what is a comment, and a name in a comment is not a use.
     if let Some(style) = comments::style_for(&c.rel)
@@ -986,6 +999,48 @@ mod tests {
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
+    }
+
+    #[test]
+    fn a_name_is_judged_where_it_is_written() {
+        // The pattern needs `cipher` and the name. The key holds the first
+        // and a sentence holds the second: text.
+        let messages = "ERRORS = {\n    \"weak_cipher\": \"The partner offered 3DES or RC4, which this service refuses.\",\n}\n";
+        assert!(run("src/messages.py", FileKind::Code, messages).is_empty());
+        let messages = "export const errors = {\n  weakCipher: 'The partner offered a cipher (rc4 or des) that this service refuses to use.',\n};\n";
+        assert!(run("src/messages.js", FileKind::Code, messages).is_empty());
+        // The name in a comment, next to code that says `cipher`.
+        let comment = "cipher = make_cipher()  # not des any more\n";
+        assert!(run("src/session.py", FileKind::Code, comment).is_empty());
+        // The name as the value of that key is a setting.
+        let f = run(
+            "src/session.py",
+            FileKind::Code,
+            "SESSION = {\"cipher\": \"rc4\", \"rounds\": 20}\n",
+        );
+        assert_eq!(f.len(), 1);
+        assert_eq!(
+            (f[0].rule.as_str(), f[0].severity),
+            ("weak-cipher", Severity::High)
+        );
+    }
+
+    #[test]
+    fn texts_of_an_interface_are_not_uses() {
+        use crate::model::Detection;
+        let json = concat!(
+            "{\n",
+            "  \"checkout.card.md5\": \"Card fingerprint (MD5)\",\n",
+            "  \"security.cipher\": \"RC4 cipher\",\n",
+            "  \"api.token\": \"q81JmVb20pLx7Rk4TsW9a3Zc\"\n",
+            "}\n",
+        );
+        // In a file of translations only the secret is left.
+        let f = run("src/locales/en.json", FileKind::Config, json);
+        assert_eq!(rules(&f), [("hardcoded-secret", 4, Detection::Pattern)]);
+        // The same file somewhere else keeps what its keys name.
+        let f = run("src/settings.json", FileKind::Config, json);
+        assert!(f.iter().any(|x| x.rule == "weak-hash"), "{:?}", rules(&f));
     }
 
     #[test]
