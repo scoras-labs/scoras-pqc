@@ -435,7 +435,10 @@ pub(crate) fn line_evidence(kind: FileKind, line: &str) -> String {
 }
 
 fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &mut Vec<Finding>) {
+    /// Rules reported next to another finding of their category.
+    const INDEPENDENT: &[&str] = &["pqc-blocked-by-config"];
     let mut seen: Vec<Category> = Vec::new();
+    let mut independent: Vec<&str> = Vec::new();
     for rule in LINE_RULES.iter() {
         if !rule.scope.applies(c.kind) {
             continue;
@@ -450,10 +453,20 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
             category = Category::SecretInTest;
             severity = Severity::Low;
         }
-        if seen.contains(&category) {
-            continue;
+        // One finding per category on a line, except for a rule that states
+        // a fact of its own: a list of protocols can both enable a legacy
+        // version and leave TLS 1.3 out.
+        if INDEPENDENT.contains(&rule.id) {
+            if independent.contains(&rule.id) {
+                continue;
+            }
+            independent.push(rule.id);
+        } else {
+            if seen.contains(&category) {
+                continue;
+            }
+            seen.push(category);
         }
-        seen.push(category);
         let mut f = meta.finding(line_evidence(c.kind, line));
         if rule.names_algorithm
             && let Some(m) = rule.re.find(line)
@@ -875,6 +888,56 @@ mod tests {
         // The line that says it is reported once.
         let once = "def reset_code():\n    token = random.getrandbits(128)\n    return token\n";
         assert_eq!(lines("app/c.py", once), [2]);
+    }
+
+    #[test]
+    fn settings_by_their_keys_in_configuration_files() {
+        let found = |rel: &str, kind: FileKind, text: &str| -> Vec<(String, usize)> {
+            let mut v: Vec<(String, usize)> = run(rel, kind, text)
+                .iter()
+                .map(|f| (f.rule.clone(), f.line.unwrap()))
+                .collect();
+            v.sort();
+            v
+        };
+        let both = |rule: &str, line: usize| (rule.to_string(), line);
+        // A list of protocols states two facts: a legacy version is
+        // enabled, and TLS 1.3 is not.
+        let properties = "server.port=8443\nserver.ssl.enabled-protocols=TLSv1.1,TLSv1.2\njwt.signature-algorithm=RS256\n";
+        assert_eq!(
+            found(
+                "src/main/resources/application.properties",
+                FileKind::Config,
+                properties
+            ),
+            [
+                both("ecdsa-eddsa-dsa", 3),
+                both("pqc-blocked-by-config", 2),
+                both("tls-legacy-version", 2),
+            ]
+        );
+        let terraform = "resource \"tls_private_key\" \"deploy\" {\n  algorithm = \"RSA\"\n}\nresource \"example_listener\" \"https\" {\n  min_tls_version = \"1.0\"\n  max_tls_version = \"1.2\"\n}\n";
+        assert_eq!(
+            found("infra/main.tf", FileKind::Config, terraform),
+            [
+                both("pqc-blocked-by-config", 6),
+                both("rsa", 2),
+                both("tls-legacy-version", 5),
+            ]
+        );
+        // References and current versions are quiet.
+        let quiet = "resource \"tls_private_key\" \"deploy\" {\n  algorithm = var.algorithm\n}\nresource \"example_listener\" \"https\" {\n  min_tls_version = \"1.2\"\n  max_tls_version = \"1.3\"\n}\n";
+        assert_eq!(found("infra/main.tf", FileKind::Config, quiet), []);
+        // The keys of a configuration file are not read in code, where an
+        // assignment to a variable of that name says less.
+        let code = "def make(key_type = \"rsa\"):\n    algorithm = \"RSA\"\n    return algorithm\n";
+        assert_eq!(found("app/keys.py", FileKind::Code, code), []);
+        // In code, the call that sets the highest version is read.
+        let go = "package p\n\nvar c = &tls.Config{\n\tMinVersion: tls.VersionTLS12,\n\tMaxVersion: tls.VersionTLS12,\n}\n";
+        assert_eq!(
+            found("internal/p/p.go", FileKind::Code, go),
+            [both("pqc-blocked-by-config", 5)]
+        );
     }
 
     #[test]

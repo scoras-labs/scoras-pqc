@@ -1,0 +1,5 @@
+jwt:
+  algorithm: HS512
+  issuer: https://auth.example.com
+sort:
+  algorithm: stable
