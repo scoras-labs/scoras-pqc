@@ -1,0 +1,126 @@
+description = "A JVM claims portal in Kotlin and Java: ciphers, signatures, key pairs and digests through the JCA, a key store, a token service, TLS client settings, application properties and YAML, an XML policy, a Gradle build script."
+
+[[file]]
+path = "build.gradle.kts"
+labels = [
+  { at = 'password = "bld-4Tz9qLx2Vn7Kp3Wd"', rule = "hardcoded-secret", verdict = "problem", why = "repository password in the build script" },
+  { at = 'implementation("net.i2p.crypto:eddsa:0.3.0")', rule = "*", verdict = "either", why = "dependency named after an algorithm" },
+  { at = '"-Djdk.tls.client.protocols=TLSv1.2",', rule = "pqc-blocked-by-config", verdict = "problem", why = "client protocols limited to TLS 1.2, so TLS 1.3 is off" },
+  { at = '"-Dclaims.keystore.password=" + (System.getenv("CLAIMS_KEYSTORE_PASSWORD") ?: ""),', rule = "hardcoded-secret", verdict = "none", why = "password read from the environment" },
+]
+
+[[file]]
+path = "src/main/resources/application.properties"
+labels = [
+  { at = 'server.ssl.key-store-password=Wm4-portal-Ks!73', rule = "secret-in-config", verdict = "problem", why = "key store password in the properties" },
+  { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 enabled" },
+  { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "the protocol list leaves TLS 1.3 out" },
+  { at = 'spring.datasource.password=${CLAIMS_DB_PASSWORD}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'claims.documents.etag-digest=MD5', rule = "weak-hash", verdict = "inventory", why = "MD5 as an ETag" },
+  { at = 'claims.partner.registry.api-key=fr-8Kx2Lm9QvT4zNp7WcY3d', rule = "secret-in-config", verdict = "problem", why = "API key in the properties" },
+]
+
+[[file]]
+path = "src/main/resources/application.yml"
+labels = [
+  { at = 'client-secret: "u7Xq-Reins-0c4e9b1a55d2"', rule = "secret-in-config", verdict = "problem", why = "client secret in the settings" },
+  { at = 'protocols: [TLSv1.3, TLSv1.2]', rule = "pqc-blocked-by-config", verdict = "none", why = "TLS 1.3 is in the list" },
+  { at = 'named-groups: x25519,secp256r1,secp384r1', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical ones" },
+  { at = 'named-groups: x25519,secp256r1,secp384r1', rule = "ecdh-dh", verdict = "either", why = "the same fact, classical groups only, is labelled under pqc-blocked-by-config; naming it classical key agreement is not wrong", late = true },
+  { at = 'trust-all: false', rule = "tls-verification-disabled", verdict = "none", why = "verification stays on" },
+  { at = 'named-groups: X25519MLKEM768,x25519', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group listed first" },
+  { at = 'named-groups: X25519MLKEM768,x25519', rule = "pqc-blocked-by-config", verdict = "none", why = "the list has the hybrid group" },
+  { at = 'named-groups: X25519MLKEM768,x25519', rule = "ecdh-dh", verdict = "either", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'key-password: ${CLAIMS_SIGNING_KEY_PASSWORD}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'trust-all: true', rule = "tls-verification-disabled", verdict = "problem", why = "every certificate trusted when the local profile is active" },
+  { at = 'secret: local-dev-only-not-a-secret', rule = "secret-in-config", verdict = "none", why = "placeholder of the local profile" },
+]
+
+[[file]]
+path = "src/main/resources/claims-security.xml"
+labels = [
+  { at = '<!-- Version 1 blobs are Triple DES and are only decrypted. Drop this once the 2019 claims are re-encrypted. -->', rule = "weak-cipher", verdict = "none", why = "Triple DES named in a comment" },
+  { at = '<legacy-encryption transformation="DESede/ECB/PKCS5Padding" decrypt-only="true"/>', rule = "weak-cipher", verdict = "problem", why = "Triple DES still configured for stored documents" },
+  { at = '<legacy-encryption transformation="DESede/ECB/PKCS5Padding" decrypt-only="true"/>', rule = "ecb-mode", verdict = "problem", why = "ECB mode" },
+  { at = '<fingerprint algorithm="SHA-1" display-bytes="10"/>', rule = "weak-hash", verdict = "inventory", why = "SHA-1 as a short identifier shown to people" },
+  { at = '<tls min-version="TLSv1.2" verify-hostname="true"/>', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 is not a legacy version" },
+  { at = '<tls min-version="TLSv1.2" verify-hostname="true"/>', rule = "tls-verification-disabled", verdict = "none", why = "host name is verified" },
+  { at = '<credentials user="claims-portal" password="${REINSURER_PASSWORD}"/>', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = '<tls min-version="TLSv1" verify-hostname="false"/>', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 allowed" },
+  { at = '<tls min-version="TLSv1" verify-hostname="false"/>', rule = "tls-verification-disabled", verdict = "problem", why = "host name verification off" },
+]
+
+[[file]]
+path = "src/main/java/com/example/claims/crypto/DocumentCipher.java"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "AES-CBC with no MAC or AEAD anywhere in the class" },
+  { at = 'private static final String LEGACY_TRANSFORMATION = "DESede/ECB/PKCS5Padding";', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+  { at = 'private static final String LEGACY_TRANSFORMATION = "DESede/ECB/PKCS5Padding";', rule = "ecb-mode", verdict = "problem", why = "ECB mode" },
+  { at = 'private static final byte[] INDEX_IV = HexFormat.of().parseHex("6b1f02c97a34e85d90ab4c13f7e2d058");', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "fixed IV as a hex literal" },
+  { at = 'byte[] iv = new byte[IV_LENGTH];', rule = "hardcoded-key-bytes", verdict = "none", why = "buffer filled by SecureRandom on the next line" },
+  { at = 'Cipher cipher = Cipher.getInstance(LEGACY_TRANSFORMATION);', rule = "*", verdict = "either", why = "use of the constant labelled above" },
+  { at = 'cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(legacyKey, "DESede"));', rule = "weak-cipher", verdict = "either", why = "second line of the Triple DES use" },
+]
+
+[[file]]
+path = "src/main/java/com/example/claims/crypto/KeyStoreManager.java"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "the comment says the transport pair is ML-KEM-768; the code generates RSA and wraps with RSA-OAEP" },
+  { at = '* Since release 2.6 this is an ML-KEM-768 pair.', rule = "pqc-adoption", verdict = "none", why = "named in a comment; no post-quantum call" },
+  { at = 'private static final String DEFAULT_STORE_PASSWORD = "portal-store-2019";', rule = "hardcoded-secret", verdict = "problem", why = "key store password used when the variable is not set" },
+  { at = 'String configured = System.getenv("CLAIMS_KEYSTORE_PASSWORD");', rule = "hardcoded-secret", verdict = "none", why = "password read from the environment" },
+  { at = 'KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");', rule = "rsa", verdict = "problem", why = "RSA key pair for key transport" },
+  { at = 'Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");', rule = "rsa", verdict = "problem", why = "RSA-OAEP key wrapping" },
+  { at = 'Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");', rule = "ecb-mode", verdict = "none", why = "ECB is only the name the JCA gives RSA transformations; no block mode" },
+  { at = 'KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "elliptic-curve signing key pair" },
+  { at = 'KeyAgreement agreement = KeyAgreement.getInstance("ECDH");', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+]
+
+[[file]]
+path = "src/main/java/com/example/claims/http/PartnerTlsFactory.java"
+labels = [
+  { at = 'private static final TrustManager[] ACCEPT_ANY = {new X509TrustManager() {', rule = "tls-verification-disabled", verdict = "either", why = "first line of the trust manager labelled below" },
+  { at = '@Override public void checkServerTrusted(X509Certificate[] chain, String authType) { }', rule = "tls-verification-disabled", verdict = "problem", why = "empty check: any server certificate is accepted" },
+  { at = 'context.init(null, ACCEPT_ANY, new SecureRandom());', rule = "tls-verification-disabled", verdict = "either", why = "use of the trust manager labelled above" },
+  { at = 'SSLContext context = SSLContext.getInstance("TLSv1.3");', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'SSLContext context = SSLContext.getInstance("TLSv1");', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 context" },
+  { at = 'parameters.setProtocols(new String[] {"TLSv1.2"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "the protocol list leaves TLS 1.3 out" },
+  { at = 'parameters.setEndpointIdentificationAlgorithm("HTTPS");', rule = "tls-verification-disabled", verdict = "none", why = "turns host name verification on" },
+  { at = 'connection.setHostnameVerifier((hostname, session) -> true);', rule = "tls-verification-disabled", verdict = "problem", why = "host name verifier that accepts everything" },
+]
+
+[[file]]
+path = "src/main/kotlin/com/example/claims/crypto/SignatureService.kt"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "ML-DSA is named as a plan in a comment; the file claims no post-quantum protection" },
+  { at = '* The signing key stays in the HSM; ML-DSA is planned once the HSM supports it.', rule = "pqc-adoption", verdict = "none", why = "named in a comment, not used" },
+  { at = 'val signer = Signature.getInstance(SIGNING_ALGORITHM)', rule = "ecdsa-eddsa-dsa", verdict = "either", why = "use of the constant labelled below" },
+  { at = '"RSA" -> "SHA256withRSA"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signatures accepted" },
+  { at = '"RSA" -> "SHA256withRSA"', rule = "rsa", verdict = "either", why = "the same fact under the other rule that names RSA" },
+  { at = '"DSA" -> "SHA1withDSA" // two repair networks still send these', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "DSA signatures accepted" },
+  { at = '"DSA" -> "SHA1withDSA" // two repair networks still send these', rule = "weak-hash", verdict = "problem", why = "SHA-1 inside a signature" },
+  { at = 'MessageDigest.getInstance("SHA-1").digest(document).joinToString(":") { "%02x".format(it) }.take(29)', rule = "weak-hash", verdict = "inventory", why = "SHA-1 as a short identifier read by people" },
+  { at = 'val md = MessageDigest.getInstance("MD5")', rule = "weak-hash", verdict = "problem", why = "MD5 chains the audit trail, a tamper check" },
+  { at = 'val digest = MessageDigest.getInstance("MD5").digest("$claimId/$page".toByteArray())', rule = "weak-hash", verdict = "inventory", why = "MD5 as a cache key" },
+  { at = 'const val SIGNING_ALGORITHM = "SHA256withECDSA"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signs and verifies decisions" },
+]
+
+[[file]]
+path = "src/main/kotlin/com/example/claims/security/TokenService.kt"
+labels = [
+  { at = 'private val secret: String = env["CLAIMS_TOKEN_SECRET"] ?: DEFAULT_SECRET', rule = "hardcoded-secret", verdict = "none", why = "reads the environment; the literal is on another line" },
+  { at = 'fun oneTimeCode(): String = "%06d".format(Random().nextInt(1_000_000))', rule = "weak-randomness", verdict = "problem", why = "sign-in code from java.util.Random" },
+  { at = 'secure.nextBytes(bytes)', rule = "weak-randomness", verdict = "none", why = "SecureRandom" },
+  { at = 'val rng = Random(sessionId.hashCode().toLong())', rule = "weak-randomness", verdict = "problem", why = "CSRF token from java.util.Random seeded with the session id" },
+  { at = 'const val DEFAULT_SECRET = "claims-portal-token-secret-2f9a7c"', rule = "hardcoded-secret", verdict = "problem", why = "token signing secret used when the variable is not set" },
+  { at = 'val DEVICE_KEY = byteArrayOf(0x4e, 0x1a, 0x73, 0x09', rule = "hardcoded-key-bytes", verdict = "problem", why = "HMAC key as a byte array" },
+]
+
+[[file]]
+path = "src/test/kotlin/com/example/claims/crypto/SignatureServiceTest.kt"
+labels = [
+  { at = 'private val keyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()', rule = "ecdsa-eddsa-dsa", verdict = "either", why = "throwaway key pair of a test" },
+  { at = 'private val tokens = TokenService(mapOf("CLAIMS_TOKEN_SECRET" to "test-token-secret"))', rule = "hardcoded-secret", verdict = "either", why = "fixture value of a test; protects nothing" },
+  { at = 'val decision = ByteArray(512).also { Random(42).nextBytes(it) }', rule = "weak-randomness", verdict = "none", why = "seeded generator for a test document" },
+  { at = 'val expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"', rule = "hardcoded-key-or-nonce", verdict = "none", why = "the hex string is a digest, not a key" },
+]

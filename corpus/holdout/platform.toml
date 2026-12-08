@@ -1,0 +1,159 @@
+description = "Infrastructure repository: nginx, Apache httpd, HAProxy, OpenSSH server and client, OpenSSL, Terraform, Kubernetes manifests, a Dockerfile, a CI workflow, an Ansible playbook, a provisioning script, a public key and a certificate."
+
+[[file]]
+path = "nginx/conf.d/portal.conf"
+labels = [
+  { at = 'ssl_protocols TLSv1.2 TLSv1.3;', rule = "tls-legacy-version", verdict = "none", why = "only TLS 1.2 and 1.3" },
+  { at = 'ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group listed first" },
+  { at = 'ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;', rule = "pqc-blocked-by-config", verdict = "none", why = "the group list includes the hybrid group" },
+  { at = 'ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;', rule = "ecdh-dh", verdict = "either", why = "classical groups kept as the fallback of the hybrid one" },
+  { at = 'proxy_ssl_verify off;', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the backend is not verified" },
+  { at = 'ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = 'ssl_ecdh_curve secp384r1;', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to a classical curve" },
+  { at = 'ssl_ecdh_curve secp384r1;', rule = "ecdh-dh", verdict = "problem", why = "ECDH on a classical curve is the only key agreement configured; same fact as the pqc-blocked-by-config label", late = true },
+]
+
+[[file]]
+path = "apache/sites-available/intranet.conf"
+labels = [
+  { at = 'SSLProtocol all -SSLv3', rule = "tls-legacy-version", verdict = "problem", why = "only SSLv3 is removed; TLS 1.0 and 1.1 stay enabled" },
+  { at = 'SSLCipherSuite HIGH:!aNULL:!RC4:!3DES', rule = "weak-cipher", verdict = "none", why = "RC4 and 3DES are named to be excluded" },
+  { at = 'SSLOpenSSLConfCmd Curves X25519:prime256v1', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical ones" },
+  { at = 'SSLOpenSSLConfCmd Curves X25519:prime256v1', rule = "ecdh-dh", verdict = "problem", why = "classical ECDH groups are the only key agreement configured; same fact as the pqc-blocked-by-config label", late = true },
+  { at = 'AuthLDAPBindPassword "W1ki-bind-7Hq2x"', rule = "secret-in-config", verdict = "problem", why = "LDAP bind password in the file" },
+  { at = 'SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1', rule = "tls-legacy-version", verdict = "none", why = "the legacy versions are named to be removed" },
+]
+
+[[file]]
+path = "haproxy/haproxy.cfg"
+labels = [
+  { at = 'bind :9443 ssl crt /etc/haproxy/certs/partners.pem ssl-max-ver TLSv1.2 curves secp384r1', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 ruled out and curves pinned to a classical one" },
+  { at = 'bind :9443 ssl crt /etc/haproxy/certs/partners.pem ssl-max-ver TLSv1.2 curves secp384r1', rule = "ecdh-dh", verdict = "problem", why = "ECDH on a classical curve is the only key agreement configured; same fact as the pqc-blocked-by-config label", late = true },
+  { at = 'server app1 10.40.2.11:8443 ssl verify none check', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the backend is not verified" },
+  { at = 'server app2 10.40.2.12:8443 ssl verify required ca-file /etc/haproxy/ca/internal.pem check', rule = "tls-verification-disabled", verdict = "none", why = "verification required, against the internal CA" },
+  { at = 'server billing1 billing.internal.example.com:443 ssl verify required ca-file /etc/haproxy/ca/internal.pem force-tlsv10', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 forced toward the backend" },
+  { at = 'server billing1 billing.internal.example.com:443 ssl verify required ca-file /etc/haproxy/ca/internal.pem force-tlsv10', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.0 is forced, so TLS 1.3 and its hybrid groups are ruled out", late = true },
+  { at = 'stats auth admin:Hx7-stats-Lm29q', rule = "secret-in-config", verdict = "problem", why = "password of the statistics page" },
+]
+
+[[file]]
+path = "ssh/sshd_config"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "none", why = "cipher list of SSH, which always pairs these modes with a MAC (next line)" },
+  { at = 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256', rule = "pqc-adoption", verdict = "inventory", why = "hybrid key exchanges listed first" },
+  { at = 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256', rule = "pqc-blocked-by-config", verdict = "none", why = "the list includes the hybrid key exchange" },
+  { at = 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256', rule = "ecdh-dh", verdict = "either", why = "classical exchange kept as the fallback of the hybrid ones" },
+  { at = 'Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes256-ctr,3des-cbc', rule = "weak-cipher", verdict = "problem", why = "3DES accepted" },
+  { at = 'MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha1', rule = "weak-hash", verdict = "either", why = "HMAC-SHA-1" },
+  { at = 'HostKeyAlgorithms ssh-ed25519,rsa-sha2-512', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "host authentication with Ed25519 and RSA signatures" },
+]
+
+[[file]]
+path = "ssh/ssh_config"
+labels = [
+  { at = 'StrictHostKeyChecking accept-new', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "new keys are recorded, changed keys are refused" },
+  { at = 'StrictHostKeyChecking no', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host keys are not checked" },
+  { at = 'UserKnownHostsFile /dev/null', rule = "ssh-host-key-verification-disabled", verdict = "either", why = "second line of the use already labelled" },
+  { at = 'KexAlgorithms diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256', rule = "pqc-blocked-by-config", verdict = "problem", why = "key exchange pinned to classical Diffie-Hellman" },
+  { at = 'KexAlgorithms diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256', rule = "ecdh-dh", verdict = "problem", why = "finite-field Diffie-Hellman is the only key exchange allowed; same fact as the pqc-blocked-by-config label", late = true },
+]
+
+[[file]]
+path = "pki/openssl.cnf"
+labels = [
+  { at = 'MinProtocol = TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "system default allows TLS 1.0" },
+  { at = 'Groups = X25519:P-256:P-384', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical ones" },
+  { at = 'Groups = X25519:P-256:P-384', rule = "ecdh-dh", verdict = "problem", why = "classical ECDH groups are the only key agreement configured; same fact as the pqc-blocked-by-config label", late = true },
+  { at = 'private_key = $dir/private/ca.key', rule = "secret-in-config", verdict = "none", why = "path of a key file, not a key" },
+  { at = 'default_md = sha1', rule = "weak-hash", verdict = "problem", why = "certificates are signed with SHA-1" },
+  { at = 'default_md = sha256', rule = "weak-hash", verdict = "none", why = "SHA-256" },
+  { at = 'input_password = ca-pass-2019', rule = "secret-in-config", verdict = "problem", why = "passphrase of the CA key in the file" },
+]
+
+[[file]]
+path = "terraform/edge.tf"
+labels = [
+  { at = 'access_key = "AKIAT4GXQ2LMZN7WPB3D"', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier in the provider block" },
+  { at = 'secret_key = "v9Kq2mW7xLr4TbNs8JhP1yYc6ZeUa3GfDd5oEi0R"', rule = "secret-in-config", verdict = "problem", why = "secret access key in the provider block" },
+  { at = 'algorithm = "RSA"', rule = "rsa", verdict = "problem", why = "RSA key generated by the tls_private_key resource" },
+  { at = 'public_key = "ssh-rsa ', rule = "classical-public-key", verdict = "problem", why = "RSA public key in OpenSSH format" },
+  { at = 'ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"', rule = "tls-legacy-version", verdict = "none", why = "policy with TLS 1.2 and 1.3 only" },
+  { at = 'ssl_policy        = "ELBSecurityPolicy-TLS-1-0-2015-04"', rule = "tls-legacy-version", verdict = "problem", why = "policy that accepts TLS 1.0" },
+  { at = 'password          = var.db_password', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+]
+
+[[file]]
+path = "k8s/gateway.yaml"
+labels = [
+  { at = '-----BEGIN CERTIFICATE-----', rule = "classical-certificate", verdict = "problem", why = "CA certificate with an ECDSA P-256 key, embedded in the ConfigMap" },
+  { at = '-----BEGIN PRIVATE KEY-----', rule = "private-key-block", verdict = "problem", why = "private key in the Secret manifest" },
+  { at = '- --upstream-tls-verify=false', rule = "tls-verification-disabled", verdict = "problem", why = "upstream certificate is not verified" },
+  { at = 'value: "k3Xr8Zp1Vq6Tn4Ws9Yb2Lm7Hd5Gc0Fj"', rule = "secret-in-config", verdict = "problem", why = "session secret as a literal value" },
+  { at = '- name: DB_PASSWORD', rule = "secret-in-config", verdict = "none", why = "name only; the value comes from a secretKeyRef" },
+]
+
+[[file]]
+path = "Dockerfile"
+labels = [
+  { at = 'RUN curl -k -fsSL -o toolbox.tar.gz \', rule = "curl-insecure", verdict = "problem", why = "curl -k" },
+  { at = '&& curl -fsSL -o toolbox.tar.gz.md5 \', rule = "curl-insecure", verdict = "none", why = "no -k among the flags" },
+  { at = '&& curl -fsSL -o toolbox.tar.gz.md5 \', rule = "weak-hash", verdict = "none", why = "name of the checksum file only; MD5 is computed by the md5sum command two lines below", late = true },
+  { at = '"https://mirror.example.org/toolbox/toolbox-${TOOLBOX_VERSION}.tar.gz.md5" \', rule = "weak-hash", verdict = "none", why = "file name in a URL only; MD5 is computed by the md5sum command on the next line", late = true },
+  { at = '&& md5sum -c toolbox.tar.gz.md5 \', rule = "weak-hash", verdict = "inventory", why = "MD5 as the checksum of a download" },
+  { at = 'REGISTRY_PASSWORD=pL7-ci-pull-Xw42mQ \', rule = "hardcoded-secret", verdict = "problem", why = "registry password baked into the image" },
+  { at = 'GIT_SSL_NO_VERIFY=true', rule = "tls-verification-disabled", verdict = "problem", why = "git stops verifying certificates" },
+  { at = 'COPY keys/deploy_ed25519.pub /etc/toolbox/deploy.pub', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "file name only" },
+]
+
+[[file]]
+path = ".github/workflows/deploy.yml"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "none", why = "AES-CTR followed by an HMAC-SHA-256 over the ciphertext" },
+  { at = 'AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}', rule = "aws-access-key-id", verdict = "none", why = "reference to the secret store" },
+  { at = 'AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}', rule = "secret-in-config", verdict = "none", why = "reference to the secret store" },
+  { at = 'run: echo "key=tf-$(sha1sum terraform/.terraform.lock.hcl | cut -c1-12)" >> "$GITHUB_OUTPUT"', rule = "weak-hash", verdict = "inventory", why = "SHA-1 as a cache key" },
+  { at = 'AWS_ACCESS_KEY_ID: AKIAR6HJ3KVD5YQNC2XE', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier in the workflow" },
+  { at = 'ANSIBLE_HOST_KEY_CHECKING: "False"', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host keys are not checked by the playbook run" },
+  { at = 'curl -fsS -X POST -H "X-Api-Key: 4c1e9a7d2b8f4e06a3d5c7f19b20e8d4" \', rule = "secret-in-config", verdict = "problem", why = "API key in a request header" },
+]
+
+[[file]]
+path = "ansible/bastion.yml"
+labels = [
+  { at = 'backup_passphrase:', rule = "secret-in-config", verdict = "none", why = "looked up from the environment" },
+  { at = 'monitoring_api_token: "b7e2f04c91a84d6fa3c5e8d172904b6e"', rule = "secret-in-config", verdict = "problem", why = "API token in the playbook" },
+  { at = 'path: /etc/ssh/ssh_host_dsa_key', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "path of a legacy key that the task removes" },
+  { at = 'validate_certs: false', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the download is not verified" },
+  { at = '-----BEGIN OPENSSH PRIVATE KEY-----', rule = "private-key-block", verdict = "problem", why = "private key written inline in a task" },
+  { at = 'Authorization: "Bearer {{ monitoring_api_token }}"', rule = "secret-in-config", verdict = "none", why = "template reference, not a value" },
+]
+
+[[file]]
+path = "scripts/provision.sh"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "openssl enc in CBC mode; the MD5 next to it is a checksum, not a MAC" },
+  { at = 'ARCHIVE_PASS="${ARCHIVE_PASS:-Edge-archive-2022!}"', rule = "hardcoded-secret", verdict = "problem", why = "password as the default of the variable" },
+  { at = 'ssh-keygen -q -t ed25519 -N "" -C "ops@${HOST}" -f "$WORKDIR/ops_key"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generated" },
+  { at = 'openssl genpkey -algorithm X25519 -out "$WORKDIR/tunnel.key"', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement key generated" },
+  { at = 'openssl genrsa -out "$WORKDIR/service.key" 2048', rule = "rsa", verdict = "problem", why = "RSA key generated" },
+  { at = '-----BEGIN PRIVATE KEY-----', rule = "private-key-block", verdict = "none", why = "marker searched by grep, no key" },
+  { at = 'openssl req -new -sha1 -key "$WORKDIR/service.key" \', rule = "weak-hash", verdict = "problem", why = "certificate request signed with SHA-1" },
+  { at = 'curl -sS --insecure -F "csr=@$WORKDIR/service.csr" \', rule = "curl-insecure", verdict = "problem", why = "curl --insecure" },
+  { at = 'scp -o StrictHostKeyChecking=no "$WORKDIR"/service.* "root@${HOST}:/etc/platform/tls/"', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key is not checked" },
+  { at = '-iv 00000000000000000000000000000000 \', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "fixed all-zero IV" },
+  { at = 'md5sum "$WORKDIR/etc.tgz.enc" > "$WORKDIR/etc.tgz.enc.md5"', rule = "weak-hash", verdict = "inventory", why = "MD5 as a transfer checksum" },
+  { at = '-T "{$WORKDIR/etc.tgz.enc,$WORKDIR/etc.tgz.enc.md5}" \', rule = "weak-hash", verdict = "none", why = "name of the checksum file being uploaded; MD5 is computed by the md5sum command two lines above", late = true },
+  { at = 'curl -sS --cacert /etc/platform/ca.crt -u "backup:${ARCHIVE_PASS}" \', rule = "curl-insecure", verdict = "none", why = "verified against the internal CA" },
+]
+
+[[file]]
+path = "keys/deploy_ed25519.pub"
+labels = [
+  { at = 'deploy@platform.example.com', rule = "classical-public-key", verdict = "problem", why = "Ed25519 public key in OpenSSH format" },
+]
+
+[[file]]
+path = "pki/intranet-ca.crt"
+labels = [
+  { at = '-----BEGIN CERTIFICATE-----', rule = "classical-certificate", verdict = "problem", why = "RSA-2048 certificate signed with RSA" },
+]

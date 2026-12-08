@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-upstream-ca
+  namespace: edge
+data:
+  upstream-ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIBzjCCAXWgAwIBAgIUI49tCHeMKTh1XRFI/RA50xdLmDEwCgYIKoZIzj0EAwIw
+    PTEdMBsGA1UECgwURXhhbXBsZSBPcmdhbml6YXRpb24xHDAaBgNVBAMME0V4YW1w
+    bGUgVXBzdHJlYW0gQ0EwHhcNMjYxMjA4MDIzNTA0WhcNMzExMjA3MDIzNTA0WjA9
+    MR0wGwYDVQQKDBRFeGFtcGxlIE9yZ2FuaXphdGlvbjEcMBoGA1UEAwwTRXhhbXBs
+    ZSBVcHN0cmVhbSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABA+EJ0hVvqIA
+    Bv1RirL/N+klun+FjRBH0GLiHZv/jzq2hwLeQMoetNXYQlSuYXLcG9jalo0TqccY
+    qWqT8+evr1mjUzBRMB0GA1UdDgQWBBQfDMJbQgVEV21GXa8fSszwxhN4OjAfBgNV
+    HSMEGDAWgBQfDMJbQgVEV21GXa8fSszwxhN4OjAPBgNVHRMBAf8EBTADAQH/MAoG
+    CCqGSM49BAMCA0cAMEQCIEM9NtVfu8yDNa4+nsx3bqFBO1r9XbuX06cDZWvOvOCt
+    AiBFnesioahUVO7ZRzkKaZoaRRLrhamnjEAsyDKv84WwpQ==
+    -----END CERTIFICATE-----
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gateway-token-signing
+  namespace: edge
+type: Opaque
+stringData:
+  signing.key: |
+    -----BEGIN PRIVATE KEY-----
+    VGhpcyBibG9jayBpcyBhIHBsYWNlaG9sZGVyIHdyaXR0ZW4gZm9yIGEgdGVzdCBj
+    b3JwdXMuIEl0IGhvbGRzIG5vIGtleSBtYXRlcmlhbCwgb25seSB0aGlzIHNlbnRl
+    bmNlLCBzbyBub3RoaW5nIGluIGl0IGNhbiBiZSB1c2VkLg==
+    -----END PRIVATE KEY-----
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: edge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: registry.example.com/platform/gateway:2.8.1
+          args:
+            - --upstream-ca=/etc/gateway/ca/upstream-ca.crt
+            - --upstream-tls-verify=false
+          env:
+            - name: SESSION_SECRET
+              value: "k3Xr8Zp1Vq6Tn4Ws9Yb2Lm7Hd5Gc0Fj"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-db
+                  key: password
+          volumeMounts:
+            - name: upstream-ca
+              mountPath: /etc/gateway/ca
+      volumes:
+        - name: upstream-ca
+          configMap:
+            name: gateway-upstream-ca

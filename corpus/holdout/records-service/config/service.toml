@@ -1,0 +1,31 @@
+# Worker, scheduler and account settings. Secrets are files under /run/secrets.
+
+[worker]
+concurrency = 4
+schedule = "0 2 * * *"
+queue_url = "redis://:r3d1s-Qp8vZk2m@queue.example.net:6379/0"
+
+[accounts]
+# Digest of stored passwords. Changing it locks out every account until a reset.
+password_hash = "sha1"
+lockout_after = 5
+
+[backup.sftp]
+host = "backup.example.org"
+port = 22
+user = "records-backup"
+dir = "/srv/records"
+key_file = "/run/secrets/backup_ssh_key"
+known_hosts = "/etc/records/known_hosts"
+
+[backup.catalogue]
+url = "https://catalogue.example.org/api/v1/archives"
+timeout_seconds = 20
+
+[backup.manifest]
+signature = "Ed25519"
+site_public_key = "/etc/records/backup_site.pub.pem"
+
+[backup.tls]
+min_version = "1.2"
+ciphers = "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305"

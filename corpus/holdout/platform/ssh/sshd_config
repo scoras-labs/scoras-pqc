@@ -1,0 +1,30 @@
+# Bastion hosts. Installed by ansible/bastion.yml; local edits are overwritten.
+Port 22
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+# Hybrid key exchange first; the classical one stays for the jump clients
+# that still run the 2022 image.
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes256-ctr,3des-cbc
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha1
+HostKeyAlgorithms ssh-ed25519,rsa-sha2-512
+
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+MaxAuthTries 3
+LoginGraceTime 30
+AllowGroups ops deploy
+AllowTcpForwarding yes
+X11Forwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+LogLevel VERBOSE
+Subsystem sftp internal-sftp
+
+Match Group deploy
+    AllowTcpForwarding no
+    ForceCommand /usr/local/bin/deploy-shell

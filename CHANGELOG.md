@@ -28,6 +28,21 @@ is removed or its meaning changes.
   than two percentage points below the recorded number. Regenerating the
   accuracy document raises the baseline when detection improves and never
   lowers it.
+- A second set in the corpus, `corpus/holdout/`: six more synthetic projects
+  (TypeScript, PHP, Python, Kotlin and Java, Go with C and Rust,
+  infrastructure), written and labelled without running the scanner and
+  without reading its source. No rule is corrected against it, so its score
+  says more about code the rules have not seen than the score of the
+  `calibration` set does. `docs/ACCURACY.md` reports the two sets side by
+  side. A label written after the first run, for a line the scanner
+  reported and nobody had labelled, has `late = true`, and the document
+  counts them and gives the recall without them.
+- In the labels of the corpus, the four rules for a credential or a key
+  written in a file (`secret-in-config`, `hardcoded-secret`,
+  `hardcoded-key-or-nonce`, `hardcoded-key-bytes`) count as one fact on a
+  line: a label names the rule that fits the file, and the scanner agrees
+  when it reports any of them. A label no longer has to know which name the
+  scanner uses.
 - nginx, Apache httpd and HAProxy configuration is read by a parser for each
   format (blocks, containers, sections, quoting, comments, continuations).
   The directives that set protocol versions, key-exchange groups and cipher

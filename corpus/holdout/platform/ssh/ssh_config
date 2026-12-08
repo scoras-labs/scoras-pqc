@@ -1,0 +1,27 @@
+# Client configuration shipped to operator laptops and to the CI runners.
+Host bastion
+    HostName bastion.example.com
+    User ops
+    IdentityFile ~/.ssh/platform_ops
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile ~/.ssh/known_hosts.platform
+
+Host *.internal.example.com
+    ProxyJump bastion
+    User deploy
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+
+Host nas-archive
+    HostName nas01.internal.example.com
+    User backup
+    Port 2222
+    KexAlgorithms diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256
+
+Host *
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+    HashKnownHosts yes
+    ForwardAgent no

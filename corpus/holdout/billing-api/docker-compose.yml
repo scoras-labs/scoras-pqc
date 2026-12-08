@@ -1,0 +1,38 @@
+# Staging stack for billing-api: the service, its database and the cache.
+services:
+  api:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      NODE_ENV: staging
+      DATABASE_URL: postgres://billing_app:${DB_PASSWORD}@db:5432/billing
+      REDIS_URL: redis://cache:6379/0
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      # The staging endpoint of the payment provider has a self-signed certificate.
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+    depends_on:
+      - db
+      - cache
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 30s
+      retries: 3
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: billing_app
+      POSTGRES_PASSWORD: s8Lq2vXz7Tm4Kc9W
+      POSTGRES_DB: billing
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+  cache:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+volumes:
+  dbdata:

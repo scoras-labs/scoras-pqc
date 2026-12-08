@@ -1,0 +1,119 @@
+description = "A Python service that stores documents: HTTP API, records sealed at rest, signed download links, deduplication by hash, a backup worker over SFTP and HTTPS, key management, settings in YAML and TOML, a compose file."
+
+[[file]]
+path = "records_service/api.py"
+labels = [
+  { at = 'app.config["SECRET_KEY"] = "kT9w-2Lq8ZrVx5Hn0PbYc3Jd7Gm"', rule = "hardcoded-secret", verdict = "problem", why = "cookie signing key written in the source" },
+  { at = 'ADMIN_TOKEN = os.environ.get("RECORDS_ADMIN_TOKEN", "")', rule = "hardcoded-secret", verdict = "none", why = "token read from the environment, empty default" },
+  { at = 'digest = hashlib.sha1((account.salt + password).encode("utf-8")).hexdigest()', rule = "weak-hash", verdict = "problem", why = "salted SHA-1 of a password" },
+  { at = 'api_key = "".join(random.choice(KEY_ALPHABET) for _ in range(40))', rule = "weak-randomness", verdict = "problem", why = "API key drawn from the random module" },
+  { at = 'response.headers["ETag"] = hashlib.md5(body).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "MD5 as an ETag" },
+  { at = 'ctx.minimum_version = ssl.TLSVersion.TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "listener accepts TLS 1.0" },
+]
+
+[[file]]
+path = "records_service/links.py"
+labels = [
+  { at = '_DEFAULT_LINK_KEY = "5b1e9a07c4d2f3688e0a17b9d6c35f42a98e07d1b3c64f5a2e9d80c7164bfa3e"', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "HMAC key as a hex literal, used when the variable is not set" },
+  { at = 'LINK_KEY = bytes.fromhex(os.environ.get("RECORDS_LINK_KEY", _DEFAULT_LINK_KEY))', rule = "hardcoded-key-or-nonce", verdict = "none", why = "reads the key from the environment; the literal is on the line above" },
+  { at = 'return hmac.new(LINK_KEY, f"{record_id}{expires}".encode(), "sha1").hexdigest()', rule = "weak-hash", verdict = "either", why = "HMAC-SHA-1 for links of the old format" },
+  { at = 'return secrets.token_urlsafe(32)', rule = "weak-randomness", verdict = "none", why = "token from the secrets module" },
+]
+
+[[file]]
+path = "records_service/storage.py"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "none", why = "AES-CBC with HMAC-SHA-256 over id, IV and ciphertext, checked before decrypting" },
+  { at = '# The 1.x index was keyed by MD5; lookups by the old id still work.', rule = "weak-hash", verdict = "none", why = "MD5 named in a comment" },
+  { at = 'return "md5:" + hashlib.md5(data, usedforsecurity=False).hexdigest()', rule = "weak-hash", verdict = "inventory", why = "MD5 as the identifier of the old index" },
+  { at = 'digest = hashlib.sha1()', rule = "weak-hash", verdict = "inventory", why = "SHA-1 as a checksum after a copy" },
+]
+
+[[file]]
+path = "records_service/keys.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "ML-KEM-768 is named and an encapsulation is really called" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa', rule = "*", verdict = "either", why = "import" },
+  { at = 'RECOVERY_SALT = bytes.fromhex("7e3c9a15d08b46f2a1c5e9037bd4f608")', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "fixed salt of a passphrase KDF, hex literal" },
+  { at = 'return bytes.fromhex(raw)', rule = "hardcoded-key-or-nonce", verdict = "none", why = "key decoded from an environment variable" },
+  { at = 'private = rsa.generate_private_key(public_exponent=65537, key_size=bits)', rule = "rsa", verdict = "problem", why = "RSA key pair for key transport" },
+  { at = 'return ed25519.Ed25519PrivateKey.generate()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 signing key" },
+  { at = 'ours = ec.generate_private_key(ec.SECP256R1())', rule = "*", verdict = "either", why = "key of the ECDH exchange labelled on the next line" },
+  { at = 'shared = ours.exchange(ec.ECDH(), peer_public)', rule = "ecdh-dh", verdict = "problem", why = "ECDH on P-256 with no post-quantum part" },
+  { at = 'with oqs.KeyEncapsulation("ML-KEM-768") as kem:', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM-768 in use" },
+  { at = 'ciphertext, shared = kem.encap_secret(peer_public)', rule = "pqc-adoption", verdict = "either", why = "second line of the encapsulation" },
+]
+
+[[file]]
+path = "records_service/legacy_archive.py"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "3DES-CBC decrypted with nothing that authenticates the archive" },
+  { at = 'from Crypto.Cipher import AES, DES3', rule = "*", verdict = "either", why = "import" },
+  { at = 'ARCHIVE_IV = bytes([0x52, 0x41, 0x52, 0x43, 0x31, 0x9C, 0x07, 0xE4])', rule = "hardcoded-key-bytes", verdict = "problem", why = "one fixed IV for every archive" },
+  { at = 'INDEX_KEY = b"\x4b\x1d\x90\xa7', rule = "hardcoded-key-bytes", verdict = "problem", why = "AES key as a bytes literal" },
+  { at = 'cipher = AES.new(INDEX_KEY, AES.MODE_ECB)', rule = "ecb-mode", verdict = "problem", why = "AES in ECB mode" },
+  { at = 'cipher = DES3.new(key, DES3.MODE_CBC, iv=ARCHIVE_IV)', rule = "weak-cipher", verdict = "problem", why = "Triple DES" },
+  { at = 'log.warning("%s is a 3DES archive (format %d); migrate it", path, version)', rule = "weak-cipher", verdict = "none", why = "3DES named in a log message" },
+]
+
+[[file]]
+path = "worker/backup.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "docstring and manifest say ML-KEM-768; the key is wrapped with RSA-OAEP" },
+  { at = 'post-quantum KEM (ML-KEM-768, formerly Kyber), so that a copy recorded on the', rule = "pqc-adoption", verdict = "none", why = "named in a docstring, not used" },
+  { at = 'oaep = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None)', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport" },
+  { at = 'wrapped = site_key.encrypt(key, oaep)', rule = "rsa", verdict = "either", why = "second line of the RSA-OAEP wrap" },
+  { at = 'return sealed, {"kem": "ML-KEM-768", "cipher": "AES-256-GCM", "wrapped_key": wrapped.hex()}', rule = "pqc-adoption", verdict = "none", why = "a name written in the manifest; no post-quantum call" },
+  { at = 'client.set_missing_host_key_policy(paramiko.RejectPolicy())', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "unknown host keys are rejected" },
+  { at = 'client.set_missing_host_key_policy(paramiko.AutoAddPolicy())', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "any host key is accepted" },
+  { at = "headers={\"Authorization\": f\"Bearer {cfg['token']}\"},", rule = "hardcoded-secret", verdict = "none", why = "the token comes from the configuration; nothing literal" },
+  { at = 'verify=False,  # the catalogue has a certificate from the internal CA', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off for the request" },
+]
+
+[[file]]
+path = "config/settings.yaml"
+labels = [
+  { at = 'password: "Qv7#mLp2xR9tWz4k"', rule = "secret-in-config", verdict = "problem", why = "database password in the settings" },
+  { at = 'sslmode: verify-full', rule = "tls-verification-disabled", verdict = "none", why = "certificate and host name are verified" },
+  { at = 'verify_tls: false', rule = "tls-verification-disabled", verdict = "problem", why = "verification switched off by a setting" },
+  { at = 'signing_key: "<set RECORDS_LINK_KEY>"', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = 'legacy_id_digest: md5', rule = "weak-hash", verdict = "inventory", why = "MD5 as the identifier of the old index" },
+  { at = 'min_version: "TLSv1.2"', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 is not a legacy version" },
+  { at = 'groups: "X25519MLKEM768:X25519"', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group listed first" },
+  { at = 'groups: "X25519MLKEM768:X25519"', rule = "ecdh-dh", verdict = "either", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'ssl_version: "TLSv1.0"', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 set for the mirror" },
+]
+
+[[file]]
+path = "config/service.toml"
+labels = [
+  { at = 'queue_url = "redis://:r3d1s-Qp8vZk2m@queue.example.net:6379/0"', rule = "secret-in-config", verdict = "problem", why = "password inside a connection URL" },
+  { at = 'password_hash = "sha1"', rule = "weak-hash", verdict = "problem", why = "SHA-1 selected as the password digest" },
+  { at = 'key_file = "/run/secrets/backup_ssh_key"', rule = "secret-in-config", verdict = "none", why = "path of a key file, not a key" },
+  { at = 'signature = "Ed25519"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 selected for the manifest signature" },
+  { at = 'min_version = "1.2"', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 is not a legacy version" },
+  { at = 'ciphers = "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305"', rule = "*", verdict = "either", why = "TLS 1.2 suites with a classical key exchange" },
+]
+
+[[file]]
+path = "docker-compose.yml"
+labels = [
+  { at = 'RECORDS_MASTER_KEY: ${RECORDS_MASTER_KEY:?set it in .env}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'OBJECT_STORE_ACCESS_KEY: AKIAQ7XJ2MPLD4RTW9ZC', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier in the file (invented)" },
+  { at = 'OBJECT_STORE_SECRET_KEY: ${OBJECT_STORE_SECRET_KEY}', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
+  { at = 'POSTGRES_PASSWORD: records-local-Hk82dPq', rule = "secret-in-config", verdict = "problem", why = "database password in the compose file" },
+  { at = 'POSTGRES_HOST_AUTH_METHOD: md5', rule = "weak-hash", verdict = "problem", why = "MD5 password authentication for the database" },
+  { at = 'ssh -o StrictHostKeyChecking=no -i /run/secrets/backup_ssh_key', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key checking off for the off-site sync" },
+]
+
+[[file]]
+path = "tests/test_storage.py"
+labels = [
+  { at = 'from cryptography.hazmat.primitives.asymmetric import rsa', rule = "*", verdict = "either", why = "import" },
+  { at = 'TEST_MASTER_KEY = "1f" * 32', rule = "hardcoded-key-or-nonce", verdict = "either", why = "fixture key of a test; protects nothing" },
+  { at = 'STAGING_SFTP = {"host": "sftp.staging.example.net", "user": "records-ci", "password": "Tr4nsfer!stage-2291"}', rule = "hardcoded-secret", verdict = "problem", why = "password of an account on a shared server, in a test" },
+  { at = 'assert storage.legacy_id(b"abc") == "md5:900150983cd24fb0d6963f7d28e17f72"', rule = "weak-hash", verdict = "none", why = "a digest value written down" },
+  { at = 'assert storage.legacy_id(b"abc") == "md5:900150983cd24fb0d6963f7d28e17f72"', rule = "hardcoded-key-or-nonce", verdict = "none", why = "the hex string is a digest, not a key" },
+  { at = 'rng = random.Random(20240117)', rule = "weak-randomness", verdict = "none", why = "seeded generator for test payloads" },
+  { at = 'private = rsa.generate_private_key(public_exponent=65537, key_size=2048)', rule = "rsa", verdict = "either", why = "throwaway key pair of a test" },
+]

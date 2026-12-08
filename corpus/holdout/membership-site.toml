@@ -1,0 +1,118 @@
+description = "A PHP site with a members area: registration, login and password reset, sessions and cookies, uploads with checksums, the callback of a payment gateway, outbound requests with curl, settings in .ini, .env and XML, a web server virtual host and a shell deploy script."
+
+[[file]]
+path = "src/Auth/Accounts.php"
+labels = [
+  { at = '$confirmCode = bin2hex(random_bytes(16));', rule = "weak-randomness", verdict = "none", why = "code from the cryptographic generator" },
+  { at = '// Members imported from the old forum still have an unsalted MD5 digest (32 hex characters).', rule = "weak-hash", verdict = "none", why = "algorithm named in a comment" },
+  { at = "if (!hash_equals($row['password_hash'], md5($password))) {", rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = '$token = md5(uniqid((string) mt_rand(), true));', rule = "weak-randomness", verdict = "problem", why = "password reset token from mt_rand and uniqid" },
+  { at = '$token = md5(uniqid((string) mt_rand(), true));', rule = "weak-hash", verdict = "problem", why = "MD5 makes a password reset token" },
+]
+
+[[file]]
+path = "src/Auth/Session.php"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "none", why = "AES-256-CBC with an HMAC-SHA256 over IV and ciphertext, checked before decrypting" },
+  { at = '* ciphertext; the first version used ECB with no tag and is no longer accepted.', rule = "ecb-mode", verdict = "none", why = "mode named in a comment" },
+  { at = "private const CSRF_FIELD = '_csrf_token';", rule = "hardcoded-secret", verdict = "none", why = "name of a form field" },
+  { at = "private const COOKIE_KEY = 'a41c74ee38712b48863f0b5df6e82567d925db6ca369d8e742a99074802eb5e2';", rule = "hardcoded-key-or-nonce", verdict = "problem", why = "fixed AES key as a hex string" },
+  { at = "$_SESSION['agent'] = sha1($_SERVER['HTTP_USER_AGENT'] ?? '');", rule = "weak-hash", verdict = "inventory", why = "SHA-1 shortens the user agent into an identifier" },
+  { at = "return (string) getenv('SESSION_SECRET');", rule = "hardcoded-secret", verdict = "none", why = "secret read from the environment" },
+]
+
+[[file]]
+path = "src/Uploads/Storage.php"
+labels = [
+  { at = "$contentId = sha1_file($file['tmp_name']);", rule = "weak-hash", verdict = "inventory", why = "SHA-1 as the content identifier of an upload" },
+  { at = "'checksum' => md5_file($target),", rule = "weak-hash", verdict = "inventory", why = "MD5 checksum of a stored file" },
+  { at = "'sha256' => hash_file('sha256', $target),", rule = "weak-hash", verdict = "none", why = "SHA-256" },
+  { at = "return $this->root . '/tmp/' . uniqid('resize_', true);", rule = "weak-randomness", verdict = "none", why = "name of a scratch file, no key material" },
+]
+
+[[file]]
+path = "src/Payment/GatewayCallback.php"
+labels = [
+  { at = '* also sends the old "sign" field (an MD5 over the order fields and the merchant secret).', rule = "weak-hash", verdict = "none", why = "algorithm named in a comment" },
+  { at = "private const MERCHANT_SECRET = 'mK7vQ2xLr9TzWc4NpH3sYd8B';", rule = "hardcoded-secret", verdict = "problem", why = "merchant secret written in the code" },
+  { at = "$expected = hash_hmac('sha1', $rawBody, self::MERCHANT_SECRET);", rule = "weak-hash", verdict = "either", why = "HMAC-SHA-1" },
+  { at = "$expected = md5(self::MERCHANT_ID . $fields['order_id'] . $fields['amount'] . self::MERCHANT_SECRET);", rule = "weak-hash", verdict = "problem", why = "MD5 with a secret appended, used as a message authentication code" },
+  { at = "$plain = openssl_decrypt(base64_decode($encoded), 'des-ede3-ecb', $key, OPENSSL_RAW_DATA);", rule = "weak-cipher", verdict = "problem", why = "3DES" },
+  { at = "$plain = openssl_decrypt(base64_decode($encoded), 'des-ede3-ecb', $key, OPENSSL_RAW_DATA);", rule = "ecb-mode", verdict = "problem", why = "ECB mode" },
+  { at = "/** Refund requests carry the member's bank details, sealed with the gateway's RSA public key. */", rule = "rsa", verdict = "none", why = "algorithm named in a comment" },
+  { at = 'if (!openssl_public_encrypt($json, $sealed, $key, OPENSSL_PKCS1_OAEP_PADDING)) {', rule = "rsa", verdict = "problem", why = "RSA-OAEP encryption of the refund request" },
+]
+
+[[file]]
+path = "src/Http/Client.php"
+labels = [
+  { at = "'Authorization: Bearer ' . getenv('GATEWAY_TOKEN'),", rule = "hardcoded-secret", verdict = "none", why = "token read from the environment" },
+  { at = 'CURLOPT_SSL_VERIFYPEER => true,', rule = "tls-verification-disabled", verdict = "none", why = "verification on" },
+  { at = 'CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2,', rule = "pqc-blocked-by-config", verdict = "problem", why = "maximum version leaves TLS 1.3 out" },
+  { at = 'CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2,', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 is not a legacy version" },
+  { at = 'curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = 'curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);', rule = "tls-verification-disabled", verdict = "problem", why = "host name check off" },
+  { at = 'curl_setopt($ch, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_0);', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 allowed" },
+]
+
+[[file]]
+path = "config/app.ini"
+labels = [
+  { at = 'password = "gV5!tRz8qLm2Xw"', rule = "secret-in-config", verdict = "problem", why = "database password" },
+  { at = 'session_secret = "${SESSION_SECRET}"', rule = "secret-in-config", verdict = "none", why = "reference to the environment" },
+  { at = 'password =', rule = "secret-in-config", verdict = "none", why = "empty value" },
+  { at = '; min_tls = TLSv1.0  ; needed by the old relay, which was switched off', rule = "tls-legacy-version", verdict = "none", why = "setting commented out" },
+  { at = 'api_key = "c7Tq2Lm9XvRz4KwJ8pNs6Yd3"', rule = "secret-in-config", verdict = "problem", why = "API key of the gateway" },
+]
+
+[[file]]
+path = ".env"
+labels = [
+  { at = 'APP_SECRET=e9f3a36748f541c62e7c5c9b3b91bcdb', rule = "secret-in-config", verdict = "problem", why = "application secret" },
+  { at = 'DB_PASSWORD=gV5!tRz8qLm2Xw', rule = "secret-in-config", verdict = "problem", why = "database password" },
+  { at = 'MAIL_PASSWORD=null', rule = "secret-in-config", verdict = "none", why = "null, no value" },
+  { at = 'GATEWAY_TOKEN=Yp6Lw3TzKq9XvRm2Jc8NsHd4', rule = "secret-in-config", verdict = "problem", why = "token of the gateway" },
+  { at = 'GATEWAY_PUBLIC_KEY_PATH=/etc/members/gateway_public.pem', rule = "secret-in-config", verdict = "none", why = "path of a public key" },
+]
+
+[[file]]
+path = "config/services.xml"
+labels = [
+  { at = '<parameter key="mailer.password">%env(MAIL_PASSWORD)%</parameter>', rule = "secret-in-config", verdict = "none", why = "reference to the environment" },
+  { at = '<parameter key="gateway.merchant_secret">mK7vQ2xLr9TzWc4NpH3sYd8B</parameter>', rule = "secret-in-config", verdict = "problem", why = "merchant secret" },
+  { at = '<parameter key="gateway.ssl_version">TLSv1.2</parameter>', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2" },
+  { at = '<parameter key="newsletter.verify_peer">false</parameter>', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off by a setting" },
+  { at = '<parameter key="uploads.checksum">md5</parameter>', rule = "weak-hash", verdict = "inventory", why = "MD5 chosen for upload checksums by a setting" },
+]
+
+[[file]]
+path = "deploy/apache/members.conf"
+labels = [
+  { at = 'SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1', rule = "tls-legacy-version", verdict = "none", why = "the line removes the legacy versions" },
+  { at = 'SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20:!aNULL:!3DES:!RC4', rule = "weak-cipher", verdict = "none", why = "3DES and RC4 are removed by the line" },
+  { at = 'SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20:!aNULL:!3DES:!RC4', rule = "ecdh-dh", verdict = "either", why = "TLS 1.2 suites with a classical key exchange" },
+  { at = 'SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1', rule = "pqc-adoption", verdict = "inventory", why = "hybrid post-quantum group listed first" },
+  { at = 'SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1', rule = "ecdh-dh", verdict = "either", why = "classical groups kept as the fallback of the hybrid one" },
+  { at = 'SSLProtocol -all +TLSv1 +TLSv1.1 +TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = 'SSLProtocol -all +TLSv1 +TLSv1.1 +TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out of the protocol list" },
+  { at = 'SSLCipherSuite HIGH:MEDIUM:RC4:3DES:!aNULL', rule = "weak-cipher", verdict = "problem", why = "RC4 and 3DES suites enabled" },
+  { at = 'SSLOpenSSLConfCmd Curves prime256v1:secp384r1', rule = "pqc-blocked-by-config", verdict = "problem", why = "groups pinned to classical curves" },
+  { at = 'SSLOpenSSLConfCmd Curves prime256v1:secp384r1', rule = "ecdh-dh", verdict = "either", why = "classical ECDH groups are really configured, but it is the same fact as the pinned group list already labelled under pqc-blocked-by-config", late = true },
+  { at = 'SSLProxyVerify none', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the proxied host not verified" },
+]
+
+[[file]]
+path = "deploy/deploy.sh"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "openssl enc with AES-256-CBC and nothing that authenticates the dump" },
+  { at = 'SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10"', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key checking off for every ssh and scp of the loop" },
+  { at = "DB_PASS='rW8!kLq3TzVm5Xc'", rule = "hardcoded-secret", verdict = "problem", why = "database password written in the script" },
+  { at = 'GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=no" git fetch --tags origin', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key checking off for the fetch" },
+  { at = 'md5sum "$ARCHIVE"', rule = "weak-hash", verdict = "inventory", why = "MD5 checksum of the release archive" },
+  { at = '| openssl enc -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -out "/tmp/${RELEASE}.sql.enc"', rule = "hardcoded-secret", verdict = "none", why = "passphrase read from the environment" },
+  { at = 'scp -o StrictHostKeyChecking=accept-new', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "accept-new keeps the check for known hosts" },
+  { at = 'curl -fsS --cacert /etc/ssl/internal-ca.pem "https://web1.intranet.example.net/health"', rule = "curl-insecure", verdict = "none", why = "verified against the internal CA" },
+  { at = 'curl -k -fsS "https://web2.intranet.example.net/health"', rule = "curl-insecure", verdict = "problem", why = "curl -k" },
+  { at = 'curl --silent --insecure -X POST -H "X-Purge-Token: ${PURGE_TOKEN:?}" \', rule = "curl-insecure", verdict = "problem", why = "curl --insecure" },
+  { at = 'rm -f "$ARCHIVE" "$ARCHIVE.sha256" "$ARCHIVE.md5"', rule = "weak-hash", verdict = "none", why = "a file name with the .md5 extension being removed; nothing is hashed on the line", late = true },
+]

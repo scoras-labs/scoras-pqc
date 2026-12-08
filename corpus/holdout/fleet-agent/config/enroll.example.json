@@ -1,0 +1,29 @@
+{
+  "_comment": "Copy to /etc/fleet-agent/enroll.json and fill in the values from the fleet console.",
+  "control_plane": "https://control.fleet.example.net:8443",
+  "site": "site-00",
+  "enroll_token": "<paste the one-time token here>",
+  "client_key": {
+    "algorithm": "ecdsa-p256",
+    "path": "/etc/fleet-agent/tls/agent.key"
+  },
+  "tls": {
+    "ca_file": "/etc/fleet-agent/tls/fleet-ca.pem",
+    "server_name": "control.fleet.example.net"
+  },
+  "hardware_token": {
+    "slot": 0,
+    "pin_file": "/etc/fleet-agent/token.pin",
+    "pin_cipher": "des-ede3-ecb",
+    "retries": 3
+  },
+  "proxy": {
+    "url": "http://proxy.site.example.net:3128",
+    "username": "fleet",
+    "password": "Tq8#fleet-proxy-2023"
+  },
+  "labels": {
+    "rack": "",
+    "owner": ""
+  }
+}

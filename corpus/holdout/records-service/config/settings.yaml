@@ -1,0 +1,38 @@
+# Settings of the records service.
+# ${NAME} is replaced from the environment when the file is loaded.
+service:
+  listen: 0.0.0.0:8443
+  public_url: https://records.example.com
+  log_level: info
+
+database:
+  host: db.records.example.net
+  port: 5432
+  name: records
+  user: records_app
+  password: "Qv7#mLp2xR9tWz4k"
+  sslmode: verify-full
+
+object_store:
+  endpoint: https://objects.example.net
+  bucket: records-blobs
+  verify_tls: false
+
+links:
+  ttl_seconds: 900
+  signing_key: "<set RECORDS_LINK_KEY>"
+
+dedup:
+  id_digest: sha256
+  legacy_id_digest: md5
+
+ingress_tls:
+  min_version: "TLSv1.2"
+  # Hybrid group first, the classical one for clients that do not have it.
+  groups: "X25519MLKEM768:X25519"
+
+mirror:
+  url: https://mirror.example.org/records
+  # The mirror appliance cannot do better than this.
+  ssl_version: "TLSv1.0"
+  retries: 3

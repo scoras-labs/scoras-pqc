@@ -1,0 +1,48 @@
+# Local stack: API, backup worker, database, queue and the off-site sync.
+services:
+  api:
+    build: .
+    command: gunicorn --bind 0.0.0.0:8443 records_service.api:app
+    ports:
+      - "8443:8443"
+    environment:
+      RECORDS_MASTER_KEY: ${RECORDS_MASTER_KEY:?set it in .env}
+      RECORDS_BLOB_DIR: /var/lib/records/blobs
+      OBJECT_STORE_ACCESS_KEY: AKIAQ7XJ2MPLD4RTW9ZC
+      OBJECT_STORE_SECRET_KEY: ${OBJECT_STORE_SECRET_KEY}
+    volumes:
+      - blobs:/var/lib/records/blobs
+    depends_on:
+      - db
+      - queue
+
+  worker:
+    build: .
+    command: python -m worker.backup
+    env_file: .env
+    volumes:
+      - blobs:/var/lib/records/blobs:ro
+      - backups:/backups
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: records_app
+      POSTGRES_PASSWORD: records-local-Hk82dPq
+      POSTGRES_HOST_AUTH_METHOD: md5
+
+  queue:
+    image: redis:7
+
+  offsite-sync:
+    image: alpine:3.20
+    volumes:
+      - backups:/backups:ro
+    command: >
+      sh -c "apk add --no-cache rsync openssh-client &&
+             rsync -az -e 'ssh -o StrictHostKeyChecking=no -i /run/secrets/backup_ssh_key'
+             /backups/ records-backup@backup.example.org:/srv/records/"
+
+volumes:
+  blobs:
+  backups:

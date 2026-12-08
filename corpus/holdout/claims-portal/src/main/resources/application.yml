@@ -1,0 +1,37 @@
+# Outbound connections of the portal. The document after the separator is
+# the profile for a developer machine.
+claims:
+  outbound:
+    connect-timeout: 5s
+    reinsurer:
+      url: https://gateway.reinsurer.example.org/v2
+      client-id: claims-portal
+      client-secret: "u7Xq-Reins-0c4e9b1a55d2"
+      tls:
+        protocols: [TLSv1.3, TLSv1.2]
+        named-groups: x25519,secp256r1,secp384r1
+        trust-all: false
+    adjusters:
+      url: https://adjusters.example.net/api
+      tls:
+        protocols: [TLSv1.3]
+        named-groups: X25519MLKEM768,x25519
+  signing:
+    key-alias: decisions-2024
+    key-password: ${CLAIMS_SIGNING_KEY_PASSWORD}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:mem:claims
+claims:
+  outbound:
+    reinsurer:
+      url: https://localhost:9443/v2
+      tls:
+        trust-all: true
+  token:
+    secret: local-dev-only-not-a-secret

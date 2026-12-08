@@ -1,0 +1,47 @@
+# OpenSSL configuration of the internal CA host.
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+MinProtocol = TLSv1
+Groups = X25519:P-256:P-384
+
+[ca]
+default_ca = internal_ca
+
+[internal_ca]
+dir = /srv/pki/internal
+database = $dir/index.txt
+serial = $dir/serial
+new_certs_dir = $dir/issued
+certificate = $dir/ca.crt
+private_key = $dir/private/ca.key
+default_days = 825
+default_md = sha1
+policy = policy_match
+copy_extensions = copy
+
+[policy_match]
+organizationName = match
+commonName = supplied
+
+[req]
+default_md = sha256
+distinguished_name = req_dn
+x509_extensions = v3_ca
+prompt = no
+input_password = ca-pass-2019
+
+[req_dn]
+O = Example Organization
+CN = Example Internal Issuing CA
+
+[v3_ca]
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash

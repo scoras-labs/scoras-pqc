@@ -34,7 +34,20 @@ const LIVE_RULES: &[&str] = &[
 ];
 
 /// The sets of the corpus, each a directory of `corpus/`.
-const SETS: &[&str] = &["calibration"];
+const SETS: &[&str] = &["calibration", "holdout"];
+
+/// What a set is for, as the accuracy document says it.
+fn about(set: &str) -> &'static str {
+    match set {
+        "calibration" => {
+            "The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case."
+        }
+        "holdout" => {
+            "This set only measures. Its projects were written and labelled without running the scanner and without reading its source, and no rule is corrected against it. If that ever changes, this document will say so."
+        }
+        _ => panic!("`{set}` has no description"),
+    }
+}
 
 /// What is true of a labelled line, for one rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -63,6 +76,10 @@ struct Label {
     rule: String,
     verdict: Verdict,
     why: String,
+    /// True for a label written after the scanner was first run on the
+    /// project, for a line that it reported and that had no label.
+    #[serde(default)]
+    late: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,6 +105,7 @@ struct Resolved {
     rule: String,
     verdict: Verdict,
     why: String,
+    late: bool,
 }
 
 /// What the scanner did with a file, line and rule.
@@ -167,10 +185,12 @@ fn language(path: &str) -> &'static str {
         "js" | "mjs" | "cjs" | "jsx" | "ts" | "tsx" => "JavaScript and TypeScript",
         "go" => "Go",
         "java" => "Java",
+        "kt" | "kts" => "Kotlin",
+        "php" => "PHP",
         "c" | "h" | "cc" | "cpp" => "C and C++",
         "rs" => "Rust",
         "sh" | "bash" => "Shell",
-        "pub" | "jwks" | "jwk" => "Key files",
+        "pub" | "jwks" | "jwk" | "pem" | "crt" | "cer" | "key" | "csr" => "Key files",
         _ => "Configuration",
     }
 }
@@ -282,6 +302,7 @@ fn load(set: &'static str, problems: &mut Vec<String>) -> Vec<Project> {
                     rule: l.rule.clone(),
                     verdict: l.verdict,
                     why: l.why.clone(),
+                    late: l.late,
                 });
             }
         }
@@ -294,6 +315,18 @@ fn load(set: &'static str, problems: &mut Vec<String>) -> Vec<Project> {
     }
     out
 }
+
+/// Rules that state the same fact about a line: a credential or a key written
+/// in a file. A label names one of them (rule 4 of the rules for labelling).
+/// A finding of another one on the line, with no label of its own, stands for
+/// the rule of the label, so that a label does not have to know which of the
+/// names the scanner uses.
+const SAME_FACT: &[&str] = &[
+    "secret-in-config",
+    "hardcoded-secret",
+    "hardcoded-key-or-nonce",
+    "hardcoded-key-bytes",
+];
 
 /// Scans a project and compares every finding with its label. Findings
 /// without a label go to `unlabelled`.
@@ -323,10 +356,37 @@ fn score(project: &Project, unlabelled: &mut Vec<String>) -> Vec<Scored> {
         .iter()
         .map(|l| ((l.file.as_str(), l.line, l.rule.as_str()), l))
         .collect();
+    // A finding with no label of its own, on a line whose label names another
+    // rule of the same fact, stands for that label.
+    let mut stands_for: BTreeMap<(&str, Option<usize>, &str), Reported> = BTreeMap::new();
+    let mut accounted: BTreeSet<(&str, Option<usize>, &str)> = BTreeSet::new();
+    for l in &project.labels {
+        if !SAME_FACT.contains(&l.rule.as_str())
+            || reported.contains_key(&(l.file.clone(), l.line, l.rule.clone()))
+        {
+            continue;
+        }
+        for other in SAME_FACT.iter().filter(|r| **r != l.rule) {
+            if by_key.contains_key(&(l.file.as_str(), l.line, *other)) {
+                continue;
+            }
+            let Some(now) = reported.get(&(l.file.clone(), l.line, (*other).to_string())) else {
+                continue;
+            };
+            accounted.insert((l.file.as_str(), l.line, *other));
+            let entry = stands_for
+                .entry((l.file.as_str(), l.line, l.rule.as_str()))
+                .or_insert(*now);
+            if *now == Reported::Problem {
+                *entry = *now;
+            }
+        }
+    }
     for (file, line, rule) in reported.keys() {
         let exact = by_key.contains_key(&(file.as_str(), *line, rule.as_str()));
         let any = by_key.contains_key(&(file.as_str(), *line, "*"));
-        if !exact && !any {
+        let same_fact = accounted.contains(&(file.as_str(), *line, rule.as_str()));
+        if !exact && !any && !same_fact {
             let evidence = result
                 .findings
                 .iter()
@@ -349,6 +409,7 @@ fn score(project: &Project, unlabelled: &mut Vec<String>) -> Vec<Scored> {
         .filter_map(|l| {
             let now = reported
                 .get(&(l.file.clone(), l.line, l.rule.clone()))
+                .or_else(|| stands_for.get(&(l.file.as_str(), l.line, l.rule.as_str())))
                 .copied()
                 .unwrap_or(Reported::Nothing);
             Some(Scored {
@@ -709,11 +770,32 @@ fn render(date: &str) -> String {
             .flat_map(|p| &p.labels)
             .filter(|l| l.verdict == Verdict::Either)
             .count();
+        let late = projects
+            .iter()
+            .filter(|p| p.set == *set)
+            .flat_map(|p| &p.labels)
+            .filter(|l| l.late)
+            .count();
         let _ = writeln!(s, "## The `{set}` set\n");
+        let _ = writeln!(s, "{}\n", about(set));
         let _ = writeln!(
             s,
             "Of the {traps} lines labelled as nothing to report, {quiet} are not reported. {either} more labels are matters of convention (an import, a type in a signature) and are left out of the score.\n"
         );
+        if late > 0 {
+            // A late label is on a line that the scanner reported, so a late
+            // problem is never a miss: the recall without them is the
+            // careful reading.
+            let mut early = Tally::default();
+            for x in of_set.iter().filter(|x| !x.label.late) {
+                early.add(x.outcome);
+            }
+            let _ = writeln!(
+                s,
+                "{late} of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is {}.\n",
+                percent(early.recall())
+            );
+        }
         s.push_str("### By rule\n\n");
         breakdown(
             &mut s,
@@ -774,7 +856,7 @@ fn render(date: &str) -> String {
 
     s.push_str("## Limits\n\n");
     s.push_str("- The corpus is synthetic and written by the maintainers of the scanner. It has the cases they thought of. The numbers say which known cases work, and whether a version is better or worse than the one before. On other code the scanner meets cases nobody wrote down, so expect it to be wrong more often than here.\n");
-    s.push_str("- The rules are corrected against the `calibration` set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case, and not an estimate for code the rules were not corrected against.\n");
+    s.push_str("- The rules are corrected against the `calibration` set, so its numbers are the best case. The `holdout` set is the one to read for code the rules were not corrected against. It is synthetic too, and small, and written for this project: code from elsewhere can still be harder.\n");
     s.push_str("- The corpus is small. A rule with five labels moves twenty points with one of them: read the counts before the percentages.\n");
     s.push_str("- A label is about one line and one rule. The severity above `info`, the algorithm named in the finding and the remediation text are not measured.\n");
     s.push_str("- Only `scan` is measured. The rules of the `tls` command come from a handshake and are tested against local servers (`tests/tls_local.rs`).\n");

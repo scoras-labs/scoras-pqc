@@ -18,6 +18,7 @@ corpus/
   calibration/          a set of projects
     web-service/        a project: the tree that is scanned
     web-service.toml    its labels, kept outside the tree
+  holdout/              a second set, with the same layout
 ```
 
 The labels stay outside the project so that the scanner reads exactly the
@@ -33,7 +34,36 @@ files a project would have.
 | `edge` | Infrastructure: nginx, Apache httpd, HAProxy, OpenSSH, OpenSSL, a provisioning script, containers, Terraform, public keys |
 
 `calibration` is the set that detection may be adjusted against: when the
-scanner is wrong about one of its lines, the rule can be corrected.
+scanner is wrong about one of its lines, the rule can be corrected. Its score
+is therefore the best case.
+
+`holdout` is the set that only measures:
+
+| Project | Contents |
+|---|---|
+| `billing-api` | TypeScript service for invoices and payment webhooks: tokens, passwords, signatures, notes encrypted at rest, an outbound client |
+| `membership-site` | PHP site with a members area: login, password reset, uploads, a payment callback, outbound requests, a deploy script |
+| `records-service` | Python document store: records encrypted at rest, signed links, deduplication, backups over SSH and HTTPS, key management |
+| `claims-portal` | JVM service in Kotlin and Java: ciphers, signatures, keystores, tokens, TLS clients, application settings |
+| `fleet-agent` | Agent for machines: a daemon in Go, a C library for a hardware token, an updater in Rust |
+| `platform` | Infrastructure: web servers, OpenSSH, OpenSSL, Terraform, containers, a CI workflow, an Ansible playbook, provisioning scripts, public keys |
+
+### Rules for the holdout set
+
+1. A project of the holdout is written and labelled without running the
+   scanner and without reading its source. The writer has the
+   [rule reference](../docs/RULES.md) and this guide, and nothing else of the
+   project.
+2. No rule is corrected against a line of the holdout. A disagreement stays
+   in [docs/ACCURACY.md](../docs/ACCURACY.md) as it is. When a change made
+   for another reason moves the score of the holdout, the diff of that
+   document shows it.
+3. If a rule is ever corrected against a project of the holdout, the project
+   moves to `calibration` in the same pull request, and the accuracy document
+   says so. A set that was used to correct no longer measures.
+4. A label written after the scanner was first run on the project, for a line
+   that it reported and that had no label, has `late = true`. The accuracy
+   document counts them.
 
 ## Labels
 
@@ -53,6 +83,7 @@ labels = [
 | `rule` | The id of a rule of `scan` ([rule reference](../docs/RULES.md)), or `*` for every rule, with the verdict `either` only |
 | `verdict` | What is true of the line for that rule (table below) |
 | `why` | The reason, in a few words |
+| `late` | `true` for a label written after the scanner was first run on the project, for a line it reported that had no label. Absent otherwise |
 
 | Verdict | Meaning | The scanner agrees when it |
 |---|---|---|
@@ -74,9 +105,10 @@ labels = [
    and the uses on which the standards give no clear answer (HMAC-SHA-1).
 4. One fact, one label. Where two rules describe the same fact (a credential
    in a configuration file is `secret-in-config` and `hardcoded-secret`; a
-   key literal is `hardcoded-key-or-nonce` and `hardcoded-secret`), the label
-   names the rule that the scanner reports; when it reports neither, the rule
-   whose description fits the file.
+   key literal is `hardcoded-key-or-nonce`, `hardcoded-key-bytes` and
+   `hardcoded-secret`), the label names the rule whose description fits the
+   file. The scanner agrees when it reports any of these four rules on the
+   line, so a label does not have to know which name the scanner uses.
 5. A construct over several lines is labelled on the line that the scanner
    reports, when it reports one of them.
 6. Hosts are RFC 2606 names. Keys, tokens and passwords are synthetic.
@@ -121,12 +153,18 @@ never lowers them. A lower score is accepted only by editing the file by
 hand, with the reason in the pull request: new labels for cases the scanner
 does not handle yet, or a finding that was counted as right and is not.
 
+The `holdout` set has no floor. A floor would be a reason to correct a rule
+against it. Its score is in the accuracy document, and a change that moves
+it shows in the diff of that document.
+
 ## What the corpus does not say
 
-- It is synthetic and written by the people who write the scanner. It has
-  the cases they thought of, so it says which known cases work, and whether
-  a change makes them better or worse. It is not the rate of error on other
-  code.
+- It is synthetic and written for this project. The `calibration` set has
+  the cases its writers thought of and the rules were corrected against it,
+  so it says which known cases work, and whether a change makes them better
+  or worse. The `holdout` set is written without knowing the patterns of the
+  scanner, which makes its score closer to what other code gives. Neither is
+  the rate of error on other code.
 - It is small. A rule with five labels moves twenty points with one of them.
 - A label is about one line and one rule. The severity above `info`, the
   algorithm named in the finding and the remediation text are not measured.
@@ -134,11 +172,11 @@ does not handle yet, or a finding that was counted as right and is not.
 ## Synthetic values
 
 Every key, token and password in this directory was written for the corpus;
-none is, or was ever, a real credential. The public keys and the certificate
-were generated for it and their private halves were discarded. The private
-key block has no key in it. One of the two access key identifiers is
-invented and the other is the example published in the documentation of the
-service.
+none is, or was ever, a real credential. The public keys and the
+certificates were generated for it and their private halves were discarded.
+The private key blocks have no key in them. One access key identifier of
+the `calibration` set is the example published in the documentation of the
+service; the others are invented.
 
 The repository's own `.pqcignore` excludes this directory from scans of the
 repository.
