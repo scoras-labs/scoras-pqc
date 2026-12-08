@@ -548,6 +548,13 @@ into a syntax tree, and the two levels are combined per file:
     reported: a marker inside a string, a `#` in the middle of a word, a
     block comment that never closes. A block comment that opens after code
     and closes on a later line counts in C, C++ and Objective-C only.
+  - In the same languages a string on one line that reads as a sentence is
+    text as well: the message of an error or of a notice
+    (`throw new IllegalArgumentException("MD5 is not accepted")`,
+    `[Obsolete("... MD5 is kept for the old clients only")]`). So is a name
+    that the code compares with a value and refuses on the next line
+    (`if (algorithm.equals("MD5")) {` followed by a `throw`). A short value,
+    a command line and code kept in a string are reported as before.
 - The same name inside a **string** depends on what the string is:
   - **Text** is not a use and is not reported, like a comment: a sentence (a
     log message, a description, an error), a regular expression
@@ -1061,27 +1068,49 @@ cache keys, deduplication. For `weak-hash`, the words on the line decide:
 
 1. `usedforsecurity=False` (or `usedForSecurity: false`): `non-security`, as
    the code declares;
-2. a security word (`password`, `token`, `secret`, `signature`, `sign`,
-   `verify`, `auth`, `credential`, `session`, `salt`, `nonce`, `csrf`, `cert`
-   and variants): `security`, even if a non-security word is also there;
-3. a non-security word (`checksum`, `etag`, `cache`, `fingerprint`, `dedup`,
-   `duplicate`, `content_hash`, `Content-MD5` and variants), a checksum
-   command (`md5sum`, `sha1sum`, `shasum`, `cksum`), a word that says the
-   hash names something (`id`, `uuid`, `slug`), or the name of something a
-   store keeps (`object_name`, `blob_name`, `chunk_id`, `content_address`,
-   `object_key`): `non-security`;
-4. a digest cut to 16 characters or fewer (`.hexdigest()[:12]`,
+2. a word for a secret or a proof (`password`, `token`, `secret`,
+   `signature`, `sign`, `auth`, `credential`, `session`, `salt`, `nonce`,
+   `csrf`, `cert` and variants): `security`, even if a non-security word is
+   also there;
+3. a non-security word, a checksum command (`md5sum`, `sha1sum`, `shasum`,
+   `cksum`), a word that says the hash names something (`id`, `uuid`,
+   `slug`), or the name of something a store keeps (`object_name`,
+   `blob_name`, `chunk_id`, `content_address`, `asset_digest`,
+   `object_key`): `non-security`. The non-security words say:
+   - a checksum or a validator: `checksum`, `etag`, `fingerprint`,
+     `content_hash`, `Content-MD5`, the digest of a file (`md5_file`,
+     `FileMd5`, `Digest::SHA1.file`);
+   - a cache or a remembered result: `cache`, `memo`;
+   - a copy or a change: `dedup`, `duplicate`, `changed`, `modified`,
+     `revision`;
+   - a place among several: `shard`, `bucket`, `partition`, `slot`;
+   - a name: `avatar`, `filename`, `tempname`, `lock_name`;
+4. a word for a check (`verify`, `verification`): `security`. It comes
+   after the non-security words because a checksum is checked too:
+   `verify_checksum(md5(body), expected)` is a `non-security` use;
+5. a digest cut to 16 characters or fewer (`.hexdigest()[:12]`,
    `.digest('hex').slice(0, 12)`) or reduced to a bucket
    (`int(..., 16) % 10`): `non-security`, because what is left identifies or
    distributes and protects nothing;
-5. otherwise `unknown`.
+6. otherwise `unknown`.
 
 When the line says nothing, the name of the function it is in can: a hash
-computed in `cache_key()`, `etag_for()`, `fileChecksum()`, `fingerprint()`
-or `blob_name()` is a `non-security` use. The name of a stored thing takes
-two words, what is kept and what it is found by: `display_name()` and
-`get_user_id()` say nothing about the hash. A function name never makes a use a `security` one,
-and never undoes a security word on the line.
+computed in `cache_key()`, `etag_for()`, `fileChecksum()`, `fingerprint()`,
+`has_changed()`, `avatar_url()` or `blob_name()` is a `non-security` use.
+The name of a stored thing takes two words, what is kept and what it is
+found by: `display_name()` and `get_user_id()` say nothing about the hash.
+A function name never makes a use a `security` one, and never undoes a
+security word on the line. It does undo the weakest reading, the digest cut
+short: in a function that makes a credential (`session_token()`,
+`reset_code()`, `invite_code()`, `activation_key()`) a short digest stays
+`unknown`.
+
+When neither the line nor the function says anything, the name of the file
+can: `cache.py`, `Checksums.java`, `etag.go`, `image_cache.rb`. It counts
+only where the name of the function says nothing of its own (`get`,
+`md5Hex`, `path_for`, or no function at all). A hash in `link_code()` of
+`cache_store.rb` stays `unknown`, and so does every hash of
+`session_cache.py`.
 
 - In Python, JavaScript, TypeScript and Go the syntax tree gives the function
   of a call it resolves.

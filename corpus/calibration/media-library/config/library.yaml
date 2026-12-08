@@ -1,0 +1,8 @@
+storage:
+  bucket: media.example.org
+  checksum_algorithm: md5
+accounts:
+  password_hash: sha1
+  reset_link_minutes: 30
+downloads:
+  digest: sha256
