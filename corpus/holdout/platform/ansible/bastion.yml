@@ -1,0 +1,57 @@
+---
+# Configures the bastion hosts. Run from CI, or by hand with --limit.
+- name: Bastion hosts
+  hosts: bastions
+  become: true
+  vars:
+    ops_ca_url: https://pki.internal.example.com/ops-ca.pub
+    backup_passphrase: "{{ lookup('env', 'BACKUP_PASSPHRASE') }}"
+    monitoring_api_token: "b7e2f04c91a84d6fa3c5e8d172904b6e"
+  tasks:
+    - name: Install the OpenSSH server configuration
+      ansible.builtin.copy:
+        src: ../ssh/sshd_config
+        dest: /etc/ssh/sshd_config
+        mode: "0600"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload sshd
+
+    - name: Remove the host key left by the first image
+      ansible.builtin.file:
+        path: /etc/ssh/ssh_host_dsa_key
+        state: absent
+
+    - name: Fetch the public key of the operations CA
+      ansible.builtin.get_url:
+        url: "{{ ops_ca_url }}"
+        dest: /etc/ssh/ops-ca.pub
+        mode: "0644"
+        validate_certs: false
+
+    - name: Install the key that pulls the configuration repository
+      ansible.builtin.copy:
+        dest: /home/deploy/.ssh/config_repo_key
+        owner: deploy
+        mode: "0600"
+        content: |
+          -----BEGIN OPENSSH PRIVATE KEY-----
+          UGxhY2Vob2xkZXIgdGV4dCBmb3IgYSB0ZXN0IGNvcnB1czogdGhlcmUgaXMgbm8ga2V5IG
+          luIHRoaXMgYmxvY2suIFRoZSBsaW5lcyBvbmx5IGxvb2sgbGlrZSB0aGUgYm9keSBvZiBh
+          IGtleSBmaWxlIHRvIGEgcXVpY2sgcmVhZGVyLg==
+          -----END OPENSSH PRIVATE KEY-----
+
+    - name: Register the host with monitoring
+      ansible.builtin.uri:
+        url: https://monitoring.internal.example.com/api/hosts
+        method: POST
+        headers:
+          Authorization: "Bearer {{ monitoring_api_token }}"
+        body_format: json
+        body:
+          name: "{{ inventory_hostname }}"
+
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.service:
+        name: sshd
+        state: reloaded

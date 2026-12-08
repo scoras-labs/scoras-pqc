@@ -1,0 +1,43 @@
+{
+  "server": {
+    "port": 8080,
+    "trustProxy": true,
+    "requestTimeoutMs": 15000
+  },
+  "auth": {
+    "issuer": "https://billing.example.com",
+    "audience": "billing-api",
+    "accessTokenTtlSeconds": 900,
+    "lockoutAfterFailedLogins": 8
+  },
+  "database": {
+    "host": "db.internal.example.net",
+    "port": 5432,
+    "name": "billing",
+    "user": "billing_app",
+    "password": "Tr7!mQz2#vLk9xWd",
+    "poolSize": 10
+  },
+  "storage": {
+    "bucket": "billing-invoices",
+    "region": "eu-west-1",
+    "accessKeyId": "AKIAQ7XJ2MPLD4VNW6TC",
+    "secretAccessKey": "${AWS_SECRET_ACCESS_KEY}"
+  },
+  "payments": {
+    "baseUrl": "https://api.payments.example.com/v2",
+    "apiToken": "<set PAYMENTS_API_TOKEN>",
+    "sandbox": false,
+    "caBundle": "/etc/billing/payments-ca.pem"
+  },
+  "mail": {
+    "host": "smtp.example.org",
+    "port": 465,
+    "from": "invoices@example.org",
+    "tls": { "minVersion": "TLSv1.1" }
+  },
+  "http": {
+    "etagAlgorithm": "md5",
+    "idempotencyTtlSeconds": 86400
+  }
+}

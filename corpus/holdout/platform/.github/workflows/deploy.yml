@@ -1,0 +1,51 @@
+name: deploy-edge
+
+on:
+  push:
+    branches: [main]
+    paths: ["terraform/**", "ansible/**", "ssh/**"]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: eu-west-1
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache key of the provider plugins
+        id: plugins
+        run: echo "key=tf-$(sha1sum terraform/.terraform.lock.hcl | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      - name: Plan
+        working-directory: terraform
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -out=plan.bin
+      - name: Encrypt the plan before it is kept as an artifact
+        env:
+          PLAN_KEY: ${{ secrets.PLAN_KEY }}
+          PLAN_MAC_KEY: ${{ secrets.PLAN_MAC_KEY }}
+        run: |
+          openssl enc -aes-256-ctr -pbkdf2 -pass env:PLAN_KEY -in terraform/plan.bin -out plan.enc
+          openssl dgst -sha256 -hmac "$PLAN_MAC_KEY" -out plan.enc.mac plan.enc
+
+  bastions:
+    needs: plan
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      # Key of the deploy-only user; its secret half is in the environment.
+      AWS_ACCESS_KEY_ID: AKIAR6HJ3KVD5YQNC2XE
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOY_AWS_SECRET_ACCESS_KEY }}
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure the bastion hosts
+        run: ansible-playbook -i inventories/production ansible/bastion.yml
+      - name: Record the deployment
+        run: |
+          curl -fsS -X POST -H "X-Api-Key: 4c1e9a7d2b8f4e06a3d5c7f19b20e8d4" \
+            -d "ref=${GITHUB_SHA}" https://status.example.com/hooks/deploy

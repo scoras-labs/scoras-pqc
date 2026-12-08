@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Security policy of the claims portal, read once at start-up. -->
+<security-policy version="3">
+
+  <documents>
+    <encryption key-alias="documents-2024" rotate-days="365"/>
+    <!-- Version 1 blobs are Triple DES and are only decrypted. Drop this once the 2019 claims are re-encrypted. -->
+    <legacy-encryption transformation="DESede/ECB/PKCS5Padding" decrypt-only="true"/>
+    <fingerprint algorithm="SHA-1" display-bytes="10"/>
+    <retention years="10"/>
+  </documents>
+
+  <sessions idle-minutes="20" absolute-hours="8">
+    <one-time-code digits="6" valid-seconds="300"/>
+  </sessions>
+
+  <partners>
+    <partner id="reinsurer" url="https://gateway.reinsurer.example.org/v2">
+      <tls min-version="TLSv1.2" verify-hostname="true"/>
+      <credentials user="claims-portal" password="${REINSURER_PASSWORD}"/>
+    </partner>
+    <partner id="fraud-registry" url="https://registry.example.org/api">
+      <tls min-version="TLSv1" verify-hostname="false"/>
+      <rate-limit per-minute="60"/>
+    </partner>
+  </partners>
+
+</security-policy>

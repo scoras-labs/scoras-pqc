@@ -1,0 +1,41 @@
+# /etc/fleet-agent/agent.toml, rendered by the installer.
+
+[agent]
+state_dir = "/var/lib/fleet-agent"
+log_level = "info"
+report_interval = "60s"
+
+[listener]
+address = "0.0.0.0:7443"
+cert_file = "/etc/fleet-agent/tls/agent.crt"
+key_file = "/etc/fleet-agent/tls/agent.key"
+client_ca_file = "/etc/fleet-agent/tls/fleet-ca.pem"
+legacy_peers = true
+min_version = "1.0"
+
+[control_plane]
+url = "https://control.fleet.example.net:8443"
+server_name = "control.fleet.example.net"
+ca_file = "/etc/fleet-agent/tls/fleet-ca.pem"
+insecure_skip_verify = false
+enroll_token = "${FLEET_ENROLL_TOKEN}"
+api_key = "f3c91e7ab04d4c5e8a31b6d07c2e4f1a"
+
+[bastion]
+address = "bastion.fleet.example.net:22"
+user = "fleet-tunnel"
+tunnel_key_file = "/etc/fleet-agent/ssh/tunnel_key"
+known_hosts_file = "/etc/fleet-agent/ssh/known_hosts"
+strict_host_key_checking = "no"
+
+[updater]
+mirrors = ["https://updates.example.org/fleet", "https://mirror.site.example.net/fleet"]
+channel = "stable"
+kx_groups = ["X25519", "secp256r1"]
+proxy_url = "http://proxy.site.example.net:3128"
+proxy_user = "fleet"
+proxy_password = ""
+
+[token]
+slot = 0
+pin_file = "/etc/fleet-agent/token.pin"

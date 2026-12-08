@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Service wiring of the members site. Parameters written as %env(...)% come from the environment. -->
+<container>
+  <parameters>
+    <parameter key="mailer.host">smtp.example.org</parameter>
+    <parameter key="mailer.user">members@example.org</parameter>
+    <parameter key="mailer.password">%env(MAIL_PASSWORD)%</parameter>
+    <parameter key="gateway.url">https://pay.example.com/api</parameter>
+    <parameter key="gateway.merchant_secret">mK7vQ2xLr9TzWc4NpH3sYd8B</parameter>
+    <parameter key="gateway.ssl_version">TLSv1.2</parameter>
+    <parameter key="newsletter.url">https://lists.intranet.example.net/api</parameter>
+    <parameter key="newsletter.verify_peer">false</parameter>
+    <parameter key="uploads.root">/var/www/members/uploads</parameter>
+    <parameter key="uploads.checksum">md5</parameter>
+  </parameters>
+
+  <services>
+    <service id="members.http_client" class="Members\Http\Client">
+      <argument>%gateway.url%</argument>
+      <argument>/etc/ssl/certs/ca-certificates.crt</argument>
+    </service>
+    <service id="members.gateway_callback" class="Members\Payment\GatewayCallback">
+      <argument>/etc/members/gateway_public.pem</argument>
+    </service>
+    <service id="members.storage" class="Members\Uploads\Storage">
+      <argument>%uploads.root%</argument>
+      <argument type="service" id="database_connection" />
+    </service>
+    <service id="members.accounts" class="Members\Auth\Accounts">
+      <argument type="service" id="database_connection" />
+      <argument type="service" id="members.mailer" />
+    </service>
+  </services>
+</container>

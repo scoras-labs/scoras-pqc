@@ -1,0 +1,130 @@
+description = "An agent installed on machines: a Go daemon (TLS listener and clients, SSH tunnel to a bastion, enrollment keys), a C library for a hardware token, a Rust updater, settings in TOML and JSON."
+
+[[file]]
+path = "daemon/transport/server.go"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "none", why = "CBC only in the name of a TLS suite, which carries its own MAC; the file encrypts nothing" },
+  { at = 'tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,', rule = "*", verdict = "either", why = "TLS 1.2 suite with a classical key exchange" },
+  { at = 'tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,', rule = "weak-cipher", verdict = "problem", why = "3DES suite offered to legacy peers" },
+  { at = 'tls.TLS_RSA_WITH_RC4_128_SHA,', rule = "weak-cipher", verdict = "problem", why = "RC4 suite offered to legacy peers" },
+  { at = 'tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,', rule = "rsa", verdict = "either", why = "TLS 1.2 suite with a classical key exchange (RSA key transport)", late = true },
+  { at = 'tls.TLS_RSA_WITH_RC4_128_SHA,', rule = "rsa", verdict = "either", why = "TLS 1.2 suite with a classical key exchange (RSA key transport)", late = true },
+  { at = 'CurvePreferences: []tls.CurveID{', rule = "pqc-blocked-by-config", verdict = "none", why = "the list that opens here starts with the hybrid group", late = true },
+  { at = 'MinVersion:   tls.VersionTLS12,', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum is safe" },
+  { at = 'tls.X25519MLKEM768,', rule = "pqc-adoption", verdict = "inventory", why = "hybrid group preferred by the listener" },
+  { at = 'tls.X25519,', rule = "ecdh-dh", verdict = "either", why = "classical group kept as the fallback of the hybrid one" },
+  { at = 'cfg.MinVersion = tls.VersionTLS10', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 accepted when legacy peers are allowed" },
+]
+
+[[file]]
+path = "daemon/transport/client.go"
+labels = [
+  { at = '"crypto/md5"', rule = "*", verdict = "either", why = "import" },
+  { at = 'var pushKey, _ = hex.DecodeString("6b1f0c9e42d7a85b3e9c7f1024d6b8a35c0e9f7a1b2d4c6e8f0a3b5c7d9e1f24")', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "HMAC key written as a hex string" },
+  { at = 'InsecureSkipVerify: opts.SkipVerify,', rule = "tls-verification-disabled", verdict = "either", why = "taken from configuration, which keeps it false; nothing is disabled on this line" },
+  { at = 'InsecureSkipVerify: true,', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the collector is not verified" },
+  { at = 'MaxVersion:         tls.VersionTLS12,', rule = "pqc-blocked-by-config", verdict = "problem", why = "maximum version leaves TLS 1.3 out" },
+  { at = 'MaxVersion:         tls.VersionTLS12,', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 is not a legacy version" },
+  { at = 'sum := md5.Sum(body)', rule = "weak-hash", verdict = "inventory", why = "MD5 as an identifier to drop repeated batches" },
+]
+
+[[file]]
+path = "daemon/transport/client_test.go"
+labels = [
+  { at = 'const fixtureToken = "enroll-token-for-tests"', rule = "hardcoded-secret", verdict = "none", why = "made-up value that only the in-process test server knows" },
+  { at = 'const stagingKey = "q7Vd2mXw9LrT4bNs8JkP1hYc6ZeUa3Gf"', rule = "hardcoded-secret", verdict = "problem", why = "key of a deployed staging service, in a test" },
+  { at = '{"server stuck on 1.0 is refused", tls.VersionTLS10, false},', rule = "tls-legacy-version", verdict = "none", why = "test case that asserts the client refuses TLS 1.0" },
+  { at = '// srv.Client() trusts the test certificate, so no InsecureSkipVerify here.', rule = "tls-verification-disabled", verdict = "none", why = "named in a comment" },
+  { at = 'req.Header.Set("Authorization", "Bearer "+stagingKey)', rule = "hardcoded-secret", verdict = "none", why = "the constant is used here, the value is not on this line" },
+]
+
+[[file]]
+path = "daemon/bastion/tunnel.go"
+labels = [
+  { at = 'if pw := os.Getenv("FLEET_BASTION_PASSWORD"); pw != "" {', rule = "hardcoded-secret", verdict = "none", why = "password read from the environment" },
+  { at = 'HostKeyCallback: check,', rule = "ssh-host-key-verification-disabled", verdict = "none", why = "callback built from known_hosts" },
+  { at = 'conf.KeyExchanges = []string{"curve25519-sha256", "ecdh-sha2-nistp256"}', rule = "pqc-blocked-by-config", verdict = "problem", why = "SSH key exchange pinned to classical algorithms" },
+  { at = 'conf.KeyExchanges = []string{"curve25519-sha256", "ecdh-sha2-nistp256"}', rule = "ecdh-dh", verdict = "problem", why = "classical ECDH is the only key exchange allowed; same fact as the pqc-blocked-by-config label", late = true },
+  { at = 'Auth:            []ssh.AuthMethod{ssh.Password("Rz4!kuW9-recovery-2024")},', rule = "hardcoded-secret", verdict = "problem", why = "password of the recovery account" },
+  { at = 'HostKeyCallback: ssh.InsecureIgnoreHostKey(),', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "any host key is accepted" },
+]
+
+[[file]]
+path = "daemon/enroll/identity.go"
+labels = [
+  { at = '"crypto/ecdh"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/ecdsa"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/elliptic"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/rsa"', rule = "*", verdict = "either", why = "import" },
+  { at = 'mrand "math/rand"', rule = "*", verdict = "either", why = "import" },
+  { at = 'key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA P-256 client key" },
+  { at = 'func WrapSecret(escrow *rsa.PublicKey, secret []byte) ([]byte, error) {', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'return rsa.EncryptOAEP(sha256.New(), rand.Reader, escrow, secret, []byte("enroll"))', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport of the enrollment secret" },
+  { at = 'curve := ecdh.X25519()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement for the enrollment payload" },
+  { at = 'secret, err := priv.ECDH(peer)', rule = "ecdh-dh", verdict = "either", why = "second line of the X25519 use already labelled" },
+  { at = 'return fmt.Sprintf("%016x%016x", mrand.Uint64(), mrand.Uint64())', rule = "weak-randomness", verdict = "problem", why = "anti-replay nonce from math/rand" },
+  { at = 'jitter := time.Duration(mrand.Intn(500)) * time.Millisecond', rule = "weak-randomness", verdict = "none", why = "retry jitter, not key material" },
+]
+
+[[file]]
+path = "token/hwtoken.c"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "AES-256-CBC blob with no MAC" },
+  { at = 'static const unsigned char transport_key[24] = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "3DES transport key as a byte array" },
+  { at = 'if (EVP_EncryptInit_ex(ctx, EVP_des_ede3_ecb(), NULL, transport_key, NULL) == 1) {', rule = "weak-cipher", verdict = "problem", why = "3DES encryption of the PIN block" },
+  { at = 'if (EVP_EncryptInit_ex(ctx, EVP_des_ede3_ecb(), NULL, transport_key, NULL) == 1) {', rule = "ecb-mode", verdict = "problem", why = "ECB mode" },
+  { at = 'fprintf(stderr, "hwtoken: token refused the 3DES PIN block\n");', rule = "weak-cipher", verdict = "none", why = "named in a log message" },
+  { at = '* Blobs that agents before 3.2 wrote in ECB mode are refused by the loader. */', rule = "ecb-mode", verdict = "none", why = "named in a comment" },
+  { at = 'unsigned char salt[SALT_LEN] = {0};', rule = "hardcoded-key-bytes", verdict = "none", why = "zeroed buffer that RAND_bytes fills" },
+  { at = 'if (!EVP_BytesToKey(EVP_aes_256_cbc(), EVP_md5(), salt,', rule = "weak-hash", verdict = "problem", why = "MD5 derives the key from the PIN" },
+  { at = 'srand((unsigned int)time(NULL));', rule = "weak-randomness", verdict = "either", why = "seeding line of the rand() use labelled below" },
+  { at = 'out[i] = (unsigned char)(rand() & 0xff);', rule = "weak-randomness", verdict = "problem", why = "rand() fills an authentication challenge" },
+]
+
+[[file]]
+path = "updater/src/verify.rs"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "ML-DSA-65 is named and its verification is really called" },
+  { at = 'use aws_lc_rs::unstable::signature::ML_DSA_65;', rule = "*", verdict = "either", why = "import" },
+  { at = 'const RELEASE_PUBLIC_KEY: &str = "c41f7a02e95d3b68f0a1d47c2e9b5063718fd2a4c6e08b1953f7a2d40c6e9b15";', rule = "hardcoded-key-or-nonce", verdict = "none", why = "public verification key, not a secret" },
+  { at = 'const MANIFEST_TAG_KEY: [u8; 20] = [', rule = "hardcoded-key-bytes", verdict = "problem", why = "HMAC key as a byte array" },
+  { at = 'signature::UnparsedPublicKey::new(&signature::ED25519, key)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 release signature" },
+  { at = 'signature::UnparsedPublicKey::new(&ML_DSA_65, pq_key)', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA-65 signature verified" },
+  { at = 'let alg = &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY;', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature still accepted" },
+  { at = 'let alg = &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY;', rule = "weak-hash", verdict = "problem", why = "SHA-1 as the digest of a signature" },
+  { at = 'let key = hmac::Key::new(hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, &MANIFEST_TAG_KEY);', rule = "weak-hash", verdict = "either", why = "HMAC-SHA-1" },
+]
+
+[[file]]
+path = "updater/src/download.rs"
+labels = [
+  { at = '.min_tls_version(Version::TLS_1_2)', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum is safe" },
+  { at = '.danger_accept_invalid_certs(true)', rule = "tls-verification-disabled", verdict = "problem", why = "certificate of the site mirror is not verified" },
+  { at = '.min_tls_version(Version::TLS_1_0)', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 allowed for the site mirror" },
+  { at = 'let name = digest::digest(&digest::SHA1_FOR_LEGACY_USE_ONLY, url.as_bytes());', rule = "weak-hash", verdict = "inventory", why = "SHA-1 of a URL as a cache file name" },
+  { at = '.get("x-checksum-md5")', rule = "weak-hash", verdict = "none", why = "name of an HTTP header" },
+  { at = 'if format!("{:x}", md5::compute(&bytes)) != listed {', rule = "weak-hash", verdict = "inventory", why = "MD5 as a transfer checksum; trust comes from the signatures" },
+]
+
+[[file]]
+path = "config/agent.toml"
+labels = [
+  { at = 'min_version = "1.0"', rule = "tls-legacy-version", verdict = "problem", why = "listener accepts TLS 1.0" },
+  { at = 'insecure_skip_verify = false', rule = "tls-verification-disabled", verdict = "none", why = "verification left on" },
+  { at = 'enroll_token = "${FLEET_ENROLL_TOKEN}"', rule = "secret-in-config", verdict = "none", why = "reference to an environment variable" },
+  { at = 'api_key = "f3c91e7ab04d4c5e8a31b6d07c2e4f1a"', rule = "secret-in-config", verdict = "problem", why = "API key in the file" },
+  { at = 'strict_host_key_checking = "no"', rule = "ssh-host-key-verification-disabled", verdict = "problem", why = "host key of the bastion is not checked" },
+  { at = 'kx_groups = ["X25519", "secp256r1"]', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS groups pinned to classical ones" },
+  { at = 'kx_groups = ["X25519", "secp256r1"]', rule = "ecdh-dh", verdict = "problem", why = "classical ECDH groups are the only key agreement configured; same fact as the pqc-blocked-by-config label", late = true },
+  { at = 'proxy_password = ""', rule = "secret-in-config", verdict = "none", why = "empty value" },
+]
+
+[[file]]
+path = "config/enroll.example.json"
+labels = [
+  { at = '"enroll_token": "<paste the one-time token here>",', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = '"algorithm": "ecdsa-p256",', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "client key configured as ECDSA P-256" },
+  { at = '"pin_cipher": "des-ede3-ecb",', rule = "weak-cipher", verdict = "problem", why = "3DES selected for the PIN block" },
+  { at = '"pin_cipher": "des-ede3-ecb",', rule = "ecb-mode", verdict = "problem", why = "ECB mode selected" },
+  { at = '"password": "Tq8#fleet-proxy-2023"', rule = "secret-in-config", verdict = "problem", why = "proxy password left in the example file" },
+]

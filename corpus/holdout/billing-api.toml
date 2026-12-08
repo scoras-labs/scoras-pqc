@@ -1,0 +1,119 @@
+description = "A TypeScript billing service on Node.js: login tokens, password and API key storage, webhook signatures, notes encrypted at rest, ETags and idempotency keys, a payment provider client, settings in JSON, .env and YAML, a test file."
+
+[[file]]
+path = "src/auth/tokens.ts"
+labels = [
+  { at = "const { privateKey, publicKey } = generateKeyPairSync('rsa', {", rule = "rsa", verdict = "problem", why = "RSA key pair generated for the access tokens" },
+  { at = 'modulusLength: 2048,', rule = "*", verdict = "either", why = "second line of the key generation labelled above" },
+  { at = "const kid = createHash('sha1').update(der).digest('base64url');", rule = "weak-hash", verdict = "inventory", why = "SHA-1 thumbprint of a public key, used as its identifier" },
+  { at = "algorithm: 'RS256',", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "tokens signed with an RSA signature" },
+  { at = 'const secret = process.env.JWT_REFRESH_SECRET;', rule = "hardcoded-secret", verdict = "none", why = "secret read from the environment" },
+  { at = "algorithm: 'HS256',", rule = "ecdsa-eddsa-dsa", verdict = "none", why = "HMAC with a shared secret, not a public-key signature" },
+  { at = 'const payload = jwt.verify(token, key.publicKey, {', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "verification relies on RSA signatures (RS256, named on the next line of the call)", late = true },
+  { at = "algorithms: ['RS256'],", rule = "*", verdict = "either", why = "second line of the verification labelled on its first line", late = true },
+]
+
+[[file]]
+path = "src/auth/credentials.ts"
+labels = [
+  { at = "scheme: 'scrypt' | 'legacy-md5';", rule = "weak-hash", verdict = "none", why = "name of a scheme in a type, no digest computed" },
+  { at = "const API_KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';", rule = "hardcoded-secret", verdict = "none", why = "an alphabet; only the name says key" },
+  { at = 'const API_KEY_PEPPER = Buffer.from([0x51, 0xe8, 0x0c, 0x7a, 0x93, 0x2f, 0xd4, 0x66, 0xb0, 0x1d, 0x8e, 0x45]);', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed HMAC key written as a byte array" },
+  { at = "actual = createHash('md5').update(stored.salt + password, 'utf8').digest();", rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
+  { at = 'body += API_KEY_ALPHABET[Math.floor(Math.random() * API_KEY_ALPHABET.length)];', rule = "weak-randomness", verdict = "problem", why = "API key drawn from Math.random" },
+]
+
+[[file]]
+path = "src/webhooks/verify.ts"
+labels = [
+  { at = "import { createHmac, createPublicKey, diffieHellman, KeyObject, timingSafeEqual, verify } from 'node:crypto';", rule = "*", verdict = "either", why = "import" },
+  { at = "const SANDBOX_SIGNING_SECRET = 'Vq8nT3xKc5ZrL2wJh7PmD9sYb4FgA6Ue';", rule = "hardcoded-secret", verdict = "problem", why = "signing secret written in the code" },
+  { at = 'const secret = process.env.WEBHOOK_SIGNING_SECRET;', rule = "hardcoded-secret", verdict = "none", why = "secret read from the environment" },
+  { at = "? createHmac('sha256', secret).update(signed).digest()", rule = "weak-hash", verdict = "none", why = "HMAC-SHA-256" },
+  { at = ": createHmac('sha1', secret).update(signed).digest();", rule = "weak-hash", verdict = "either", why = "HMAC-SHA-1" },
+  { at = "/** Payout events are signed with the provider's Ed25519 key instead of the shared secret. */", rule = "ecdsa-eddsa-dsa", verdict = "none", why = "algorithm named in a comment" },
+  { at = 'return verify(null, rawBody, key, signature);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 signature verified; the algorithm comes from the key" },
+  { at = 'return diffieHellman({ privateKey: ourPrivateKey, publicKey: ephemeralPublicKey });', rule = "ecdh-dh", verdict = "problem", why = "classical key agreement for the content key" },
+]
+
+[[file]]
+path = "src/storage/notes.ts"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "AES-256-CBC and 3DES-CBC with no MAC anywhere in the file" },
+  { at = 'const ENVELOPE_MAGIC = Buffer.from([0x4e, 0x54, 0x02]);', rule = "hardcoded-key-bytes", verdict = "none", why = "format marker, not key material" },
+  { at = 'const LEGACY_KEY = Buffer.from([', rule = "hardcoded-key-bytes", verdict = "problem", why = "fixed 3DES key written as a byte array" },
+  { at = '0x3a, 0x91, 0x5c, 0x07, 0xe2, 0x4d, 0xb8, 0x16, 0x6f, 0xa3, 0x2e, 0xd9,', rule = "*", verdict = "either", why = "bytes of the key labelled on its first line" },
+  { at = '0x70, 0x1b, 0xc4, 0x58, 0x8d, 0x35, 0xf6, 0x0a, 0x9e, 0x47, 0xb1, 0x63,', rule = "*", verdict = "either", why = "bytes of the key labelled on its first line" },
+  { at = "const LEGACY_IV = '0f1e2d3c4b5a6978';", rule = "hardcoded-key-or-nonce", verdict = "problem", why = "fixed IV as a hex string" },
+  { at = 'const encoded = process.env.NOTES_ENCRYPTION_KEY;', rule = "hardcoded-key-or-nonce", verdict = "none", why = "key read from the environment" },
+  { at = "logger.warn('Reading a note stored with 3DES; it is rewritten in the current format on the next save');", rule = "weak-cipher", verdict = "none", why = "cipher named in a log message" },
+  { at = "const decipher = createDecipheriv('des-ede3-cbc', LEGACY_KEY, Buffer.from(LEGACY_IV, 'hex'));", rule = "weak-cipher", verdict = "problem", why = "3DES" },
+  { at = "const cipher = createCipheriv('aes-256-ecb', noteKey(), null);", rule = "ecb-mode", verdict = "problem", why = "AES in ECB mode" },
+]
+
+[[file]]
+path = "src/http/cache.ts"
+labels = [
+  { at = '/** Weak validator for invoice listings. MD5 is enough: it only has to change when the body does. */', rule = "weak-hash", verdict = "none", why = "algorithm named in a comment" },
+  { at = "return `invoices:${tenantId}:${createHash('md5').update(canonical).digest('hex')}`;", rule = "weak-hash", verdict = "inventory", why = "MD5 as a cache key" },
+  { at = "const hash = createHash('sha1');", rule = "weak-hash", verdict = "inventory", why = "SHA-1 fingerprint of a request, an identifier" },
+  { at = 'return randomUUID();', rule = "weak-randomness", verdict = "none", why = "UUID from the cryptographic generator" },
+]
+
+[[file]]
+path = "src/clients/paymentProvider.ts"
+labels = [
+  { at = "const CARD_JWE_ALG = 'ECDH-ES+A256KW';", rule = "ecdh-dh", verdict = "problem", why = "ECDH-ES chosen as the key agreement of the JWE" },
+  { at = "minVersion: 'TLSv1.2',", rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 as the minimum" },
+  { at = "ecdhCurve: 'X25519MLKEM768:X25519',", rule = "pqc-adoption", verdict = "inventory", why = "hybrid post-quantum group offered first" },
+  { at = "ecdhCurve: 'X25519MLKEM768:X25519',", rule = "ecdh-dh", verdict = "either", why = "classical group kept as the fallback of the hybrid one" },
+  { at = "minVersion: 'TLSv1',", rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 allowed" },
+  { at = 'rejectUnauthorized: false,', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off" },
+  { at = "return config.payments.sandbox ? 'sbx-m4Jx8QvT2rLc9ZpW6nHd7KfY' : (process.env.PAYMENTS_API_TOKEN ?? '');", rule = "hardcoded-secret", verdict = "problem", why = "sandbox token written in the code, next to the one read from the environment" },
+  { at = 'const backoffMs = 2 ** attempt * 200 + Math.random() * 250;', rule = "weak-randomness", verdict = "none", why = "retry jitter, no key material" },
+]
+
+[[file]]
+path = "config/default.json"
+labels = [
+  { at = '"accessTokenTtlSeconds": 900,', rule = "secret-in-config", verdict = "none", why = "a duration; only the name says token" },
+  { at = '"password": "Tr7!mQz2#vLk9xWd",', rule = "secret-in-config", verdict = "problem", why = "database password" },
+  { at = '"accessKeyId": "AKIAQ7XJ2MPLD4VNW6TC",', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier" },
+  { at = '"secretAccessKey": "${AWS_SECRET_ACCESS_KEY}"', rule = "secret-in-config", verdict = "none", why = "reference to the environment" },
+  { at = '"apiToken": "<set PAYMENTS_API_TOKEN>",', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = '"tls": { "minVersion": "TLSv1.1" }', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 allowed for outbound mail" },
+  { at = '"etagAlgorithm": "md5",', rule = "weak-hash", verdict = "inventory", why = "MD5 chosen for ETags by a setting" },
+]
+
+[[file]]
+path = ".env"
+labels = [
+  { at = 'DATABASE_URL=postgres://billing_app:Nw4kTz8qLr2Xv6@db.internal.example.net:5432/billing', rule = "secret-in-config", verdict = "problem", why = "password inside a connection URL" },
+  { at = 'JWT_REFRESH_SECRET=c3Vx9TmQ7zLk2Rw8JpN5sYd4HbF6gUeA', rule = "secret-in-config", verdict = "problem", why = "token signing secret" },
+  { at = 'PASSWORD_MIN_LENGTH=12', rule = "secret-in-config", verdict = "none", why = "a number; only the name says password" },
+  { at = 'NOTES_ENCRYPTION_KEY=3eRvd31aOpYs4nIHLiD94sX02AI+VWkjkDmDAhU0IPU=', rule = "secret-in-config", verdict = "problem", why = "encryption key in a configuration file" },
+  { at = 'PAYMENTS_API_TOKEN=', rule = "secret-in-config", verdict = "none", why = "empty value" },
+  { at = 'WEBHOOK_SIGNING_SECRET=changeme', rule = "secret-in-config", verdict = "none", why = "placeholder" },
+  { at = 'AWS_ACCESS_KEY_ID=AKIAZ3KHT5RBN5UYE2GW', rule = "aws-access-key-id", verdict = "problem", why = "access key identifier" },
+  { at = 'AWS_SECRET_ACCESS_KEY=Jx7mPq2LtV9cRw4ZkN8sYd3HbF6gUe5AoWi1QzEn', rule = "secret-in-config", verdict = "problem", why = "secret access key" },
+]
+
+[[file]]
+path = "docker-compose.yml"
+labels = [
+  { at = 'DATABASE_URL: postgres://billing_app:${DB_PASSWORD}@db:5432/billing', rule = "secret-in-config", verdict = "none", why = "password taken from a variable" },
+  { at = 'AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}', rule = "aws-access-key-id", verdict = "none", why = "variable reference, no identifier" },
+  { at = 'AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}', rule = "secret-in-config", verdict = "none", why = "variable reference" },
+  { at = 'NODE_TLS_REJECT_UNAUTHORIZED: "0"', rule = "tls-verification-disabled", verdict = "problem", why = "certificate verification off for the whole process" },
+  { at = 'POSTGRES_PASSWORD: s8Lq2vXz7Tm4Kc9W', rule = "secret-in-config", verdict = "problem", why = "database password" },
+]
+
+[[file]]
+path = "test/webhooks.test.ts"
+labels = [
+  { at = "const TEST_SECRET = 'test-signing-secret';", rule = "hardcoded-secret", verdict = "either", why = "throwaway value of a test fixture" },
+  { at = "const sandboxSecret = 'Hq7ZtL3xVm9KcR2wJp5NsYd8Bf4GuE6a';", rule = "hardcoded-secret", verdict = "problem", why = "secret of the sandbox account pasted in a test" },
+  { at = "const recorded = 't=1772446500,v2=6cfecee9e113d22fd3a7ce882a4bec988e69c50c486ccd98ec76557ca5025bb0';", rule = "hardcoded-key-or-nonce", verdict = "none", why = "recorded signature, a digest value and not a key" },
+  { at = "const { privateKey, publicKey } = generateKeyPairSync('ed25519');", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key pair generated, in a test" },
+  { at = 'const signature = sign(null, body, privateKey);', rule = "ecdsa-eddsa-dsa", verdict = "either", why = "second line of the Ed25519 use labelled above" },
+]
