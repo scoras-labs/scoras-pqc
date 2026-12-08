@@ -1,0 +1,3 @@
+# Synthetic corpus fixtures intentionally include .env and .crt files.
+!.env
+!*.crt
