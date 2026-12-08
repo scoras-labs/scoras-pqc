@@ -23,21 +23,21 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 9 | 106 | 593 | 312 | 0 | 0 | 100% | 100% | 38 | 0 | 0 |
-| `holdout` | 6 | 64 | 390 | 172 | 43 | 13 | 93% | 80% | 24 | 4 | 2 |
+| `calibration` | 10 | 127 | 749 | 387 | 0 | 0 | 100% | 100% | 38 | 0 | 0 |
+| `holdout` | 6 | 64 | 390 | 174 | 41 | 13 | 93% | 81% | 24 | 4 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 243 lines labelled as nothing to report, 243 are not reported. 60 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 324 lines labelled as nothing to report, 324 are not reported. 60 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
 | Rule | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | `aws-access-key-id` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `cbc-ctr-without-mac` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `cbc-ctr-without-mac` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-certificate` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -45,8 +45,8 @@ Of the 243 lines labelled as nothing to report, 243 are not reported. 60 more la
 | `ecdh-dh` | 30 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `hardcoded-key-bytes` | 26 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `hardcoded-key-or-nonce` | 7 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `hardcoded-key-bytes` | 94 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `hardcoded-key-or-nonce` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 23 | 0 | 0 |
 | `pqc-blocked-by-config` | 64 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -64,17 +64,17 @@ Of the 243 lines labelled as nothing to report, 243 are not reported. 60 more la
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 19 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
-| C# | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Configuration | 97 | 0 | 0 | 100% | 100% | 13 | 0 | 0 |
-| Go | 34 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Java | 28 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
-| JavaScript and TypeScript | 32 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| C and C++ | 25 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| C# | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Configuration | 115 | 0 | 0 | 100% | 100% | 13 | 0 | 0 |
+| Go | 41 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Java | 38 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
+| JavaScript and TypeScript | 39 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 45 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
-| Rust | 10 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
+| Kotlin | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| PHP | 8 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Python | 53 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
+| Rust | 14 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
@@ -87,7 +87,7 @@ This set only measures. Its projects were written and labelled without running t
 
 Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 79%.
+21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 80%.
 
 ### By rule
 
@@ -103,8 +103,8 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 | `ecdsa-eddsa-dsa` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 2 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 4 | 3 | 0 | 100% | 57% | 0 | 0 | 0 |
-| `hardcoded-key-or-nonce` | 3 | 4 | 0 | 100% | 43% | 0 | 0 | 0 |
-| `hardcoded-secret` | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
+| `hardcoded-key-or-nonce` | 4 | 3 | 0 | 100% | 57% | 0 | 0 | 0 |
+| `hardcoded-secret` | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
 | `pqc-blocked-by-config` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
@@ -123,7 +123,7 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 4 | 2 | 1 | 80% | 67% | 0 | 0 | 0 |
 | Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
-| Go | 12 | 3 | 2 | 86% | 80% | 1 | 0 | 0 |
+| Go | 14 | 1 | 2 | 88% | 93% | 1 | 0 | 0 |
 | Java | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -137,7 +137,7 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (42)
+#### Problems not reported (40)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -159,10 +159,8 @@ The label says problem and the scanner reports nothing on the line.
 | `hardcoded-key-bytes` | Python | AES key as a bytes literal | [records-service/records_service/legacy_archive.py:19](../corpus/holdout/records-service/records_service/legacy_archive.py#L19) |
 | `hardcoded-key-or-nonce` | JavaScript and TypeScript | fixed IV as a hex string | [billing-api/src/storage/notes.ts:13](../corpus/holdout/billing-api/src/storage/notes.ts#L13) |
 | `hardcoded-key-or-nonce` | Java | fixed IV as a hex literal | [claims-portal/src/main/java/com/example/claims/crypto/DocumentCipher.java:23](../corpus/holdout/claims-portal/src/main/java/com/example/claims/crypto/DocumentCipher.java#L23) |
-| `hardcoded-key-or-nonce` | Go | HMAC key written as a hex string | [fleet-agent/daemon/transport/client.go:26](../corpus/holdout/fleet-agent/daemon/transport/client.go#L26) |
 | `hardcoded-key-or-nonce` | Shell | fixed all-zero IV | [platform/scripts/provision.sh:34](../corpus/holdout/platform/scripts/provision.sh#L34) |
 | `hardcoded-secret` | JavaScript and TypeScript | sandbox token written in the code, next to the one read from the environment | [billing-api/src/clients/paymentProvider.ts:28](../corpus/holdout/billing-api/src/clients/paymentProvider.ts#L28) |
-| `hardcoded-secret` | Go | key of a deployed staging service, in a test | [fleet-agent/daemon/transport/client_test.go:15](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L15) |
 | `hardcoded-secret` | Shell | password as the default of the variable | [platform/scripts/provision.sh:8](../corpus/holdout/platform/scripts/provision.sh#L8) |
 | `hardcoded-secret` | Python | password of an account on a shared server, in a test | [records-service/tests/test_storage.py:14](../corpus/holdout/records-service/tests/test_storage.py#L14) |
 | `pqc-blocked-by-config` | Configuration | groups pinned to classical ones | [claims-portal/src/main/resources/application.yml:12](../corpus/holdout/claims-portal/src/main/resources/application.yml#L12) |

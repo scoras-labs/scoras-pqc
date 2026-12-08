@@ -275,6 +275,96 @@ fn weak_randomness_by_function(
     }
 }
 
+/// The most lines after a buffer of zeros in which its first use is looked
+/// for.
+const MAX_LINES_TO_FIRST_USE: usize = 80;
+
+/// True when `name` is on the line as a whole word.
+fn mentions(line: &str, name: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    line.match_indices(name)
+        .any(|(at, _)| !line[..at].ends_with(word) && !line[at + name.len()..].starts_with(word))
+}
+
+/// `hardcoded-key-bytes` for an IV or a nonce of zeros: a buffer that the
+/// language fills with zeros (`nonce := make([]byte, 12)`,
+/// `unsigned char iv[16] = {0};`) and that the cipher takes before anything
+/// writes to it. The first line after it that has its name decides: a
+/// call that fills the buffer, copies into it or counts in it is not the
+/// cipher. The search stops where the block of the buffer ends.
+fn zero_buffers_given_to_a_cipher(
+    c: &Candidate,
+    context: Context,
+    test_lines: &[(usize, usize)],
+    text: &str,
+    first: usize,
+    out: &mut Vec<Finding>,
+) {
+    const RULE: &str = "hardcoded-key-bytes";
+    if c.kind != FileKind::Code || !rules::ZEROS_HINT.is_match(text) {
+        return;
+    }
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let comment = |line: &str| {
+        let t = line.trim_start();
+        t.starts_with("//") || t.starts_with('#') || t.starts_with('*') || t.starts_with("/*")
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    // The line of each hint, counted from the one before it.
+    let (mut at, mut i) = (0, 0);
+    let mut last = None;
+    for hint in rules::ZEROS_HINT.find_iter(text) {
+        i += text[at..hint.start()].matches('\n').count();
+        at = hint.start();
+        let Some(line) = lines.get(i).filter(|_| last != Some(i)) else {
+            continue;
+        };
+        last = Some(i);
+        if line.len() > MAX_LINE_BYTES || comment(line) {
+            continue;
+        }
+        let Some(name) = rules::ZERO_BUFFER
+            .captures(line)
+            .and_then(|found| found.name("name"))
+        else {
+            continue;
+        };
+        let n = i + 1;
+        let reported = out[first..].iter().any(|f| {
+            f.line == Some(n)
+                && matches!(f.category, Category::HardcodedKey | Category::SecretInTest)
+        });
+        if reported {
+            continue;
+        }
+        let first_use = lines[n..]
+            .iter()
+            .enumerate()
+            .take(MAX_LINES_TO_FIRST_USE)
+            .take_while(|(_, later)| later.trim().is_empty() || indent(later) >= indent(line))
+            .find(|(_, later)| !comment(later) && mentions(later, name.as_str()));
+        let Some((after, _)) = first_use.filter(|(_, later)| rules::takes_an_iv(later)) else {
+            continue;
+        };
+        // A MAC built on a block cipher starts from an IV of zeros.
+        if enclosing::function_of(&c.rel, &lines, n + after + 1).is_some_and(rules::computes_a_mac)
+        {
+            continue;
+        }
+        let meta = catalog::expect(RULE);
+        let mut f = meta.finding(line_evidence(c.kind, line));
+        let in_test = cfg_test::contains(test_lines, n) || context == Context::Test;
+        if in_test {
+            f.category = Category::SecretInTest;
+            f.severity = Severity::Low;
+        }
+        f.file = Some(c.rel.clone());
+        f.line = Some(n);
+        f.context = Some(if in_test { Context::Test } else { context });
+        out.push(f);
+    }
+}
+
 /// A NUL byte in the first 8 KiB marks a binary file.
 fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8192).any(|&b| b == 0)
@@ -319,6 +409,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         scan_line(c, line_context, line_no, line, value.as_ref(), out);
     }
     weak_randomness_by_function(c, context, &test_lines, text, first, out);
+    zero_buffers_given_to_a_cipher(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
     // Minified files (a line the patterns skip) are not parsed: the tree
@@ -1008,6 +1099,47 @@ mod tests {
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
+    }
+
+    #[test]
+    fn a_buffer_of_zeros_is_judged_by_its_first_use() {
+        let reported = |path: &str, text: &str| -> Vec<(usize, Severity)> {
+            run(path, FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "hardcoded-key-bytes")
+                .filter_map(|f| f.line.map(|n| (n, f.severity)))
+                .collect()
+        };
+        // The cipher takes the buffer as the language made it.
+        let taken = "func seal(gcm cipher.AEAD, note []byte) []byte {\n\tnonce := make([]byte, 12)\n\treturn gcm.Seal(nil, nonce, note, nil)\n}\n";
+        assert_eq!(reported("seal.go", taken), [(2, Severity::High)]);
+        let c = "int seal(EVP_CIPHER_CTX *ctx, const unsigned char *key)\n{\n    unsigned char iv[12] = {0};\n\n    return EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv);\n}\n";
+        assert_eq!(reported("seal.c", c), [(3, Severity::High)]);
+        let ts = "export function seal(key: Buffer, note: Buffer): Buffer {\n  const iv = Buffer.alloc(12, 0);\n  const cipher = createCipheriv(\"aes-256-gcm\", key, iv);\n  return cipher.update(note);\n}\n";
+        assert_eq!(reported("seal.ts", ts), [(2, Severity::High)]);
+        // A constant of a class, used by a method below it.
+        let constant = "final class Legacy {\n    private static final byte[] ZERO_IV = new byte[16];\n\n    byte[] seal(Cipher cipher, SecretKey key, byte[] note) throws Exception {\n        cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(ZERO_IV));\n        return cipher.doFinal(note);\n    }\n}\n";
+        assert_eq!(reported("Legacy.java", constant), [(2, Severity::High)]);
+        // The generator fills it first.
+        let filled = "func seal(gcm cipher.AEAD, note []byte) ([]byte, error) {\n\tnonce := make([]byte, gcm.NonceSize())\n\tif _, err := io.ReadFull(rand.Reader, nonce); err != nil {\n\t\treturn nil, err\n\t}\n\treturn gcm.Seal(nonce, nonce, note, nil), nil\n}\n";
+        assert_eq!(reported("seal.go", filled), []);
+        let java = "byte[] seal(byte[] note) throws Exception {\n    byte[] nonce = new byte[12];\n    RANDOM.nextBytes(nonce);\n    cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));\n    return cipher.doFinal(note);\n}\n";
+        assert_eq!(reported("Sealer.java", java), []);
+        // A counter is written into it first.
+        let counter = "func seal(gcm cipher.AEAD, n uint64, note []byte) []byte {\n\tnonce := make([]byte, 12)\n\tbinary.BigEndian.PutUint64(nonce[4:], n)\n\treturn gcm.Seal(nil, nonce, note, nil)\n}\n";
+        assert_eq!(reported("seal.go", counter), []);
+        // The block of the buffer ends before its name is seen again.
+        let other = "func a() {\n\tnonce := make([]byte, 12)\n\t_ = 1\n}\n\nfunc b(gcm cipher.AEAD, nonce, note []byte) []byte {\n\treturn gcm.Seal(nil, nonce, note, nil)\n}\n";
+        assert_eq!(reported("seal.go", other), []);
+        // A MAC built on a block cipher starts from an IV of zeros.
+        let mac = "static const uint8_t kZeroIV[16] = {0};\n\nint CMAC_Init(CMAC_CTX *ctx, const void *key, const EVP_CIPHER *cipher) {\n    return EVP_EncryptInit_ex(&ctx->cipher_ctx, cipher, NULL, key, kZeroIV);\n}\n";
+        assert_eq!(reported("cmac.c", mac), []);
+        // A field that the constructor replaces is kept, not given to a
+        // cipher.
+        let field = "final class Frame {\n    private byte[] iv = new byte[16];\n\n    Frame(byte[] iv) {\n        this.iv = iv;\n    }\n}\n";
+        assert_eq!(reported("Frame.java", field), []);
+        // In a test, the severity is low.
+        assert_eq!(reported("tests/seal_test.go", taken), [(2, Severity::Low)]);
     }
 
     #[test]

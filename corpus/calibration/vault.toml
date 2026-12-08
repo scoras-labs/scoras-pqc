@@ -1,0 +1,262 @@
+description = "Records sealed at rest: keys, IVs, nonces and salts given straight to a cipher, a MAC or a derivation, as text, in base64 and as a buffer of zeros, in twelve languages, each next to the same call with a key that is given and a nonce that is drawn."
+
+[[file]]
+path = "java/src/main/java/org/example/vault/Sealer.java"
+labels = [
+  { at = 'private static final String NOTES_KEY = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "the text of a key, as a constant" },
+  { at = 'private static final int KEY_BITS = 256;', rule = "hardcoded-key-bytes", verdict = "none", why = "a size" },
+  { at = 'return new Sealer(Base64.getDecoder().decode(System.getenv("VAULT_STORE_KEY")));', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'SecretKeySpec key = new SecretKeySpec(NOTES_KEY.getBytes(StandardCharsets.UTF_8), "AES");', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, new byte[12]));', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'SecretKeySpec key = new SecretKeySpec("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'byte[] importKey = Base64.getDecoder().decode(', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'new SecretKeySpec(storeKey, "AES"), new GCMParameterSpec(TAG_BITS, nonce)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'PBEKeySpec spec = new PBEKeySpec(passphrase, "vault-salt".getBytes(', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'PBEKeySpec spec = new PBEKeySpec(passphrase, salt, 600000, KEY_BITS);', rule = "hardcoded-key-bytes", verdict = "none", why = "the salt is given" },
+  { at = 'byte[] nonce = new byte[12];', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/vault/LegacySealer.java"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "CBC with no authentication of the ciphertext" },
+  { at = 'private static final byte[] ZERO_IV = new byte[16];', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros kept as a constant" },
+  { at = 'new IvParameterSpec(new byte[16])', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros, the same for every note" },
+  { at = 'new IvParameterSpec(ZERO_IV)', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'byte[] iv = "', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed IV as text" },
+  { at = 'new IvParameterSpec(iv)', rule = "hardcoded-key-bytes", verdict = "none", why = "the name is reported where its value is" },
+  { at = 'byte[] fresh = new byte[16];', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+  { at = 'new IvParameterSpec(fresh)', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/vault/Signer.java"
+labels = [
+  { at = 'mac.init(new SecretKeySpec("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'mac.init(new SecretKeySpec(exportKey, "HmacSHA256"));', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/vault/Sealer.kt"
+labels = [
+  { at = 'val key = SecretKeySpec("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, ByteArray(12)))', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'val key = SecretKeySpec(Base64.getDecoder().decode("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce))', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'SecretKeySpec(storeKey, "AES"), GCMParameterSpec(128, nonce)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'private fun freshNonce(): ByteArray = ByteArray(12).also { random.nextBytes(it) }', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator in the same expression" },
+  { at = 'Sealer(Base64.getDecoder().decode(System.getenv("VAULT_STORE_KEY")))', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+]
+
+[[file]]
+path = "go/seal.go"
+labels = [
+  { at = 'block, err := aes.NewCipher([]byte("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'nonce := make([]byte, 12)', rule = "hardcoded-key-bytes", verdict = "problem", why = "a buffer of zeros that nothing fills before the cipher takes it" },
+  { at = 'importKey, err := base64.StdEncoding.DecodeString("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'block, err := aes.NewCipher(storeKey)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'nonce := make([]byte, gcm.NonceSize())', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+  { at = 'key, err := base64.StdEncoding.DecodeString(os.Getenv("VAULT_STORE_KEY"))', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+]
+
+[[file]]
+path = "go/legacy.go"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "CBC with no authentication of the ciphertext" },
+  { at = 'var legacyIV = []byte("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed IV as text" },
+  { at = 'cipher.NewCBCEncrypter(block, make([]byte, aes.BlockSize))', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros, the same for every note" },
+  { at = 'cipher.NewCBCEncrypter(block, legacyIV)', rule = "hardcoded-key-bytes", verdict = "none", why = "the name is reported where its value is" },
+  { at = 'iv := make([]byte, aes.BlockSize)', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+  { at = 'cipher.NewCBCEncrypter(block, iv)', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+]
+
+[[file]]
+path = "go/sign.go"
+labels = [
+  { at = 'mac := hmac.New(sha256.New, []byte("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'mac := hmac.New(sha256.New, exportKey)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+]
+
+[[file]]
+path = "rust/src/seal.rs"
+labels = [
+  { at = 'let cipher = Aes256Gcm::new_from_slice(b"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'let nonce = Nonce::from_slice(b"unique nonce");', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed nonce as text" },
+  { at = 'let import_key = STANDARD.decode("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'cipher.encrypt(Nonce::from_slice(&[0u8; 12]), note)', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'let nonce = Aes256Gcm::generate_nonce(&mut OsRng);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'Aes256Gcm::generate_key(&mut OsRng)', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+  { at = 'STANDARD.decode(text).ok()', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'let mut nonce = [0u8; 12];', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+]
+
+[[file]]
+path = "python/vault/sealer.py"
+labels = [
+  { at = 'EXPORT_KEY = base64.b64decode("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'NONCE_BYTES = 12', rule = "hardcoded-key-bytes", verdict = "none", why = "a size" },
+  { at = 'return Fernet(b"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'aead = AESGCM(b"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'return aead.encrypt(b"\x00" * NONCE_BYTES, note, None)', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'return ChaCha20Poly1305(EXPORT_KEY).encrypt(bytes(12), note, None)', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'nonce = os.urandom(NONCE_BYTES)', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'return AESGCM.generate_key(bit_length=256)', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+  { at = 'return base64.b64decode(os.environ["VAULT_STORE_KEY"])', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'return Fernet(Fernet.generate_key())', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+  { at = 'return Fernet(os.environ["VAULT_TOKEN_KEY"])', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+]
+
+[[file]]
+path = "python/vault/signer.py"
+labels = [
+  { at = 'SIGNING_SALT = b"vault-salt"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'return hmac.new(b"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'return hmac.new(key, body, hashlib.sha256).hexdigest()', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'passphrase.encode(), SIGNING_SALT, 100_000)', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'salt=b"notes"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'passphrase.encode(), salt, 600_000)', rule = "hardcoded-key-bytes", verdict = "none", why = "the salt is given" },
+  { at = 'return os.urandom(16)', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+]
+
+[[file]]
+path = "typescript/src/sealer.ts"
+labels = [
+  { at = 'const importKey = Buffer.from("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'const cipher = createCipheriv("aes-256-gcm", "', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key, and a nonce of zeros" },
+  { at = 'const iv = Buffer.alloc(12, 0);', rule = "hardcoded-key-bytes", verdict = "problem", why = "a buffer of zeros that nothing fills before the cipher takes it" },
+  { at = 'const cipher = createCipheriv("aes-256-gcm", importKey, iv);', rule = "hardcoded-key-bytes", verdict = "none", why = "the names are reported where their values are" },
+  { at = 'const nonce = randomBytes(12);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'const cipher = createCipheriv("aes-256-gcm", key, nonce);', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'return Buffer.from(process.env.VAULT_STORE_KEY ?? "", "base64");', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'return createHmac("sha256", "', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'return createHmac("sha256", key).update(body).digest("hex");', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'return scryptSync(passphrase, "vault-salt", 32);', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'return scryptSync(passphrase, salt, 32);', rule = "hardcoded-key-bytes", verdict = "none", why = "the salt is given" },
+  { at = 'const nonce = new Uint8Array(12);', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+]
+
+[[file]]
+path = "typescript/src/legacy.ts"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "CBC with no authentication of the ciphertext" },
+  { at = 'const cipher = createCipheriv("aes-256-cbc", key, Buffer.alloc(16));', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros, the same for every note" },
+  { at = 'const iv = randomBytes(16);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'const cipher = createCipheriv("aes-256-cbc", key, iv);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+]
+
+[[file]]
+path = "csharp/Sealer.cs"
+labels = [
+  { at = 'return new Sealer(Convert.FromBase64String(configuration["Vault:StoreKey"]));', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the configuration" },
+  { at = 'using var aes = new AesGcm(Convert.FromBase64String("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'aes.Encrypt(new byte[12], note, cipher, tag);', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'using var aes = new AesGcm(Encoding.UTF8.GetBytes("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'var fresh = RandomNumberGenerator.GetBytes(12);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'using var aes = new AesGcm(_storeKey);', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'var nonce = new byte[12];', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+  { at = 'using var mac = new HMACSHA256(Encoding.ASCII.GetBytes("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'using var mac = new HMACSHA256(key);', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'Encoding.ASCII.GetBytes("vault-salt")', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'new Rfc2898DeriveBytes(passphrase, salt, 600000', rule = "hardcoded-key-bytes", verdict = "none", why = "the salt is given" },
+]
+
+[[file]]
+path = "csharp/LegacySealer.cs"
+labels = [
+  { rule = "cbc-ctr-without-mac", verdict = "problem", why = "CBC with no authentication of the ciphertext" },
+  { at = 'aes.IV = new byte[16];', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros, the same for every note" },
+  { at = 'aes.GenerateIV();', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+]
+
+[[file]]
+path = "c/src/seal.c"
+labels = [
+  { at = '#define KEY_LEN 32', rule = "hardcoded-key-bytes", verdict = "none", why = "a size" },
+  { at = 'unsigned char nonce[NONCE_LEN] = {0};', rule = "hardcoded-key-bytes", verdict = "problem", why = "a buffer of zeros that nothing fills before the cipher takes it" },
+  { at = 'EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, (const unsigned char *)"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'unsigned char iv[NONCE_LEN] = {0};', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator before the cipher takes it" },
+  { at = 'EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv);', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'static const unsigned char salt[] = "vault-salt";', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+]
+
+[[file]]
+path = "cpp/src/vault.cpp"
+labels = [
+  { at = 'static const Key kNotesKey = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "the bytes of a key" },
+  { at = 'static const std::string kExportKey = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "the text of a key, as a constant" },
+  { at = 'std::array<std::uint8_t, crypto_secretbox_NONCEBYTES> nonce{};', rule = "hardcoded-key-bytes", verdict = "problem", why = "a buffer of zeros that nothing fills before the cipher takes it" },
+  { at = 'std::array<std::uint8_t, crypto_secretbox_NONCEBYTES> nonce;', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+  { at = 'Key key{};', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+]
+
+[[file]]
+path = "php/src/Vault.php"
+labels = [
+  { at = 'private const NOTES_KEY = ', rule = "hardcoded-key-bytes", verdict = "problem", why = "the text of a key, as a constant" },
+  { at = 'private const KEY_BYTES = 32;', rule = "hardcoded-key-bytes", verdict = "none", why = "a size" },
+  { at = "return new self(base64_decode(getenv('VAULT_STORE_KEY'), true));", rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = '$importKey = base64_decode(', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = '$archiveKey = hex2bin(', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "a key in hexadecimal" },
+  { at = "return hash_hmac('sha256', $body, '", rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = "return hash_hmac('sha256', $body, $key);", rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = "return hash_pbkdf2('sha256', $passphrase, 'vault-salt'", rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = "return hash_pbkdf2('sha256', $passphrase, $salt", rule = "hardcoded-key-bytes", verdict = "none", why = "the salt is given" },
+  { at = 'return sodium_crypto_secretbox_keygen();', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+]
+
+[[file]]
+path = "ruby/lib/vault.rb"
+labels = [
+  { at = 'NOTES_KEY = "', rule = "hardcoded-key-bytes", verdict = "problem", why = "the text of a key, as a constant" },
+  { at = 'ARCHIVE_KEY = ["', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "a key in hexadecimal" },
+  { at = 'KDF_SALT = "vault-salt"', rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed salt" },
+  { at = 'cipher.key = NOTES_KEY', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'cipher.iv = "\0" * 12', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros, the same for every note" },
+  { at = 'cipher.key = Base64.strict_decode64("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'cipher.key = key', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'OpenSSL::HMAC.hexdigest("SHA256", "', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'OpenSSL::HMAC.hexdigest("SHA256", key, body)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'OpenSSL::PKCS5.pbkdf2_hmac(passphrase, KDF_SALT, 100_000, 32, "sha256")', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'Base64.strict_decode64(ENV.fetch("VAULT_STORE_KEY"))', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'SecureRandom.random_bytes(32)', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+]
+
+[[file]]
+path = "swift/Sources/Vault/Vault.swift"
+labels = [
+  { at = 'private static let notesKey = SymmetricKey(data: Data(base64Encoded: "', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'private static let exportKeyBytes: [UInt8] = [', rule = "hardcoded-key-bytes", verdict = "problem", why = "the bytes of a key" },
+  { at = 'let nonce = try AES.GCM.Nonce(data: Data(repeating: 0, count: 12))', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'let key = SymmetricKey(data: exportKeyBytes)', rule = "hardcoded-key-bytes", verdict = "none", why = "the constant is reported where its value is" },
+  { at = 'let key = SymmetricKey(data: Data("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the MAC as its key" },
+  { at = 'nonce: AES.GCM.Nonce()).combined!', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'return SymmetricKey(size: .bits256)', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+  { at = 'return SymmetricKey(data: data)', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+]
+
+[[file]]
+path = "scala/src/main/scala/org/example/vault/Vault.scala"
+labels = [
+  { at = 'private val NotesKey: Array[Byte] = "', rule = "hardcoded-key-bytes", verdict = "problem", why = "the text of a key, as a constant" },
+  { at = 'new GCMParameterSpec(128, new Array[Byte](12))', rule = "hardcoded-key-bytes", verdict = "problem", why = "a nonce of zeros, the same for every note" },
+  { at = 'val key = new SecretKeySpec(Base64.getDecoder.decode("', rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce))', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = 'new SecretKeySpec(storeKey, "AES"), new GCMParameterSpec(128, nonce)', rule = "hardcoded-key-bytes", verdict = "none", why = "the key is given" },
+  { at = 'Base64.getDecoder.decode(sys.env("VAULT_STORE_KEY"))', rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'val nonce = new Array[Byte](12)', rule = "hardcoded-key-bytes", verdict = "none", why = "filled by the generator on the next line" },
+]
+
+[[file]]
+path = "dart/lib/vault.dart"
+labels = [
+  { at = "final key = Key.fromUtf8('", rule = "hardcoded-key-bytes", verdict = "problem", why = "a text given to the cipher as its key" },
+  { at = 'final iv = IV.fromLength(12);', rule = "hardcoded-key-bytes", verdict = "problem", why = "an IV of zeros: the constructor fills nothing" },
+  { at = "final key = Key.fromBase64('", rule = "hardcoded-key-bytes", verdict = "problem", why = "a key in base64" },
+  { at = 'IV.fromSecureRandom(12)).base64;', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = "final key = Key.fromBase16('", rule = "hardcoded-key-or-nonce", verdict = "problem", why = "a key in hexadecimal" },
+  { at = "final iv = IV.fromUtf8('", rule = "hardcoded-key-bytes", verdict = "problem", why = "a fixed IV as text" },
+  { at = 'final iv = IV.fromSecureRandom(12);', rule = "hardcoded-key-bytes", verdict = "none", why = "drawn for each note" },
+  { at = "Key keyFromEnvironment() => Key.fromBase64(Platform.environment['VAULT_STORE_KEY']!);", rule = "hardcoded-key-bytes", verdict = "none", why = "read from the environment" },
+  { at = 'Key newKey() => Key.fromSecureRandom(32);', rule = "hardcoded-key-bytes", verdict = "none", why = "generated" },
+]

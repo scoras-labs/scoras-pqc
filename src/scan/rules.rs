@@ -51,8 +51,9 @@ pub struct LineRule {
     /// [`super::usage`]; a non-security use is reported at info severity.
     pub classify_usage: bool,
     /// A test that one match of the pattern must pass, for what a pattern
-    /// cannot say (see [`key_material`]).
-    pub accept: Option<fn(&Captures<'_>) -> bool>,
+    /// cannot say (see [`key_material`]). It is given the match and the
+    /// text the match is in, for what comes before it.
+    pub accept: Option<fn(&Captures<'_>, &str) -> bool>,
     /// A cheap pattern that every line the rule fires on matches, for a
     /// rule whose own pattern is too large to run on every line.
     pub gate: Option<Regex>,
@@ -94,7 +95,7 @@ impl LineRule {
         }
         self.re
             .captures_iter(value)
-            .filter(|c| self.accept.is_none_or(|accept| accept(c)))
+            .filter(|c| self.accept.is_none_or(|accept| accept(c, value)))
             .find(|c| c.get(0).is_some_and(|m| m.start() < line.len()))
             .and_then(|c| {
                 // What to hide starts at the value when the pattern
@@ -115,7 +116,7 @@ impl LineRule {
         }
         let found = match self.accept {
             None => self.re.is_match(line),
-            Some(accept) => self.re.captures_iter(line).any(|c| accept(&c)),
+            Some(accept) => self.re.captures_iter(line).any(|c| accept(&c, line)),
         };
         // The exception is looked for last: the pattern is on few lines,
         // and the exception would be searched for on every one.
@@ -326,6 +327,77 @@ fn key_material(c: &Captures<'_>) -> bool {
                 || names_digest(w)
         })
     })
+}
+
+/// True for a text that reads as generated characters and not as words
+/// or as a path: sixteen characters or more, with two digits, a fifth or
+/// more of capitals and of small letters (a name in camelCase,
+/// `userSessionStorageKeyV12`, has few capitals), the symbols of one
+/// alphabet of base64 and not of both, and `=` at its end only.
+fn reads_as_generated(text: &str) -> bool {
+    let count = |of: fn(&u8) -> bool| text.bytes().filter(of).count();
+    let has = |symbols: &[u8; 2]| text.bytes().any(|b| symbols.contains(&b));
+    text.len() >= 16
+        && count(u8::is_ascii_digit) >= 2
+        && count(u8::is_ascii_uppercase) * 5 >= text.len()
+        && count(u8::is_ascii_lowercase) * 5 >= text.len()
+        && !(has(b"+/") && has(b"-_"))
+        && !text.trim_end_matches('=').contains('=')
+}
+
+/// The most characters of a text that is the key of a cipher or of a MAC,
+/// in base64 or in hexadecimal: 64 bytes. A longer one is the encoding of
+/// something else (a public key, a certificate).
+const MAX_KEY_TEXT: usize = 128;
+
+/// A name that says key material and, when its value is a text that is
+/// not turned into bytes on the line (the group `text`), a text that is
+/// key material too:
+///
+/// - any text of a name that says a salt (`KDF_SALT = "..."`), since a salt
+///   has no length or shape of its own;
+/// - a text that a decoder is given (`Base64.getDecoder().decode("...")`),
+///   or one that reads as generated, of sixteen characters or more of the
+///   alphabets of base64. A name that `hardcoded-secret` reports is left to
+///   that rule.
+fn key_material_or_text(c: &Captures<'_>, line: &str) -> bool {
+    static PLACEHOLDER_RE: LazyLock<Regex> = LazyLock::new(|| re(PLACEHOLDER));
+    if !key_material(c) {
+        return false;
+    }
+    let Some(text) = c.name("text") else {
+        return true;
+    };
+    let name = c.name("name").map_or("", |n| n.as_str());
+    let value = text
+        .as_str()
+        .trim_start_matches('b')
+        .trim_matches(['"', '\'']);
+    if PLACEHOLDER_RE.is_match(value) {
+        return false;
+    }
+    // The words before a hyphen are words of the name too
+    // (`ssh-public-keys="..."`), and the pattern starts after them.
+    let start = c.get(0).map_or(0, |m| m.start());
+    let before = line[..start]
+        .rsplit(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-')))
+        .next()
+        .unwrap_or("");
+    if before.ends_with('-')
+        && usage::words(before)
+            .iter()
+            .any(|w| NOT_KEY_MATERIAL.contains(&w.as_str()))
+    {
+        return false;
+    }
+    if usage::words(name).iter().any(|w| w == "salt") {
+        return true;
+    }
+    let base64 = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'_' | b'=' | b'-');
+    (16..=MAX_KEY_TEXT).contains(&value.len())
+        && value.bytes().all(base64)
+        && !names_a_secret(name)
+        && (c.name("decoded").is_some() || reads_as_generated(value))
 }
 
 /// Common placeholder values that are not real secrets.
@@ -1052,6 +1124,165 @@ const BYTE_LIST_OPENS: &str = concat!(
 /// format or a name with parts (`:`, `%`, `{`, `/`, an escape).
 const TEXT: &str = r#"["'][^"'\n:%{}/\\]{16,}["']"#;
 
+/// A call that turns the text it is given into bytes: a decoder of base64
+/// or of hexadecimal, or a conversion of the text
+/// (`Base64.getDecoder().decode(`, `Convert.FromBase64String(`, `[]byte(`,
+/// `Buffer.from(`, `Data(base64Encoded: `). The name of the function says
+/// so, not the name of what it is called on (`decoded_token.pop(`), and a
+/// call that reads a value by its name (`System.getenv(`) is not one.
+const TO_BYTES: &str = concat!(
+    r"(?-u:(?:(?:[\w.:]*[.:])?\w*(?:[Bb]ase64|[Hh]ex|[Dd]ecode|GetBytes)\w*!?(?:\(\)\.\w+)*",
+    r"|new\s+TextEncoder\(\)\.encode|Buffer\.from|\[\]byte|\bData|\bbytes|\batob)\(\s*(?:\w+:\s*)?)",
+);
+
+/// One argument of a call and the comma after it, with one level of
+/// parentheses in it (`EVP_aes_256_gcm(),`, `passphrase.encode(),`).
+const ARG: &str = r"(?:(?u:[^,()\n])|\((?u:[^()\n])*\))+,\s*";
+
+/// A buffer that the language fills with zeros, whatever its size is
+/// written as.
+const ZEROS: &str = concat!(
+    r"(?-u:new\s+byte\s*\[\s*[\w.]+\s*\]|ByteArray\(\s*[\w.]+\s*\)|new\s+Array\[Byte\]\(\s*[\w.]+\s*\)",
+    r"|make\(\s*\[\]byte\s*,\s*[\w.]+(?:\(\))?\s*\)|&?\[\s*0(?:u8|x00|x00u8)?\s*;\s*\w+\s*\])",
+);
+
+/// The same where the call is also a conversion: the size is a number or a
+/// constant (`bytes(12)`, `Buffer.alloc(NONCE_BYTES)`; `bytes(nonce)` and
+/// `new Uint8Array(buffer)` are copies).
+const ZEROS_SIZED: &str = concat!(
+    r#"(?-u:bytes\(\s*\d+\s*\)|b?["']\\(?:x00|0)["']\s*\*\s*\w+"#,
+    r"|Buffer\.alloc\(\s*(?:\d+|[A-Z][A-Z0-9_]*)\s*(?:,\s*0\s*)?\)|new\s+Uint8Array\(\s*(?:\d+|[A-Z][A-Z0-9_]*)\s*\))",
+);
+
+/// Zeros that nothing can fill later: `bytes` of Python and Ruby cannot be
+/// written to.
+const ZEROS_FOR_GOOD: &str = r#"(?-u:bytes\(\s*\d+\s*\)|b?["']\\(?:x00|0)["']\s*\*\s*\w+)"#;
+
+/// A buffer of zeros given to a name that says IV or nonce, as the whole
+/// statement: what is in it when the cipher takes it depends on the lines
+/// after (see [`takes_an_iv`]).
+pub(crate) static ZERO_BUFFER: LazyLock<Regex> = LazyLock::new(|| {
+    re(&[
+        r"\b(?P<name>(?:\w+_)?(?:iv|nonce)|\w*(?:Iv|IV|Nonce)|(?:\w+_)?NONCE)\b(?:\s*:\s*[\w\[\]<>;, ]+?)?",
+        r"(?:\s*:?=\s*(?:{ZEROS}|Buffer\.alloc\(\s*\w+\s*(?:,\s*0\s*)?\)|new\s+Uint8Array\(\s*\d+\s*\)|bytearray\(\s*\d+\s*\))",
+        r"|\s*\[[^\]\n]*\]\s*=\s*\{\s*0?\s*\}|\s*\{\s*\})\s*;?\s*$",
+    ]
+    .concat()
+    .replace("{ZEROS}", ZEROS))
+});
+
+/// True for the name of a function that computes a MAC with a block cipher
+/// (`CMAC_Init`, `cbc_mac`): the IV of zeros is part of its definition.
+pub(crate) fn computes_a_mac(function: &str) -> bool {
+    usage::words(function).iter().any(|w| w.ends_with("mac"))
+}
+
+/// True when the line gives the value to a cipher: the call that starts
+/// the encryption, what builds its parameters, or the property of a cipher
+/// (`cipher.iv = iv`, `aes.IV = iv;`). A field of the object itself
+/// (`this.iv = iv;`) keeps the value and is not a cipher.
+pub(crate) fn takes_an_iv(line: &str) -> bool {
+    static TAKES: LazyLock<Regex> = LazyLock::new(|| {
+        re(concat!(
+            r"\.Seal\b|\.Open\b|\bcipher\.New\w+|\bcreate(?:Cipheriv|Decipheriv)\b|\bEVP_(?:Encrypt|Decrypt|Cipher)Init",
+            r"|\bcrypto_(?:secretbox|aead|box|stream)\w*|\b(?:IvParameterSpec|GCMParameterSpec)\b",
+            r"|\.(?:encrypt|decrypt|Encrypt|Decrypt)\w*\s*\(|\bmodes\.\w+|\bAES\.new\b|\bCipher\s*\(",
+            r"|\bNonce(?:::<[^>\n]*>)?::from_slice|\bAES_\w+_encrypt\b",
+        ))
+    });
+    static SET: LazyLock<Regex> =
+        LazyLock::new(|| re(r"\b(?P<on>\w+)\.(?:iv|IV|nonce)\s*=(?:[^=]|$)"));
+    TAKES.is_match(line)
+        || SET
+            .captures_iter(line)
+            .any(|c| !matches!(&c["on"], "this" | "self"))
+}
+
+/// What may be a buffer of zeros, anywhere in a text: where
+/// [`ZERO_BUFFER`] is worth looking at. Plain words, which are searched
+/// for in the whole of every file.
+pub(crate) static ZEROS_HINT: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"new byte|ByteArray\(|Array\[Byte\]|\[\]byte,|0u8;|\[0;|\[0x00;|Buffer\.alloc\(|Uint8Array\(|bytearray\(",
+        r"|\{0\}|\{ 0 \}|\{\};",
+    ))
+});
+
+/// A key written in the call that takes it. The call says what the value
+/// is, so no name is needed: `new SecretKeySpec("...".getBytes(), "AES")`,
+/// `Fernet(b"...")`, `hash_hmac('sha256', $body, '...')`.
+fn key_in_the_call() -> String {
+    [
+        r"(?:(?:\bSecretKeySpec|\b(?:aes|des)\.New(?:TripleDES)?Cipher|\bchacha20poly1305\.NewX?|::new_from_slice",
+        r"|\bKey(?:::<(?u:[^>\n])*>)?::from_slice|\b(?:Fernet|AESGCM|AESCCM|AESSIV|AESOCB3|AESGCMSIV|ChaCha20Poly1305|SecretBox)",
+        r"|\balgorithms\.(?:AES\d*|TripleDES|ChaCha20|Camellia|SM4|Blowfish|CAST5|SEED|IDEA|ARC4)",
+        r"|\b(?:AES|DES3?|ChaCha20(?:_Poly1305)?|Salsa20|Blowfish)\.new",
+        r"|\bnew\s+(?:AesGcm|AesCcm|ChaCha20Poly1305|HMAC[A-Z0-9]+)|\bAES_set_(?:en|de)crypt_key|\bSymmetricKey",
+        r"|\b(?:Key|IV)\.from(?:Utf8|Base64|Base16))\s*\(\s*",
+        r"|(?:\bcreate(?:Cipheriv|Decipheriv)|\bOpenSSL::HMAC\.\w*digest)\s*\(\s*{ARG}",
+        r"|\bHMAC\s*\(\s*EVP_\w+\s*\(\s*\)\s*,\s*",
+        r"|(?:\bhash_hmac|\bopenssl_(?:en|de)crypt|\bsodium_crypto_secretbox(?:_open)?",
+        r"|\bEVP_(?:Encrypt|Decrypt|Cipher)Init(?:_ex2)?)\s*\(\s*{ARG}{ARG}",
+        r"|\bEVP_(?:Encrypt|Decrypt|Cipher)Init_ex\s*\(\s*{ARG}{ARG}{ARG})",
+        r#"(?:data:\s*|key\s*=\s*)?(?:{TO_BYTES}){0,2}&?(?:\(\s*(?:const\s+)?(?:unsigned\s+)?(?:char|uint8_t)\s*\*\s*\)\s*)?b?["'](?u:[^"'\n]){8,}["']"#,
+    ]
+    .concat()
+    .replace("{TO_BYTES}", TO_BYTES)
+    .replace("{ARG}", ARG)
+}
+
+/// A buffer of zeros, or a text, where a call takes the IV or the nonce:
+/// `new IvParameterSpec(new byte[16])`, `Nonce::from_slice(&[0u8; 12])`,
+/// `createCipheriv(alg, key, Buffer.alloc(16))`, `iv=bytes(16)`.
+fn zeros_in_the_call() -> String {
+    [
+        r"(?:\b(?:IvParameterSpec|GCMParameterSpec)\s*\(\s*(?:{ARG})?{ZEROS}\s*\)",
+        r"|\bcipher\.New(?:CBC(?:En|De)crypter|CTR|CFB(?:En|De)crypter|OFB)\s*\(\s*{ARG}{ZEROS}\s*\)",
+        r"|\.Seal\s*\(\s*{ARG}{ZEROS}\s*,",
+        r#"|\bX?Nonce(?:::<(?u:[^>\n])*>)?::from_slice\s*\(\s*(?:{ZEROS}|b"(?u:[^"\n]){8,}")"#,
+        // The nonce is the first of the three arguments of an AEAD.
+        r"|\.encrypt\s*\(\s*{ZEROS_SIZED}\s*,(?u:[^,\n])+,(?u:[^,\n])*\)",
+        r"|\bmodes\.\w+\s*\(\s*{ZEROS_SIZED}",
+        r"|\b(?:\w+_)?(?:iv|IV|nonce|NONCE)\s*=\s*{ZEROS_FOR_GOOD}",
+        r"|\bcreate(?:Cipheriv|Decipheriv)\s*\((?u:[^\n])*,\s*{ZEROS_SIZED}\s*[,)]",
+        r"|\.(?:Encrypt|Decrypt)\s*\(\s*new\s+byte\s*\[\s*\w+\s*\]\s*,(?u:[^,\n])+,(?u:[^,\n])+,",
+        r"|\.IV\s*=\s*new\s+byte\s*\[\s*[\w.]+\s*\]\s*;",
+        r"|\bNonce\s*\(\s*data:\s*Data\(\s*(?:repeating:\s*0\s*,\s*)?count:",
+        r"|\bIV\.(?:fromLength|allZerosOfLength)\s*\()",
+    ]
+    .concat()
+    .replace("{ZEROS_SIZED}", ZEROS_SIZED)
+    .replace("{ZEROS_FOR_GOOD}", ZEROS_FOR_GOOD)
+    .replace("{ZEROS}", ZEROS)
+    .replace("{ARG}", ARG)
+}
+
+/// A word of the calls of [`key_in_the_call`], [`zeros_in_the_call`] and
+/// [`salt_in_the_call`]. Plain words with no word boundary, as every gate
+/// is: the gates of all the rules are searched as one pattern on every
+/// line, and a boundary makes that search slow on a line that is not
+/// ASCII.
+const MATERIAL_IN_THE_CALL_GATE: &str = concat!(
+    r"SecretKeySpec|NewCipher|NewTripleDESCipher|chacha20poly1305|from_slice|Fernet|AESGCM|AESCCM|AESSIV|AESOCB3",
+    r"|ChaCha20|SecretBox|algorithms\.|\.new|Cipheriv|AesGcm|AesCcm|HMAC|EVP_|AES_set_|hash_hmac|openssl_",
+    r"|sodium_crypto_secretbox|SymmetricKey|Key\.from|IV\.|ParameterSpec|cipher\.New|\.Seal|Nonce|\.encrypt",
+    r"|modes\.|\.Encrypt|\.Decrypt|\.IV|iv\s*=|IV\s*=|nonce\s*=|NONCE\s*=|PBEKeySpec|scrypt|pbkdf2|Rfc2898|argon2",
+);
+
+/// A text where a derivation takes the salt:
+/// `new PBEKeySpec(passphrase, "...".getBytes(), 65536, 256)`,
+/// `scryptSync(passphrase, "...", 32)`.
+fn salt_in_the_call() -> String {
+    [
+        r"(?:(?:\bPBEKeySpec|\b(?:scrypt|pbkdf2)(?:Sync)?|\bRfc2898DeriveBytes(?:\.Pbkdf2)?|\bscrypt\.Key",
+        r"|\bargon2\.(?:ID)?Key)\s*\(\s*{ARG}|(?:\bpbkdf2_hmac|\bhash_pbkdf2|\bpbkdf2\.Key)\s*\(\s*{ARG}(?:{ARG})?)",
+        r#"(?:{TO_BYTES}){0,2}b?["'](?u:[^"'\n$])+["']"#,
+    ]
+    .concat()
+    .replace("{TO_BYTES}", TO_BYTES)
+    .replace("{ARG}", ARG)
+}
+
 /// The most lines, after the one that starts it, that a value is read over.
 const MAX_CONTINUATION_LINES: usize = 64;
 
@@ -1356,7 +1587,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(config_secret),
+            accept: Some(|c, _| config_secret(c)),
             gate: Some(re(r"(?i)secret|pass|pwd|senha|token|key|://")),
         },
         LineRule {
@@ -1367,7 +1598,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(config_secret),
+            accept: Some(|c, _| config_secret(c)),
             gate: Some(re(&format!(
                 r#"{SECRET_WORD}[\w.\-]*>|name["']?\s*:\s*["']?[\w.\-]*{SECRET_WORD}|variable\s+""#
             ))),
@@ -1396,7 +1627,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(default_secret),
+            accept: Some(|c, _| default_secret(c)),
             gate: Some(re(r"(?i)secret|pass|pwd|senha|token|key|://")),
         },
         LineRule {
@@ -1407,7 +1638,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(secret_in_code),
+            accept: Some(|c, _| secret_in_code(c)),
             gate: Some(re(&named_forms_gate())),
         },
         // The forms that a few words announce share one filter, so that
@@ -1425,21 +1656,21 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(secret_in_code),
+            accept: Some(|c, _| secret_in_code(c)),
             gate: Some(re(FORMS_GATE)),
         },
 
         LineRule {
             id: "hardcoded-key-or-nonce",
             re: re(&format!(
-                r#"(?i){KEY_NAME}["']?\s*(?:[:=]|:[^=\n]{{1,30}}=|\s+[\w\[\]]{{1,20}}\s*=)\s*{HEX_DECODER}(?:b?["'])?(?:0x)?[0-9a-f]{{32,}}"#,
+                r#"(?i){KEY_NAME}["']?\s*(?:[:=]|:[^=\n]{{1,30}}=|\s+[\w\[\]]{{1,20}}\s*=)\s*{HEX_DECODER}\[?(?:b?["'])?(?:0x)?[0-9a-f]{{32,}}"#,
             )),
             unless: None,
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(key_material),
+            accept: Some(|c, _| key_material(c)),
             gate: Some(KEY_WORD.clone()),
         },
         LineRule {
@@ -1457,13 +1688,17 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // A text as the bytes of the key: an array of characters in
                 // C, a literal of bytes, a text that is turned into bytes.
                 r"|\[\d*\]\s*=\s*{TEXT}",
-                r#"|["']?\s*(?::?=|:|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*(?:"#,
+                r#"|(?:\[\w*\])?["']?(?:\s*,\s*\w+)?\s*(?::?=|:|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*(?:"#,
                 r#"b["']\\x[0-9a-f]{2}["']\s*\*\s*\d{2,}"#,
                 r"|\*?b{TEXT}|\[\]byte\(\s*{TEXT}",
                 r"|{TEXT}\s*\.\s*(?:getBytes|toByteArray|encodeToByteArray|encode|as_bytes)\b",
-                r"|[\w.]*(?:GetBytes|Buffer\.from|\.encode)\(\s*{TEXT}))",
+                r"|[\w.]*(?:GetBytes|Buffer\.from|\.encode)\(\s*{TEXT}",
+                // A text as it is, or given to a decoder: what it is
+                // decides (see `key_material_or_text`).
+                r#"|(?P<decoded>(?:{TO_BYTES}){1,3})?(?P<text>b?["'](?:[A-Za-z0-9+/_=-]{16,}|[^"'\n:%{}/\\$ ]{5,})["'])))"#,
             ]
             .concat()
+            .replace("{TO_BYTES}", TO_BYTES)
             .replace("{KEY_NAME}", KEY_NAME)
             .replace("{BYTE_LIST_OPENS}", BYTE_LIST_OPENS)
             .replace("{BYTE}", BYTE)
@@ -1473,8 +1708,27 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: true,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(key_material),
+            accept: Some(key_material_or_text),
             gate: Some(KEY_WORD.clone()),
+        },
+        // Key material written in the call that takes it.
+        LineRule {
+            id: "hardcoded-key-bytes",
+            // Classes and boundaries of ASCII: the names of these calls
+            // are ASCII, and the pattern is several times smaller.
+            re: re(&format!(
+                "(?-u)(?:{}|{}|{})",
+                key_in_the_call(),
+                zeros_in_the_call(),
+                salt_in_the_call()
+            )),
+            unless: Some(re(PLACEHOLDER)),
+            scope: Scope::Any,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: None,
+            gate: Some(re(MATERIAL_IN_THE_CALL_GATE)),
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -1895,7 +2149,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(blocks_the_hybrid_in_code),
+            accept: Some(|c, _| blocks_the_hybrid_in_code(c)),
             gate: Some(re(concat!(
                 r"NamedGroups|ECDH_CURVE|set1_|EC_CURVES|ecdh_curves|CurvePreferences|KeyExchanges|kex|Kex|KEX",
                 r"|openssl|curl|Protocols|protocols|MAX_VERSION|max_version|ssl_version|secureProtocol|tls-max",
@@ -1936,7 +2190,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: false,
             classify_usage: false,
-            accept: Some(leaves_tls13_out),
+            accept: Some(|c, _| leaves_tls13_out(c)),
             gate: Some(re(r"(?i)max|ecdh|protocol|curve|groups|tls[-_]version")),
         },
         // ------------------------------------------------------------ randomness
@@ -2020,6 +2274,186 @@ mod tests {
         }
         // The sample has lines of both kinds, or it would show nothing.
         assert!(passed > 100 && lines - passed > 100, "{passed} of {lines}");
+    }
+
+    /// A gate has no word boundary: the gates of all the rules are searched
+    /// as one pattern on every line, and a boundary makes that search
+    /// several times slower on a line that is not ASCII.
+    #[test]
+    fn no_gate_has_a_word_boundary() {
+        for rule in LINE_RULES.iter() {
+            if let Some(gate) = &rule.gate {
+                for slow in [r"\b", r"\B"] {
+                    assert!(
+                        !gate.as_str().contains(slow),
+                        "the gate of {} has `{slow}`: {}",
+                        rule.id,
+                        gate.as_str()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Key material written where a call takes it, and a key as a text.
+    #[test]
+    fn key_material_in_the_call_and_as_text() {
+        const B64: &str = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
+        const TEXT: &str = "Tq4Wm8Zx2Lc6Vb0Nr5Kj9Hd3Gf7Sp1Ya";
+        let fill = |line: &str| line.replace("{B64}", B64).replace("{TEXT}", TEXT);
+        for line in [
+            // A text where the call takes the key.
+            r#"SecretKeySpec key = new SecretKeySpec("{TEXT}".getBytes(StandardCharsets.UTF_8), "AES");"#,
+            r#"val key = SecretKeySpec(Base64.getDecoder().decode("{B64}"), "AES")"#,
+            r#"mac.init(new SecretKeySpec("{TEXT}".getBytes(StandardCharsets.US_ASCII), "HmacSHA256"));"#,
+            r#"block, err := aes.NewCipher([]byte("{TEXT}"))"#,
+            r#"let cipher = Aes256Gcm::new_from_slice(b"{TEXT}").expect("a key of 32 bytes");"#,
+            r#"return Fernet(b"{B64}").encrypt(note)"#,
+            r#"aead = AESGCM(b"{TEXT}")"#,
+            r#"const cipher = createCipheriv("aes-256-gcm", "{TEXT}", iv);"#,
+            r#"using var aes = new AesGcm(Convert.FromBase64String("{B64}"));"#,
+            r#"using var mac = new HMACSHA256(Encoding.ASCII.GetBytes("{TEXT}"));"#,
+            r#"EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, (const unsigned char *)"{TEXT}", nonce);"#,
+            r#"return hash_hmac('sha256', $body, '{TEXT}');"#,
+            r#"OpenSSL::HMAC.hexdigest("SHA256", "{TEXT}", body)"#,
+            r#"let key = SymmetricKey(data: Data("{TEXT}".utf8))"#,
+            r#"private static let notesKey = SymmetricKey(data: Data(base64Encoded: "{B64}")!)"#,
+            r#"final key = Key.fromUtf8('{TEXT}');"#,
+            // A text that a decoder is given, and one that reads as
+            // generated, under a name that says key.
+            r#"byte[] importKey = Base64.getDecoder().decode("{B64}");"#,
+            r#"importKey, err := base64.StdEncoding.DecodeString("{B64}")"#,
+            r#"let import_key = STANDARD.decode("{B64}").expect("base64");"#,
+            r#"EXPORT_KEY = base64.b64decode("{B64}")"#,
+            r#"$importKey = base64_decode('{B64}');"#,
+            r#"cipher.key = Base64.strict_decode64("{B64}")"#,
+            r#"private static final String NOTES_KEY = "{TEXT}";"#,
+            r#"static const std::string kExportKey = "{TEXT}";"#,
+            r#"private const NOTES_KEY = '{TEXT}';"#,
+            r#"ENCRYPTION_KEY = "{TEXT}""#,
+            r#"aes-key: "{TEXT}""#,
+            // Zeros, or a text, where the call takes the IV or the nonce.
+            "cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, new byte[12]));",
+            "cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(new byte[16]));",
+            "cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, ByteArray(12)))",
+            "cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, new Array[Byte](12)))",
+            "cipher.NewCBCEncrypter(block, make([]byte, aes.BlockSize)).CryptBlocks(out, padded)",
+            "return gcm.Seal(nil, make([]byte, 12), note, nil), nil",
+            "cipher.encrypt(Nonce::from_slice(&[0u8; 12]), note)",
+            r#"let nonce = Nonce::from_slice(b"unique nonce");"#,
+            r#"return aead.encrypt(b"\x00" * NONCE_BYTES, note, None)"#,
+            "return ChaCha20Poly1305(key).encrypt(bytes(12), note, None)",
+            "encryptor = Cipher(algorithms.AES(key), modes.CBC(bytes(16))).encryptor()",
+            "cipher = AES.new(key, AES.MODE_CBC, iv=bytes(16))",
+            r#"const cipher = createCipheriv("aes-256-cbc", key, Buffer.alloc(16));"#,
+            "aes.Encrypt(new byte[12], note, cipher, tag);",
+            "aes.IV = new byte[16];",
+            r#"cipher.iv = "\0" * 12"#,
+            "let nonce = try AES.GCM.Nonce(data: Data(repeating: 0, count: 12))",
+            "final iv = IV.fromLength(12);",
+            // A salt: where the derivation takes it, and by its name.
+            r#"PBEKeySpec spec = new PBEKeySpec(passphrase, "vault-salt".getBytes(StandardCharsets.UTF_8), 65536, KEY_BITS);"#,
+            r#"return scryptSync(passphrase, "vault-salt", 32);"#,
+            r#"return hashlib.pbkdf2_hmac("sha256", passphrase.encode(), b"vault-salt", 100_000)"#,
+            r#"using var kdf = new Rfc2898DeriveBytes(passphrase, Encoding.ASCII.GetBytes("vault-salt"), 100000, HashAlgorithmName.SHA256);"#,
+            r#"return hash_pbkdf2('sha256', $passphrase, 'vault-salt', 100000, 32, true);"#,
+            r#"key := pbkdf2.Key(passphrase, []byte("vault-salt"), 100000, 32, sha256.New)"#,
+            r#"SIGNING_SALT = b"vault-salt""#,
+            r#"KDF_SALT = "vault-salt""#,
+            r#"static const unsigned char salt[] = "vault-salt";"#,
+            r#"return hashlib.scrypt(passphrase.encode(), salt=b"notes", n=2**14, r=8, p=1)"#,
+            r#"key, err := pbkdf2.Key(sha256.New, passphrase, []byte("vault-salt"), 600000, 32)"#,
+            r#"EVP_EncryptInit_ex2(ctx, EVP_aes_256_gcm(), (const unsigned char *)"{TEXT}", nonce, NULL);"#,
+            r#"HMAC(EVP_sha256(), "{TEXT}", 32, body, body_len, out, &out_len);"#,
+            r#"encryptor = Cipher(algorithms.AES(b"{TEXT}"), modes.GCM(nonce)).encryptor()"#,
+        ] {
+            let line = fill(line);
+            assert!(
+                fires("hardcoded-key-bytes", &line),
+                "should fire on: {line}"
+            );
+        }
+        for line in [
+            // The key is given, read or generated.
+            r#"SecretKeySpec key = new SecretKeySpec(storeKey, "AES");"#,
+            r#"return new Sealer(Base64.getDecoder().decode(System.getenv("VAULT_STORE_KEY")));"#,
+            r#"key, err := base64.StdEncoding.DecodeString(os.Getenv("VAULT_STORE_KEY"))"#,
+            r#"return Fernet(os.environ["VAULT_TOKEN_KEY"])"#,
+            r#"return Buffer.from(process.env.VAULT_STORE_KEY ?? "", "base64");"#,
+            "return Fernet(Fernet.generate_key())",
+            "cipher.key = NOTES_KEY",
+            "return hash_hmac('sha256', $body, $key);",
+            r#"OpenSSL::HMAC.hexdigest("SHA256", key, body)"#,
+            r#"const cipher = createCipheriv("aes-256-gcm", key, nonce);"#,
+            // A buffer on its own line: its first use decides, not the line.
+            "byte[] nonce = new byte[12];",
+            "const nonce = new Uint8Array(12);",
+            "nonce := make([]byte, gcm.NonceSize())",
+            "var tag = new byte[16];",
+            // The nonce is drawn.
+            "cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));",
+            "let nonce = Aes256Gcm::generate_nonce(&mut OsRng);",
+            "nonce = os.urandom(NONCE_BYTES)",
+            // A copy of a value, and data that is encrypted.
+            "iv = bytes(header)",
+            "return box.encrypt(bytes(payload), nonce, None)",
+            "sealed = fernet.encrypt(bytes(16))",
+            // The salt is given.
+            "PBEKeySpec spec = new PBEKeySpec(passphrase, salt, 600000, KEY_BITS);",
+            "return scryptSync(passphrase, salt, 32);",
+            r#"return hashlib.pbkdf2_hmac("sha256", passphrase.encode(), salt, 600_000)"#,
+            // The format of a hash with its salt, a label, a length.
+            r#"salt_label = "Table-salt""#,
+            r#"SALT_LENGTH = "sixteen""#,
+            r#"salt = "$2b$12$abcdefghijklmnopqrstuv""#,
+            // A text that reads as words, a path, a placeholder.
+            r#"STORAGE_KEY = "userSessionStorageKeyV12""#,
+            r#"SIGNING_KEY = "your-signing-key-goes-here""#,
+            "`--signing-key='store=projects/PROJECT/keys/NAME/versions/VERSION'`",
+            // A function named for what it is called on is not a decoder.
+            "encoded_keys = decoded_token.pop('page_encoded_keys', None)",
+            // A public key, by a word before a hyphen.
+            r#"ssh-public-keys: "{B64}""#,
+            // A name that `hardcoded-secret` reports.
+            r#"SECRET_KEY = "{TEXT}""#,
+            // A call on something named `algorithms`, and a MAC that takes
+            // the key first and the message second.
+            r#"self.algorithms.append("aes256-ctr-with-a-long-name")"#,
+            r#"mac = HMAC(key, "the message that is signed", "sha256")"#,
+        ] {
+            let line = fill(line);
+            assert!(
+                !fires("hardcoded-key-bytes", &line),
+                "must not fire on: {line}"
+            );
+        }
+        // The key of a cipher or of a MAC has 64 bytes at most: a longer
+        // text is the encoding of something else.
+        let generated = "Ab1".repeat(10);
+        assert!(fires(
+            "hardcoded-key-bytes",
+            &format!(r#""key": "{generated}""#)
+        ));
+        let long = "Ab1".repeat(60);
+        assert!(!fires(
+            "hardcoded-key-bytes",
+            &format!(r#""key": "{long}""#)
+        ));
+        // What takes an IV, and what only keeps it.
+        assert!(takes_an_iv("cipher.iv = iv"));
+        assert!(takes_an_iv("aes.IV = iv;"));
+        assert!(!takes_an_iv("this.iv = iv;"));
+        assert!(!takes_an_iv("self.nonce = nonce"));
+        assert!(!takes_an_iv("if frame.iv == iv {"));
+        assert!(computes_a_mac("CMAC_Init"));
+        assert!(computes_a_mac("cbc_mac"));
+        assert!(!computes_a_mac("sealForMachine"));
+        // Hexadecimal in a list that `pack` turns into bytes.
+        let hex = "9f1c2ab45d6e7f80".repeat(4);
+        assert!(fires(
+            "hardcoded-key-or-nonce",
+            &format!(r#"ARCHIVE_KEY = ["{hex}"].pack("H*")"#)
+        ));
     }
 
     /// A rule of configuration files does not open the gate in code.

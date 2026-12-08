@@ -95,6 +95,42 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `hardcoded-key-bytes` where a cipher, a MAC or a derivation is given the
+  value. A new project of the `calibration` set, `vault`, writes keys, IVs,
+  nonces and salts in twelve languages, each next to the same call with a
+  key that is given and a nonce that is drawn; 60 of its 75 problems were
+  not reported. Now read:
+  - a key written in the call that takes it, as a text or as a text for a
+    decoder (`new SecretKeySpec("...".getBytes(), "AES")`,
+    `aes.NewCipher([]byte("..."))`, `new_from_slice(b"...")`,
+    `Fernet(b"...")`, `createCipheriv(alg, "...", iv)`,
+    `new AesGcm(Convert.FromBase64String("..."))`,
+    `EVP_EncryptInit_ex(ctx, cipher, NULL, "...", iv)`,
+    `hash_hmac(alg, $body, '...')`, `SymmetricKey(data: ...)`,
+    `Key.fromUtf8('...')`);
+  - a key in base64 that a decoder is given, and a text of 16 to 128
+    characters that reads as generated, under a name that says key
+    (`EXPORT_KEY = base64.b64decode("...")`, `NOTES_KEY = "..."`);
+  - an IV or a nonce of zeros where the call takes it
+    (`new GCMParameterSpec(128, new byte[12])`,
+    `gcm.Seal(nil, make([]byte, 12), note, nil)`,
+    `Nonce::from_slice(&[0u8; 12])`, `.encrypt(bytes(12), note, None)`,
+    `createCipheriv(alg, key, Buffer.alloc(16))`, `aes.IV = new byte[16];`);
+  - a buffer of zeros named for an IV or a nonce that a cipher takes
+    before anything fills it. The first later line that names the buffer
+    decides: a call of a cipher reports the line of the declaration, and a
+    generator, a counter or a copy does not;
+  - a salt written in the source, under its name or where the derivation
+    takes it (`KDF_SALT = b"..."`, `scryptSync(passphrase, "...", 32)`,
+    `pbkdf2_hmac("sha256", passphrase, b"...", n)`);
+  - `hardcoded-key-or-nonce`: hexadecimal in a list that `pack("H*")`
+    turns into bytes.
+
+  Not reported: the same calls with a key, a nonce or a salt that is given
+  or drawn, an IV of zeros inside a function that computes a MAC with a
+  block cipher, a text longer than 128 characters, a name in camelCase or
+  a sentence as the text, and a public key by a word before a hyphen in
+  the name.
 - `pqc-blocked-by-config` in code, on command lines and in the
   configuration of more servers. A new project of the `calibration` set,
   `transport`, writes the two facts of the rule (the groups pinned to

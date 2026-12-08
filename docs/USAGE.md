@@ -865,6 +865,9 @@ shown.
 | Numbers in decimal, in what opens a list of bytes | `new byte[] {12, -87, ...}`, `bytes([12, 169, ...])`, `new Uint8Array([12, 169, ...])` |
 | One byte repeated | `[0x42; 32]`, `bytes([0x00]) * 16`, `b"\x00" * 16` |
 | A text of sixteen characters or more turned into bytes | `b"..."`, `[]byte("...")`, `"...".getBytes()`, `"...".toByteArray()`, `Encoding.UTF8.GetBytes("...")`, `Buffer.from("...")`, `unsigned char iv[16] = "..."` |
+| A text in base64 that a decoder is given | `Base64.getDecoder().decode("...")`, `base64.b64decode("...")`, `base64.StdEncoding.DecodeString("...")`, `Convert.FromBase64String("...")`, `Data(base64Encoded: "...")` |
+| A text of 16 to 128 characters that reads as generated | `NOTES_KEY = "Tq4Wm8Zx..."`, `aes-key: "Tq4Wm8Zx..."` |
+| A salt as a text, of any length | `KDF_SALT = b"..."`, `salt = "..."` |
 
 The name decides: it must have a word for key material (`key`, `iv`,
 `nonce`, `secret`, `seed`, `salt`) as one of its words, in snake_case,
@@ -873,6 +876,12 @@ that says something else is not reported: a public key
 (`update_public_key`), a table (`key_table`), the key of a lookup
 (`cache_key`), a fact about a key (`KEY_LENGTH`, `key_id`), the credential
 of a service (`api_key`, which `hardcoded-secret` reports).
+
+A text reads as generated when it has two digits or more, a fifth or more
+of capitals and a fifth or more of small letters, and only the characters
+of base64. A name in camelCase (`"userSessionStorageKeyV12"`) and a
+sentence do not, and a text longer than 128 characters is the encoding of
+something else (a public key, a certificate).
 
 A value that goes on over the next lines is read whole, up to 64 lines,
 and reported on the line where it starts: a list that a formatter wraps,
@@ -886,10 +895,41 @@ static const uint8_t hmac_key[32] = {
 };
 ```
 
+#### In the call that takes it
+
+Where a call takes a key, an IV, a nonce or a salt, the call says what the
+value is, and no name is needed:
+
+| Given to the call | Reported |
+|---|---|
+| A key, as a text or as a text for a decoder | `new SecretKeySpec("...".getBytes(), "AES")`, `aes.NewCipher([]byte("..."))`, `Aes256Gcm::new_from_slice(b"...")`, `Fernet(b"...")`, `AESGCM(b"...")`, `createCipheriv("aes-256-gcm", "...", iv)`, `new AesGcm(Convert.FromBase64String("..."))`, `new HMACSHA256(Encoding.ASCII.GetBytes("..."))`, `EVP_EncryptInit_ex(ctx, cipher, NULL, "...", iv)`, `hash_hmac('sha256', $body, '...')`, `OpenSSL::HMAC.hexdigest("SHA256", "...", body)`, `SymmetricKey(data: Data("...".utf8))`, `Key.fromUtf8('...')` |
+| An IV or a nonce of zeros, or one written as a text | `new GCMParameterSpec(128, new byte[12])`, `new IvParameterSpec(new byte[16])`, `cipher.NewCBCEncrypter(block, make([]byte, 16))`, `gcm.Seal(nil, make([]byte, 12), note, nil)`, `Nonce::from_slice(&[0u8; 12])`, `Nonce::from_slice(b"...")`, `.encrypt(bytes(12), note, None)`, `modes.CBC(bytes(16))`, `AES.new(key, AES.MODE_CBC, iv=bytes(16))`, `createCipheriv("aes-256-cbc", key, Buffer.alloc(16))`, `aes.IV = new byte[16];`, `Nonce(data: Data(repeating: 0, count: 12))`, `IV.fromLength(12)` |
+| A salt | `new PBEKeySpec(passphrase, "...".getBytes(), ...)`, `scryptSync(passphrase, "...", 32)`, `hashlib.pbkdf2_hmac("sha256", passphrase, b"...", ...)`, `new Rfc2898DeriveBytes(passphrase, Encoding.ASCII.GetBytes("..."), ...)`, `hash_pbkdf2('sha256', $passphrase, '...', ...)`, `pbkdf2.Key(passphrase, []byte("..."), ...)` |
+
+A buffer that the language fills with zeros is judged by its first use. A
+buffer named for an IV or a nonce (`nonce := make([]byte, 12)`,
+`byte[] iv = new byte[16];`, `unsigned char iv[12] = {0};`,
+`const iv = Buffer.alloc(12);`) is reported, on the line that declares it,
+when the first line that names it again gives it to a cipher
+(`gcm.Seal(nil, nonce, note, nil)`, `new IvParameterSpec(iv)`,
+`EVP_EncryptInit_ex(ctx, cipher, NULL, key, iv)`). When that line is
+anything else, the buffer is not reported: a generator that fills it
+(`rand.Read(nonce)`, `RANDOM.nextBytes(nonce)`), a counter written into it,
+a copy. The first use is looked for in the 80 lines after the declaration
+and inside its block.
+
 Not reported:
 
 - a buffer that the generator fills: `new byte[32]`, `make([]byte, 12)`,
   `[0u8; 16]`, `os.urandom(32)`;
+- a key, a nonce or a salt that the call is given as a value
+  (`new SecretKeySpec(storeKey, "AES")`, `Fernet(os.environ["..."])`,
+  `scryptSync(passphrase, salt, 32)`), and a text that a decoder reads
+  from somewhere else (`b64decode(os.environ["..."])`);
+- an IV of zeros in a function that computes a MAC with a block cipher
+  (`CMAC_Init`, `cbc_mac`): the IV of zeros is part of its definition;
+- a public key, by a word of the name or before a hyphen in it
+  (`ssh-public-keys: "..."`);
 - a list of numbers that nothing says are bytes (`keyCodes = [37, 38, ...]`);
 - a text with `:`, `%`, `{` or `/` in it, which is the name of an entry or a
   format rather than a key (`b"users:%d:profile"`);
