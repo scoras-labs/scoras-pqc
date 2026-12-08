@@ -91,6 +91,84 @@ const KEY_NAME: &str = concat!(
     r")",
 );
 
+/// A call to a generator that is not cryptographic. For a pattern that
+/// starts with `(?i)`.
+const NON_CRYPTO_RNG: &str = concat!(
+    r"(?:\brandom\.(?:random|randint|randrange|choice|choices|getrandbits|sample)\b|\bMath\.random\b",
+    r"|\bmt_rand\b|\brand\(\)|\bsrand\(|\brand\.(?:Intn|Int63|Int31|Float64|Seed)\b|new\s+Random\(|\bjava\.util\.Random\b|SHA1PRNG)",
+);
+
+/// The calls of [`NON_CRYPTO_RNG`], wherever they are on a line.
+pub(crate) static NON_CRYPTO_RNG_CALL: LazyLock<Regex> =
+    LazyLock::new(|| re(&format!("(?i){NON_CRYPTO_RNG}")));
+
+/// Words that say a secret on their own.
+const SECRET: &[&str] = &[
+    "token",
+    "tokens",
+    "secret",
+    "secrets",
+    "password",
+    "passwords",
+    "passwd",
+    "pwd",
+    "passphrase",
+    "nonce",
+    "salt",
+    "otp",
+    "csrf",
+    "xsrf",
+    "credential",
+    "credentials",
+    "apikey",
+    "iv",
+];
+
+/// Words that say what a code, an identifier or a link is for...
+const SECRET_PURPOSE: &[&str] = &[
+    "reset",
+    "invite",
+    "invitation",
+    "recovery",
+    "activation",
+    "verification",
+    "confirm",
+    "confirmation",
+    "magic",
+    "login",
+    "signin",
+    "auth",
+    "access",
+    "session",
+    "api",
+    "pairing",
+];
+
+/// ...and the words for the code, identifier or link itself.
+const SECRET_OBJECT: &[&str] = &["code", "id", "key", "link", "pin", "url", "cookie"];
+
+/// Verbs that make a key.
+const MAKES: &[&str] = &["generate", "gen", "derive", "create", "make", "new"];
+
+/// Words that make a name with one of the above something else: a rate
+/// limiter (`token_bucket`), noise in an image (`salt_and_pepper`).
+const NOT_A_SECRET: &[&str] = &["bucket", "noise", "pepper"];
+
+/// True when the name of a function says it makes a secret:
+/// `generate_password`, `reset_code`, `newSessionId`, `InviteCode`,
+/// `make_key`. `random_key` (a key picked from a map) and `cache_key` are
+/// not such names.
+pub(crate) fn makes_a_secret(name: &str) -> bool {
+    let words = usage::words(name);
+    let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
+    if has(NOT_A_SECRET) {
+        return false;
+    }
+    has(SECRET)
+        || (has(SECRET_PURPOSE) && has(SECRET_OBJECT))
+        || (has(MAKES) && has(&["key", "keys"]) && !has(NOT_KEY_MATERIAL))
+}
+
 /// A call that turns a hexadecimal literal into bytes, before the literal:
 /// `bytes.fromhex(`, `Buffer.from(`, `hex::decode(`, `hex.DecodeString(`.
 const HEX_DECODER: &str = r"(?:[\w.:]*(?:hex|decode|from)[\w.:!]*\(\s*)?";
@@ -530,10 +608,8 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         // ------------------------------------------------------------ randomness
         LineRule {
             id: "weak-randomness",
-            re: re(concat!(
-                r"(?i)(?:key|token|secret|passw|pwd|nonce|salt|seed|otp|senha|chave|\biv\b)\w*[^\n]{0,60}",
-                r"(?:\brandom\.(?:random|randint|randrange|choice|choices|getrandbits|sample)\b|\bMath\.random\b",
-                r"|\bmt_rand\b|\brand\(\)|\bsrand\(|\brand\.(?:Intn|Int63|Int31|Float64|Seed)\b|new\s+Random\(|\bjava\.util\.Random\b|SHA1PRNG)",
+            re: re(&format!(
+                r"(?i)(?:key|token|secret|passw|pwd|nonce|salt|seed|otp|senha|chave|\biv\b)\w*[^\n]{{0,60}}{NON_CRYPTO_RNG}",
             )),
             unless: None,
             scope: Scope::Any,
@@ -1193,6 +1269,39 @@ mod tests {
                 "five = random.randint(1, 5)",
             ],
         );
+    }
+
+    #[test]
+    fn names_of_functions_that_make_a_secret() {
+        for name in [
+            "generate_password",
+            "reset_code",
+            "newResetCode",
+            "newSessionId",
+            "InviteCode",
+            "new_nonce",
+            "make_api_key",
+            "generateKey",
+            "csrf_token",
+            "random_iv",
+        ] {
+            assert!(makes_a_secret(name), "{name}");
+        }
+        for name in [
+            "retry_delay",
+            "shuffle",
+            "random_color",
+            "random_key",
+            "cache_key",
+            "new_sort_key",
+            "error_code",
+            "session_timeout",
+            "token_bucket_refill",
+            "add_salt_and_pepper_noise",
+            "reset_backoff",
+        ] {
+            assert!(!makes_a_secret(name), "{name}");
+        }
     }
 
     #[test]

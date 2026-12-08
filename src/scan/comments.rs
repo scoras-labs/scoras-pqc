@@ -247,6 +247,20 @@ pub(crate) fn style_for(rel: &str) -> Option<&'static Style> {
     })
 }
 
+/// The comment syntax of a file for a reading that has no tree at hand,
+/// which includes the languages that have one: `#` in Python, the markers
+/// of C in JavaScript, TypeScript and Go. Docstrings are not comments here.
+pub(crate) fn any_style_for(rel: &str) -> Option<&'static Style> {
+    style_for(rel).or_else(|| {
+        let (_, ext) = rel.rsplit_once('.')?;
+        match ext.to_ascii_lowercase().as_str() {
+            "py" | "pyi" => Some(&HASH),
+            "js" | "mjs" | "cjs" | "jsx" | "ts" | "mts" | "cts" | "tsx" | "go" => Some(&C_LIKE),
+            _ => None,
+        }
+    })
+}
+
 /// The byte ranges of `text` that are comments in `style`.
 pub(crate) fn spans(text: &str, style: &Style) -> Vec<Range<usize>> {
     let mut out = Vec::new();

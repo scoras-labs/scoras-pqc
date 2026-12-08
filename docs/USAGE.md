@@ -472,7 +472,7 @@ Every finding also carries a **confidence**, set by how it was detected:
 | `high` | A call to a known cryptographic API, resolved from the syntax tree (see [Syntax trees](#syntax-trees)) | `rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `weak-cipher`, `weak-hash`, `ecb-mode`, `pqc-adoption` in Python, JavaScript, TypeScript and Go |
 | `high` | A key or certificate parsed from its file (see [Keys and certificates](#keys-and-certificates)) | `classical-certificate`, `classical-public-key`, and `private-key-block` and `pqc-adoption` for parsed keys |
 | `medium` | A specific text pattern | most `scan` rules |
-| `low` | A heuristic (key-like literals, randomness near key material, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
+| `low` | A heuristic (key-like literals, randomness near key material or in a function named for a secret, whole-file claims) | `hardcoded-key-or-nonce`, `hardcoded-key-bytes`, `weak-randomness`, `fake-pqc`, `cbc-ctr-without-mac` |
 | `low` | An algorithm name in a string that the code around it does not use (see [Syntax trees](#syntax-trees)), in a value of a data file that no key names as cryptographic (see [Data files](#data-files)), or, for a weak hash, in a name that is not called (see [Security and non-security use](#security-and-non-security-use)) | any rule that names an algorithm, at `info` severity, in Python, JavaScript, TypeScript and Go, and in JSON, YAML and TOML files |
 
 Confidence is shown next to severity in every report and **never changes the
