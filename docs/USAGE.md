@@ -221,7 +221,7 @@ endpoints by them.
 ```sh
 scoras-pqc tls example.com                                   # one endpoint
 scoras-pqc tls --hosts examples/hosts.example.csv --out pqc  # many endpoints by category
-scoras-pqc tls intranet.corp:8443 --ca corp-root-ca.pem      # internal CA
+scoras-pqc tls intranet.example.com:8443 --ca root-ca.pem    # internal CA
 scoras-pqc tls --hosts fleet.csv --rounds 3 --concurrency 32 --pause 0 --fail-on high
 ```
 

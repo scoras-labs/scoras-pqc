@@ -774,6 +774,7 @@ fn render(date: &str) -> String {
 
     s.push_str("## Limits\n\n");
     s.push_str("- The corpus is synthetic and written by the maintainers of the scanner. It has the cases they thought of. The numbers say which known cases work, and whether a version is better or worse than the one before. On other code the scanner meets cases nobody wrote down, so expect it to be wrong more often than here.\n");
+    s.push_str("- The rules are corrected against the `calibration` set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case, and not an estimate for code the rules were not corrected against.\n");
     s.push_str("- The corpus is small. A rule with five labels moves twenty points with one of them: read the counts before the percentages.\n");
     s.push_str("- A label is about one line and one rule. The severity above `info`, the algorithm named in the finding and the remediation text are not measured.\n");
     s.push_str("- Only `scan` is measured. The rules of the `tls` command come from a handshake and are tested against local servers (`tests/tls_local.rs`).\n");
