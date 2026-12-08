@@ -71,6 +71,29 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Settings are read by the name of their key in configuration files that
+  have no parser of their own (`.properties`, `.ini`, `.env`, HCL, XML) and
+  in JSON, YAML and TOML. On the labelled corpus eleven problems were missed
+  for this reason. See "Settings by their key" in `docs/USAGE.md`.
+  - `tls-legacy-version`: the lowest version of TLS
+    (`min_tls_version = "1.0"`, `minimum_protocol_version = "TLSv1_2016"`)
+    and a load-balancer policy named for TLS 1.0 or 1.1.
+  - `pqc-blocked-by-config`: a list of protocols with no TLS 1.3
+    (`ssl-protocols: "TLSv1.2"`,
+    `server.ssl.enabled-protocols=TLSv1.1,TLSv1.2`), the highest version
+    below TLS 1.3 (`max_tls_version = "1.2"`, and in code
+    `MaxVersion: tls.VersionTLS12`,
+    `ctx.maximum_version = ssl.TLSVersion.TLSv1_2`,
+    `SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION)`), and the groups
+    pinned to a classical curve (`ssl-ecdh-curve: "prime256v1"`). It is now
+    reported next to `tls-legacy-version` when a line has both.
+  - `ecdh-dh`: a classical curve as the value of `ssl-ecdh-curve`, and
+    `openssl dhparam`.
+  - `ecdsa-eddsa-dsa`: the signature algorithm of a token with no quotes
+    (`jwt.signature-algorithm=RS256`, `algorithm: ES256`).
+  - `rsa`: the kind of key to create (`algorithm = "RSA"`,
+    `keyAlgorithm: rsa`), and `keytool -keyalg RSA` and `--key-type rsa`.
+
 - Names that the APIs and the registries give to weak or
   quantum-vulnerable algorithms are found. On the labelled corpus seven
   problems were missed for this reason.

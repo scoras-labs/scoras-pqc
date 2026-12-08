@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 161 | 17 | 5 | 97% | 90% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 172 | 6 | 5 | 97% | 97% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -39,19 +39,19 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdh-dh` | 7 | 4 | 0 | 100% | 64% | 0 | 0 | 0 |
-| `ecdsa-eddsa-dsa` | 19 | 3 | 0 | 100% | 86% | 0 | 0 | 0 |
+| `ecdh-dh` | 9 | 2 | 0 | 100% | 82% | 0 | 0 | 0 |
+| `ecdsa-eddsa-dsa` | 21 | 1 | 0 | 100% | 95% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 4 | 1 | 0 | 100% | 80% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 19 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
-| `pqc-blocked-by-config` | 8 | 4 | 1 | 89% | 67% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 12 | 0 | 1 | 92% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `rsa` | 13 | 2 | 0 | 100% | 87% | 0 | 0 | 0 |
+| `rsa` | 14 | 1 | 0 | 100% | 93% | 0 | 0 | 0 |
 | `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `tls-legacy-version` | 11 | 2 | 0 | 100% | 85% | 0 | 0 | 0 |
+| `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 13 | 0 | 1 | 93% | 100% | 0 | 0 | 0 |
 | `weak-hash` | 9 | 0 | 3 | 75% | 100% | 12 | 0 | 1 |
@@ -62,42 +62,31 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 8 | 1 | 0 | 100% | 89% | 2 | 0 | 0 |
-| Configuration | 50 | 9 | 0 | 100% | 85% | 7 | 0 | 1 |
-| Go | 19 | 3 | 2 | 90% | 86% | 1 | 0 | 0 |
+| Configuration | 59 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
+| Go | 20 | 2 | 2 | 91% | 91% | 1 | 0 | 0 |
 | Java | 19 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 | JavaScript and TypeScript | 20 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Python | 25 | 1 | 2 | 93% | 96% | 4 | 0 | 0 |
 | Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
-| Shell | 12 | 1 | 0 | 100% | 92% | 1 | 0 | 0 |
+| Shell | 13 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (17)
+#### Problems not reported (6)
 
 The label says problem and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:29](../corpus/calibration/device-agent/agent/src/crypto.rs#L29) |
-| `ecdh-dh` | Configuration | classical group only | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
-| `ecdh-dh` | Shell | finite-field Diffie-Hellman parameters | [edge/scripts/provision.sh:9](../corpus/calibration/edge/scripts/provision.sh#L9) |
 | `ecdh-dh` | Go | ECDH groups for the key exchange | [gateway/internal/tlsconf/tlsconf.go:27](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L27) |
 | `ecdsa-eddsa-dsa` | Go | host keys limited to Ed25519 signatures | [gateway/internal/sshx/sshx.go:31](../corpus/calibration/gateway/internal/sshx/sshx.go#L31) |
-| `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [ledger/src/main/resources/application.properties:9](../corpus/calibration/ledger/src/main/resources/application.properties#L9) |
-| `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [web-service/deploy/config.yaml:5](../corpus/calibration/web-service/deploy/config.yaml#L5) |
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
 | `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:13](../corpus/calibration/device-agent/src/tls.c#L13) |
-| `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [edge/k8s/ingress.yaml:6](../corpus/calibration/edge/k8s/ingress.yaml#L6) |
-| `pqc-blocked-by-config` | Configuration | groups pinned to a classical curve | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
-| `pqc-blocked-by-config` | Go | TLS 1.3 left out, so no hybrid key exchange | [gateway/internal/tlsconf/tlsconf.go:26](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L26) |
-| `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [ledger/src/main/resources/application.properties:6](../corpus/calibration/ledger/src/main/resources/application.properties#L6) |
 | `rsa` | Rust | RSA PKCS #1 v1.5 encryption | [device-agent/agent/src/crypto.rs:19](../corpus/calibration/device-agent/agent/src/crypto.rs#L19) |
-| `rsa` | Configuration | RSA key generation | [edge/terraform/main.tf:23](../corpus/calibration/edge/terraform/main.tf#L23) |
-| `tls-legacy-version` | Configuration | TLS 1.0 as the minimum | [device-agent/config/agent.toml:4](../corpus/calibration/device-agent/config/agent.toml#L4) |
-| `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:6](../corpus/calibration/edge/terraform/main.tf#L6) |
 
 #### Reported as a problem, and not one (5)
 

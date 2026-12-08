@@ -1,0 +1,6 @@
+compression:
+  algorithm: zstd
+hashing:
+  algorithm: sha256
+sorting:
+  key_type: string

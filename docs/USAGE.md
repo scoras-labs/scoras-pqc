@@ -760,6 +760,36 @@ enabled:
   The confidence is `high` and the detection `parsed`. A directive
   inherited from an enclosing block is reported once, where it is written.
 
+### Settings by their key
+
+In configuration files that have no parser of their own (`.properties`,
+`.ini`, `.env`, HCL, XML) and in JSON, YAML and TOML, these settings are
+read by the name of the key, with or without quotes around the value:
+
+| The setting | Example | Finding |
+|---|---|---|
+| The lowest version of TLS is 1.0 or 1.1 | `min_tls_version = "1.0"`, `minimum_protocol_version = "TLSv1_2016"` | `tls-legacy-version` |
+| A load-balancer policy named for TLS 1.0 or 1.1 | `ssl_policy = "ELBSecurityPolicy-TLS-1-0-2015-04"` | `tls-legacy-version` |
+| A list of protocols with no TLS 1.3 | `ssl-protocols: "TLSv1.2"`, `server.ssl.enabled-protocols=TLSv1.1,TLSv1.2` | `pqc-blocked-by-config` |
+| The highest version of TLS is below 1.3 | `max_tls_version = "1.2"` | `pqc-blocked-by-config` |
+| The groups pinned to a classical curve | `ssl-ecdh-curve: "prime256v1"` | `ecdh-dh` and `pqc-blocked-by-config` |
+| The signature algorithm of a token | `jwt.signature-algorithm=RS256`, `algorithm: ES256` | `ecdsa-eddsa-dsa` |
+| The kind of key to create | `algorithm = "RSA"`, `keyAlgorithm: rsa` | `rsa` |
+
+A list of protocols that enables a legacy version and leaves TLS 1.3 out
+gives both findings on its line. A value that is a reference
+(`var.min_tls_version`, `${JWT_ALGORITHM}`, `{{ curves }}`) is not read,
+and `auto` for the groups leaves the choice to the library.
+
+In code, the calls that set the highest version are read
+(`MaxVersion: tls.VersionTLS12`,
+`ctx.maximum_version = ssl.TLSVersion.TLSv1_2`,
+`SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION)`), and so are
+`openssl dhparam`, `keytool -keyalg RSA` and `--key-type rsa` in a script.
+
+These are patterns on one line. A list written over several lines, and
+infrastructure described in a programming language, are not read.
+
 ### Secrets
 
 `hardcoded-secret` and `secret-in-config` report a password, a token or an

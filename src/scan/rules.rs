@@ -625,6 +625,41 @@ fn config_secret(c: &Captures<'_>) -> bool {
     }
 }
 
+/// The name of a setting for the lowest or the highest version of TLS,
+/// after `min` or `max`: `min_tls_version`, `tls-min-version`,
+/// `ssl_minimal_tls_version_enforced`, `minimum_protocol_version`. For a
+/// pattern under `(?i)`; `{0}` is `min` or `max`.
+fn version_setting(bound: &str) -> String {
+    format!(
+        concat!(
+            r"\b(?:{0}(?:imum|imal)?[_.\-]?(?:tls|ssl)[_.\-]?(?:protocol[_.\-]?)?version",
+            r"|(?:tls|ssl)[_.\-]?{0}(?:imum|imal)?[_.\-]?(?:(?:tls|protocol)[_.\-]?)?version",
+            r"|{0}(?:imum)?[_.\-]?protocol[_.\-]?version)\w*",
+        ),
+        bound
+    )
+}
+
+/// What ends the value of a setting.
+const END_OF_VALUE: &str = r#"["']?\s*(?:[,;#})\]]|$)"#;
+
+/// For a match that is a list of protocols (`ssl-protocols: "TLSv1.1
+/// TLSv1.2"`): true when the list enables TLS and leaves TLS 1.3 out. A
+/// setting for the lowest version is not such a list. Any other match
+/// stands as it is.
+fn leaves_tls13_out(c: &Captures<'_>) -> bool {
+    static TLS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btlsv?1(?:[._][012])?\b"));
+    static TLS13: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)1[._]3|tls13|\ball\b"));
+    let Some(list) = c.name("protocols") else {
+        return true;
+    };
+    let key = c
+        .name("key")
+        .map_or("", |m| m.as_str())
+        .to_ascii_lowercase();
+    !key.contains("min") && TLS.is_match(list.as_str()) && !TLS13.is_match(list.as_str())
+}
+
 /// A line that gives a TLS suite its number: the definition of the name in
 /// a library, not a suite in use. `TLS_RSA_WITH_RC4_128_SHA uint16 = 0x0005`,
 /// `SUITE => 0x000a,`, `#define ...`, `{ 0x00, 0x0a, "TLS_..." }`.
@@ -632,6 +667,18 @@ const SUITE_DEFINITION: &str = concat!(
     r"(?:(?:TLS|SSL)_\w+_WITH_\w+\s*(?::?\s*[\w:]+)?\s*(?:=>|=)\s*\d",
     r"|(?:TLS|SSL)_\w+_WITH_[^\n]*\b0x[0-9A-Fa-f]{2,4}\b|\b0x[0-9A-Fa-f]{2,4}\b[^\n]*(?:TLS|SSL)_\w+_WITH_",
     r"|#\s*define\s+\w*(?:TLS|SSL)_\w+_WITH_)",
+);
+
+/// A line that removes or refuses the legacy versions of TLS it names.
+const LEGACY_VERSION_REMOVED: &str =
+    r"(?i)(?:\bno[_-]?(?:ssl|tls)|!SSLv|!TLSv|-SSLv|-TLSv1\b|disable|disallow|deprecat|reject)";
+
+/// A line that is not about a classical signature: it names a post-quantum
+/// or composite one, or lists the groups of a key exchange.
+const NOT_A_CLASSICAL_SIGNATURE: &str = concat!(
+    r"(?i)(?:ml[-_]?dsa|slh[-_]?dsa|composite|dilithium|sphincs|falcon|fn[-_]?dsa",
+    r"|mlkem|ml-kem|kyber|ssl_ecdh_curve|\becdh|\bgroups?\b|\bcurves\b|named_?groups|kx_groups?",
+    r"|KexAlgorithms|CurvePreferences|SSLOpenSSLConfCmd)",
 );
 
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
@@ -754,6 +801,8 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // A TLS suite with RSA key transport, by its registered name:
                 // the session key travels under the RSA key of the server.
                 r"|\b(?:TLS|SSL)_RSA_WITH_\w+",
+                // The option of the tool that creates the key.
+                r"|-keyalg\s+RSA\b|--key-type[=\s]+rsa\b",
                 r#"|generateKeyPair(?:Sync)?\(\s*["']rsa["']|\bgenrsa\b|-newkey\s+rsa"#,
                 r"|ssh-keygen\b[^\n]*-t\s*rsa\b|\bOPENSSL_KEYTYPE_RSA\b)",
             )),
@@ -769,6 +818,23 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             accept: None,
             gate: None,
         },
+        // In a configuration file, the kind of key to create by the name of
+        // the setting: `algorithm = "RSA"`, `keyAlgorithm: rsa`,
+        // `key_type = "RSA_2048"`.
+        LineRule {
+            id: "rsa",
+            re: re(
+                &r#"(?i)(?:key[_-]?(?:algorithm|algo|alg|type)|algorithm)["']?\s*[:=]\s*["']?rsa(?:[_-]?\d\d\d\d)?{end}"#
+                    .replace("{end}", END_OF_VALUE),
+            ),
+            unless: None,
+            scope: Scope::Config,
+            redact: false,
+            names_algorithm: true,
+            classify_usage: false,
+            accept: None,
+            gate: Some(re(r"(?i)rsa")),
+        },
         LineRule {
             id: "ecdh-dh",
             re: re(concat!(
@@ -777,7 +843,9 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r#"|KeyAgreement\.getInstance\(\s*"(?:EC)?DH"|\bec\.ECDH\(\)|\becdh\.(?:P256|P384|P521|X25519)\(\)"#,
                 r"|\bDH_generate_(?:key|parameters(?:_ex)?)\b|\bEVP_PKEY_(?:DH|X25519|X448)\b|\bECDH_compute_key\b",
                 r"|\bffdhe(?:2048|3072|4096|6144|8192)\b|\bdh\.generate_parameters\b|(?i:\bcurve25519\b)",
-                r"|\bdiffie-hellman-group[\w-]*|\becdh-sha2-nistp\d+\b)",
+                r"|\bdiffie-hellman-group[\w-]*|\becdh-sha2-nistp\d+\b",
+                // The generation of finite-field parameters.
+                r"|\bopenssl\s+dhparam\b)",
             )),
             unless: Some(re(PQ_CONTEXT)),
             scope: Scope::Any,
@@ -786,6 +854,21 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             classify_usage: false,
             accept: None,
             gate: None,
+        },
+        // In a configuration file, a classical curve as the value of the
+        // setting of the groups: `ssl-ecdh-curve: "prime256v1"`.
+        LineRule {
+            id: "ecdh-dh",
+            re: re(
+                r#"(?i)\bssl[-_]ecdh[-_]curve["']?\s*[:=]\s*["']?(?:prime256v1|secp(?:256|384|521)r1|x25519|x448|P-?(?:256|384|521))\b"#,
+            ),
+            unless: Some(re(PQ_CONTEXT)),
+            scope: Scope::Config,
+            redact: false,
+            names_algorithm: true,
+            classify_usage: false,
+            accept: None,
+            gate: Some(re(r"(?i)ecdh[-_]curve")),
         },
         LineRule {
             id: "ecdsa-eddsa-dsa",
@@ -801,17 +884,30 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             )),
             // Post-quantum or composite signatures, and curve names inside a
             // key-exchange group list (handled by ecdh-dh / pqc-blocked-by-config).
-            unless: Some(re(concat!(
-                r"(?i)(?:ml[-_]?dsa|slh[-_]?dsa|composite|dilithium|sphincs|falcon|fn[-_]?dsa",
-                r"|mlkem|ml-kem|kyber|ssl_ecdh_curve|\becdh|\bgroups?\b|\bcurves\b|named_?groups|kx_groups?",
-                r"|KexAlgorithms|CurvePreferences|SSLOpenSSLConfCmd)",
-            ))),
+            unless: Some(re(NOT_A_CLASSICAL_SIGNATURE)),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
             accept: None,
             gate: None,
+        },
+        // In a configuration file, the names of the signature algorithms of
+        // a token with no quotes, as the value of a setting:
+        // `jwt.signature-algorithm=RS256`, `algorithm: ES256`,
+        // `algorithms: [ES256, RS256]`.
+        LineRule {
+            id: "ecdsa-eddsa-dsa",
+            re: re(
+                r#"(?i:alg(?:orithm)?s?)["']?\s*[:=]\s*\[?\s*(?:RS|PS|ES)(?:256|384|512)\b"#,
+            ),
+            unless: Some(re(NOT_A_CLASSICAL_SIGNATURE)),
+            scope: Scope::Config,
+            redact: false,
+            names_algorithm: true,
+            classify_usage: false,
+            accept: None,
+            gate: Some(re(r"[RPE]S(?:256|384|512)")),
         },
         // ------------------------------------------------------------ weak algorithms
         LineRule {
@@ -985,9 +1081,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|(?:Min|Max)Version\s*[:=]\s*tls\.Version(?:TLS1[01]|SSL30)\b|set_(?:min|max)_proto_version\s*\([^\n]*\b(?:TLS1|TLS1_1|SSL3)_VERSION\b",
                 r"|\bTLSVersion\.TLSv1(?:_1)?\b)",
             )),
-            unless: Some(re(
-                r"(?i)(?:\bno[_-]?(?:ssl|tls)|!SSLv|!TLSv|-SSLv|-TLSv1\b|disable|disallow|deprecat|reject)",
-            )),
+            unless: Some(re(LEGACY_VERSION_REMOVED)),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
@@ -995,12 +1089,35 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             accept: None,
             gate: None,
         },
+        // In a configuration file, the lowest version by the name of the
+        // setting (`min_tls_version = "1.0"`,
+        // `minimum_protocol_version = "TLSv1_2016"`) and a policy named for
+        // the oldest version it accepts.
+        LineRule {
+            id: "tls-legacy-version",
+            re: re(&concat!(
+                r#"(?i)(?:{min}["']?\s*[:=]\s*["']?(?:TLS|SSL)?[_\-]?v?1(?:[._][01])?(?:_\d\d\d\d)?{end}"#,
+                r"|policy-tls(?:13)?-?1-[01]\b)",
+            )
+            .replace("{min}", &version_setting("min"))
+            .replace("{end}", END_OF_VALUE)),
+            unless: Some(re(LEGACY_VERSION_REMOVED)),
+            scope: Scope::Config,
+            redact: false,
+            names_algorithm: true,
+            classify_usage: false,
+            accept: None,
+            gate: Some(re(r"(?i)tls|ssl|protocol")),
+        },
         LineRule {
             id: "pqc-blocked-by-config",
             re: re(concat!(
                 r"(?:\bssl_ecdh_curve\s+\S|SSLOpenSSLConfCmd\s+(?:Groups|Curves)\s+\S",
                 r"|\bssl-default-(?:bind|server)-curves\s+\S|(?i:^\s*KexAlgorithms\s+[^\s+\-^])",
-                r"|\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{|jdk\.tls\.namedGroups\s*=|\becdhCurve\s*:\s*\S|\bset_ecdh_curve\s*\()",
+                r"|\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{|jdk\.tls\.namedGroups\s*=|\becdhCurve\s*:\s*\S|\bset_ecdh_curve\s*\(",
+                // The highest version below TLS 1.3, which has the hybrid groups.
+                r"|\bMaxVersion\s*[:=]\s*tls\.VersionTLS1[012]\b|\bmaximum_version\s*=\s*(?:ssl\.)?TLSVersion\.TLSv1(?:_[12])?\b",
+                r#"|\bmaxVersion\s*:\s*["']TLSv1(?:\.[012])?["']|set_max_proto_version\s*\([^\n]*\bTLS1(?:_[12])?_VERSION\b)"#,
             )),
             unless: Some(re(PQ_CONTEXT)),
             scope: Scope::Any,
@@ -1009,6 +1126,31 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             classify_usage: false,
             accept: None,
             gate: None,
+        },
+        // In a configuration file, the same by the name of the setting: the
+        // groups (`ssl-ecdh-curve: "prime256v1"`), the highest version
+        // (`max_tls_version = "1.2"`), and a list of protocols with no
+        // TLS 1.3 (`ssl-protocols: "TLSv1.2"`,
+        // `server.ssl.enabled-protocols=TLSv1.1,TLSv1.2`).
+        LineRule {
+            id: "pqc-blocked-by-config",
+            re: re(&concat!(
+                r#"(?i)(?:\bssl[-_]ecdh[-_]curve["']?\s*[:=]\s*["']?[a-z0-9]"#,
+                r#"|{max}["']?\s*[:=]\s*["']?(?:TLS|SSL)?[_\-]?v?1(?:[._][012])?(?:_\d\d\d\d)?{end}"#,
+                r#"|(?P<key>[\w.\-]*(?:ssl|tls)[\w.\-]*protocols?)["']?\s*[:=]\s*(?P<protocols>[^\n#]+))"#,
+            )
+            .replace("{max}", &version_setting("max"))
+            .replace("{end}", END_OF_VALUE)),
+            // `auto` leaves the choice of the groups to the library.
+            unless: Some(re(&format!(
+                r#"{PQ_CONTEXT}|ecdh[-_]curve["']?\s*[:=]\s*["']?auto\b"#
+            ))),
+            scope: Scope::Config,
+            redact: false,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(leaves_tls13_out),
+            gate: Some(re(r"(?i)max|ecdh|protocol")),
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -1910,6 +2052,124 @@ mod tests {
                 "ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)",
                 "} else if (key->aux.tls_ver >= TLS1_1_VERSION) {",
                 "case tls.VersionTLS10:",
+            ],
+        );
+    }
+
+    /// Settings read by the name of their key, in the formats that have
+    /// no parser of their own.
+    #[test]
+    fn settings_by_their_keys() {
+        check(
+            "tls-legacy-version",
+            &[
+                r#"min_tls_version = "1.0""#,
+                r#"minimum_tls_version = "TLS1_0""#,
+                r#"min_tls_version = "TLS_1_1""#,
+                r#"ssl_minimal_tls_version_enforced = "TLS1_1""#,
+                r#"minimum_protocol_version = "TLSv1_2016""#,
+                "minTlsVersion: TLSv1.1",
+                "tls.min.version=TLSv1",
+                r#"ssl_policy        = "ELBSecurityPolicy-TLS-1-0-2015-04""#,
+                r#"ssl_policy = "ELBSecurityPolicy-TLS13-1-1-2021-06""#,
+            ],
+            &[
+                r#"min_tls_version = "1.2""#,
+                r#"minimum_tls_version = "TLS1_2""#,
+                r#"min_tls_version = "TLS_1_3""#,
+                r#"minimum_protocol_version = "TLSv1.2_2021""#,
+                "minTlsVersion: TLSv1.3",
+                r#"ssl_policy = "ELBSecurityPolicy-TLS-1-2-2017-01""#,
+                r#"ssl_policy = "ELBSecurityPolicy-TLS13-1-2-2021-06""#,
+                "min_tls_version = var.min_tls_version",
+                "min_version = 1",
+            ],
+        );
+        check(
+            "pqc-blocked-by-config",
+            &[
+                r#"ssl-protocols: "TLSv1 TLSv1.1 TLSv1.2""#,
+                r#"ssl-protocols: "TLSv1.2""#,
+                "server.ssl.enabled-protocols=TLSv1.1,TLSv1.2",
+                "ssl.enabled.protocols=TLSv1.2",
+                r#"ssl-ecdh-curve: "prime256v1""#,
+                "ssl_ecdh_curve = secp384r1",
+                "MaxVersion:       tls.VersionTLS12,",
+                "ctx.maximum_version = ssl.TLSVersion.TLSv1_2",
+                r#"maxVersion: "TLSv1.2","#,
+                "SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION);",
+                r#"max_tls_version = "1.2""#,
+                "tls.max.version=TLSv1.2",
+            ],
+            &[
+                r#"ssl-protocols: "TLSv1.2 TLSv1.3""#,
+                "server.ssl.enabled-protocols=TLSv1.3",
+                "ssl.enabled.protocols=TLSv1.2,TLSv1.3",
+                // The lowest version says nothing about the highest.
+                "server.ssl.min-protocol=TLSv1.2",
+                // The name of a protocol with no version.
+                "ssl.protocol=TLS",
+                "sslProtocols: {{ ssl_protocols }}",
+                r#"ssl-ecdh-curve: "X25519MLKEM768:X25519""#,
+                "ssl-ecdh-curve: {{ curves }}",
+                r#"ssl-ecdh-curve: "auto""#,
+                "MaxVersion:       tls.VersionTLS13,",
+                "ctx.maximum_version = ssl.TLSVersion.TLSv1_3",
+                "SSL_CTX_set_max_proto_version(ctx, TLS1_3_VERSION);",
+                r#"max_tls_version = "1.3""#,
+                "MinVersion:       tls.VersionTLS12,",
+                "case tls.VersionTLS12:",
+            ],
+        );
+        check(
+            "ecdh-dh",
+            &[
+                r#"ssl-ecdh-curve: "prime256v1""#,
+                "ssl_ecdh_curve = secp384r1",
+                "openssl dhparam -out /etc/tls/dhparam.pem 2048",
+            ],
+            &[
+                r#"ssl-ecdh-curve: "X25519MLKEM768:X25519""#,
+                "ssl-ecdh-curve: {{ curves }}",
+                "ssl_dhparam /etc/tls/dhparam.pem;",
+            ],
+        );
+        check(
+            "ecdsa-eddsa-dsa",
+            &[
+                "jwt.signature-algorithm=RS256",
+                "  algorithm: RS256",
+                "algorithms: [ES256, RS256]",
+                "JWT_ALG=ES384",
+            ],
+            &[
+                "jwt.signature-algorithm=HS256",
+                "  algorithm: HS512",
+                "algorithm: ML-DSA-65",
+                "  algorithm: ${JWT_ALGORITHM}",
+                "rs256_enabled: true",
+                "if alg == RS256 {",
+            ],
+        );
+        check(
+            "rsa",
+            &[
+                r#"  algorithm = "RSA""#,
+                "keyAlgorithm: rsa",
+                r#"key_type = "RSA_2048""#,
+                "private_key_type: rsa",
+                "keytool -genkeypair -alias app -keyalg RSA -keysize 2048",
+                "certbot certonly --key-type rsa -d app.example.com",
+            ],
+            &[
+                r#"  algorithm = "ECDSA""#,
+                r#"  algorithm = "ED25519""#,
+                "keyAlgorithm: ml-dsa-65",
+                r#"if key_type == "rsa":"#,
+                "algorithm = var.algorithm",
+                r#"key_type: str = "ec""#,
+                "keytool -genkeypair -alias app -keyalg EC",
+                "certbot certonly --key-type ecdsa -d app.example.com",
             ],
         );
     }

@@ -1,0 +1,3 @@
+jwt:
+  algorithm: ES256
+  issuer: https://auth.example.com
