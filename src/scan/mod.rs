@@ -212,6 +212,69 @@ pub fn scan(root: &Path, opts: &ScanOptions<'_>) -> Result<ScanResult, ScanError
     })
 }
 
+/// A generator that is not cryptographic, called in a function whose name
+/// says it makes a secret (`reset_code()`, `newSessionId()`), on a line
+/// that does not say so itself: `weak-randomness`, as when the line does.
+fn weak_randomness_by_function(
+    c: &Candidate,
+    context: Context,
+    test_lines: &[(usize, usize)],
+    text: &str,
+    first: usize,
+    out: &mut Vec<Finding>,
+) {
+    const RULE: &str = "weak-randomness";
+    if c.kind != FileKind::Code || !rules::NON_CRYPTO_RNG_CALL.is_match(text) {
+        return;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let comments = comments::any_style_for(&c.rel)
+        .map(|style| comments::spans(text, style))
+        .unwrap_or_default();
+    let mut reported: Vec<usize> = out[first..]
+        .iter()
+        .filter(|f| f.rule == RULE)
+        .filter_map(|f| f.line)
+        .collect();
+    for m in rules::NON_CRYPTO_RNG_CALL.find_iter(text) {
+        let n = text[..m.start()].matches('\n').count() + 1;
+        let Some(line) = lines.get(n - 1) else {
+            continue;
+        };
+        if reported.contains(&n)
+            || line.len() > MAX_LINE_BYTES
+            || comments.iter().any(|r| r.contains(&m.start()))
+        {
+            continue;
+        }
+        // A call, not the name of the generator in a sentence; and not a
+        // draw compared with a probability (`random.random() < 0.1`).
+        let after = &text[m.end()..];
+        let called = m.as_str().ends_with(['(', ')'])
+            || after.starts_with('(')
+            || m.as_str().eq_ignore_ascii_case("SHA1PRNG");
+        let compared = after
+            .trim_start_matches(['(', ')', ' '])
+            .starts_with(['<', '>']);
+        if !called || compared {
+            continue;
+        }
+        if !enclosing::function_of(&c.rel, &lines, n).is_some_and(rules::makes_a_secret) {
+            continue;
+        }
+        reported.push(n);
+        let mut f = catalog::expect(RULE).finding(line_evidence(c.kind, line));
+        f.file = Some(c.rel.clone());
+        f.line = Some(n);
+        f.context = Some(if cfg_test::contains(test_lines, n) {
+            Context::Test
+        } else {
+            context
+        });
+        out.push(f);
+    }
+}
+
 /// A NUL byte in the first 8 KiB marks a binary file.
 fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(8192).any(|&b| b == 0)
@@ -251,6 +314,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         };
         scan_line(c, line_context, line_no, line, out);
     }
+    weak_randomness_by_function(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
     // Minified files (a line the patterns skip) are not parsed: the tree
@@ -730,6 +794,34 @@ mod tests {
                 (5, Usage::Unknown, Severity::Medium)
             ]
         );
+    }
+
+    #[test]
+    fn weak_randomness_from_the_name_of_the_function() {
+        let lines = |rel: &str, text: &str| -> Vec<usize> {
+            run(rel, FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "weak-randomness")
+                .map(|f| f.line.unwrap())
+                .collect()
+        };
+        let py = "import random\n\ndef generate_password(n):\n    alphabet = string.ascii_letters\n    return ''.join(random.choice(alphabet) for _ in range(n))\n\ndef retry_delay(attempt):\n    return random.uniform(0, 2 ** attempt) + random.random()\n";
+        assert_eq!(lines("app/a.py", py), [5]);
+        let ts = "export function newSessionId(): string {\n  return Math.random().toString(36).slice(2);\n}\nexport function randomColor(): number {\n  return Math.random() * 0xffffff;\n}\n";
+        assert_eq!(lines("src/a.ts", ts), [2]);
+        let java = "class K {\n    static String newResetCode() {\n        Random random = new Random();\n        return Long.toHexString(random.nextLong());\n    }\n    static int retryDelay() {\n        return new Random().nextInt(500);\n    }\n}\n";
+        assert_eq!(lines("src/K.java", java), [3]);
+        let c = "int new_nonce(void) {\n    srand(time(NULL));\n    return rand();\n}\nint blink(void) {\n    return 200 + rand() % 100;\n}\n";
+        assert_eq!(lines("src/a.c", c), [2, 3]);
+        let go = "func InviteCode() string {\n\tcode := make([]byte, 10)\n\tfor i := range code {\n\t\tcode[i] = letters[rand.Intn(len(letters))]\n\t}\n\treturn string(code)\n}\n";
+        assert_eq!(lines("internal/a.go", go), [4]);
+        // The name of the generator in a sentence, a comment, and a draw
+        // compared with a probability.
+        let quiet = "def generate_token(n):\n    \"\"\"SystemRandom is used instead of the default random.choice method.\"\"\"\n    # was: random.choice(chars)\n    if random.random() < 0.01:\n        log()\n    return secrets.token_urlsafe(n)\n";
+        assert_eq!(lines("app/b.py", quiet), Vec::<usize>::new());
+        // The line that says it is reported once.
+        let once = "def reset_code():\n    token = random.getrandbits(128)\n    return token\n";
+        assert_eq!(lines("app/c.py", once), [2]);
     }
 
     #[test]

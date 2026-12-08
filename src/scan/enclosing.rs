@@ -178,6 +178,16 @@ fn function<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<&'a st
     None
 }
 
+/// The name of the function that line `n` (1-based) of the file is in,
+/// when the language of the file has functions and the layout says which.
+pub(crate) fn function_of<'a>(rel: &str, lines: &[&'a str], n: usize) -> Option<&'a str> {
+    let (headers, sections) = headers(rel)?;
+    if sections {
+        return None;
+    }
+    function(lines, n, &headers)
+}
+
 /// The section that line `n` (1-based) of an INI file is in.
 fn section<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<&'a str> {
     lines[..n.checked_sub(1)?]

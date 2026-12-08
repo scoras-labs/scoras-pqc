@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 140 | 38 | 5 | 97% | 79% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 145 | 33 | 5 | 97% | 81% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -55,19 +55,19 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
 | `weak-hash` | 7 | 2 | 3 | 70% | 78% | 12 | 0 | 1 |
-| `weak-randomness` | 5 | 5 | 0 | 100% | 50% | 0 | 0 | 0 |
+| `weak-randomness` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 5 | 4 | 0 | 100% | 56% | 2 | 0 | 0 |
+| C and C++ | 6 | 3 | 0 | 100% | 67% | 2 | 0 | 0 |
 | Configuration | 46 | 13 | 0 | 100% | 78% | 7 | 0 | 1 |
-| Go | 15 | 7 | 2 | 88% | 68% | 1 | 0 | 0 |
-| Java | 15 | 4 | 0 | 100% | 79% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 17 | 3 | 0 | 100% | 85% | 3 | 0 | 0 |
+| Go | 16 | 6 | 2 | 89% | 73% | 1 | 0 | 0 |
+| Java | 16 | 3 | 0 | 100% | 84% | 1 | 0 | 0 |
+| JavaScript and TypeScript | 18 | 2 | 0 | 100% | 90% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 22 | 4 | 2 | 92% | 85% | 4 | 0 | 0 |
+| Python | 23 | 3 | 2 | 92% | 88% | 4 | 0 | 0 |
 | Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
 | Shell | 12 | 1 | 0 | 100% | 92% | 1 | 0 | 0 |
 
@@ -75,7 +75,7 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (38)
+#### Problems not reported (33)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -114,11 +114,6 @@ The label says problem and the scanner reports nothing on the line.
 | `weak-cipher` | Go | Triple DES cipher suite | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
 | `weak-hash` | C and C++ | SHA-1 in a signature | [device-agent/src/tls.c:42](../corpus/calibration/device-agent/src/tls.c#L42) |
 | `weak-hash` | Java | SHA-1 in a signature | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:28](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L28) |
-| `weak-randomness` | C and C++ | nonce from rand() | [device-agent/src/tls.c:52](../corpus/calibration/device-agent/src/tls.c#L52) |
-| `weak-randomness` | Go | invitation code from math/rand | [gateway/internal/store/store.go:34](../corpus/calibration/gateway/internal/store/store.go#L34) |
-| `weak-randomness` | Java | password reset code from java.util.Random | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:49](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L49) |
-| `weak-randomness` | JavaScript and TypeScript | session identifier from Math.random | [storefront/src/auth/session.ts:7](../corpus/calibration/storefront/src/auth/session.ts#L7) |
-| `weak-randomness` | Python | password reset code from a non-cryptographic generator | [web-service/app/security.py:26](../corpus/calibration/web-service/app/security.py#L26) |
 
 #### Reported as a problem, and not one (5)
 

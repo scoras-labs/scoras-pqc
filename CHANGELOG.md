@@ -71,6 +71,24 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `weak-randomness` finds a secret made with a generator that is not
+  cryptographic when the function says what is being made and the line does
+  not. Before, the line of the call had to have a word such as `token` or
+  `password`, so the usual shape was missed:
+  `def generate_password(n): return "".join(random.choice(alphabet) ...)`.
+  - The call is reported when the function it is in is named for a secret:
+    `generate_password`, `reset_code`, `newSessionId`, `InviteCode`,
+    `new_nonce`, `make_api_key`. The function comes from the layout of the
+    code, in every language.
+  - Not reported: the same call in `retry_delay()`, `random_color()` or
+    `shuffle()`; the name of the generator in a comment or a sentence; a
+    draw compared with a probability (`random.random() < 0.01`); names
+    that only look alike (`token_bucket_refill`, `random_key`, `cache_key`,
+    `error_code`).
+
+  On the labelled corpus the rule goes from 5 of 10 to 10 of 10, with no
+  false alarm.
+
 - `weak-hash`: fewer checksums reported as a problem. When the line of a
   weak hash does not say what the hash is for, the name of the function
   around it can; that was so only in Python, JavaScript, TypeScript and
