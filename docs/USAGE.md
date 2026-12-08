@@ -1090,6 +1090,50 @@ One block given to the cipher outside a loop is not reported, and neither
 is a call with an XOR in the lines of its block: that is a chained mode, a
 counter mode or a MAC written by hand, and not ECB.
 
+### Public-key algorithms by their library
+
+`rsa`, `ecdh-dh` and `ecdsa-eddsa-dsa` report the classic public-key
+algorithms where a library names them. Besides the names of the algorithms
+and the calls of Python, Go, Java, Node.js, Rust and OpenSSL, they know:
+
+| Library | `rsa` | `ecdh-dh` | `ecdsa-eddsa-dsa` |
+| --- | --- | --- | --- |
+| .NET | `RSAEncryptionPadding` | | `DSA.Create`, `DSACng`, `RSASignaturePadding` |
+| CryptoKit and the Security framework (Swift) | `kSecAttrKeyTypeRSA`, `.rsaEncryptionOAEPSHA256` | `P256.KeyAgreement`, `sharedSecretFromKeyAgreement`, `.ecdhKeyExchangeStandard` | `P256.Signing`, `Curve25519.Signing`, `kSecAttrKeyTypeECSECPrimeRandom`, `.ecdsaSignatureMessageX962SHA256`, `.rsaSignatureMessagePSSSHA256` |
+| Ruby, PHP, Node.js | `public_encrypt(`, `openssl_public_encrypt(`, `publicEncrypt(`, `OPENSSL_PKCS1_OAEP_PADDING` | `OpenSSL::PKey::DH`, `dh_compute_key(`, `OPENSSL_KEYTYPE_DH` | `OPENSSL_KEYTYPE_EC`, `OPENSSL_KEYTYPE_DSA` |
+| libsodium, in any binding | | `crypto_box...(`, `crypto_kx...(`, `crypto_scalarmult...(` | `crypto_sign...(` |
+| OpenSSL (C) | `RSA_PKCS1_OAEP_PADDING` | `DH_compute_key(` | `EVP_EC_gen`, `EVP_PKEY_EC`, `ECDSA_sign`, `EC_KEY_new_by_curve_name` |
+| Dart, Java | `RSAKeyGenerator`, `RSAKeyPairGenerator`, `RSAEngine` | | `"RSASSA-PSS"` |
+| Rust | | `ECDH_P256`, `ECDH_P384` | |
+| Python, by the syntax tree | `paramiko.RSAKey.generate` | `nacl.public.PrivateKey`, `Box`, `SealedBox` | `nacl.signing.SigningKey`, `VerifyKey`, `paramiko.ECDSAKey.generate` |
+| Go, by the syntax tree | | `nacl/box` | `nacl/sign` |
+
+In Rust, a type imported from a crate of one algorithm
+(`use ed25519_dalek::SigningKey;`, `use x25519_dalek::EphemeralSecret;`,
+`use p256::ecdsa::SigningKey;`, `use p256::ecdh::EphemeralSecret;`) is
+reported where a key is made from it (`SigningKey::generate(&mut OsRng)`),
+besides the line of the import. The import has to be on one line.
+
+`pqc-adoption` also lists a provider that is asked for a family alone:
+`KEM.getInstance("ML-KEM")`.
+
+Not reported:
+
+- the declaration of a function or of a constant of a C API, in the library
+  itself or in a binding to it: `pub fn ECDH_compute_key(`,
+  `def crypto_box_keypair(`, `pub const EVP_PKEY_EC: i32 = 408;`, a macro of
+  that name, and a prototype (`int ECDSA_sign(int type, ...`);
+- `crypto_secretbox`, which has one shared key and no key agreement;
+- `Curve25519.Signing` as a key agreement: it is a signature;
+- the `ECB` in the transformation of a public-key cipher
+  (`"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`), which has no mode of
+  operation: `ecb-mode` leaves the line to `rsa`.
+
+In the languages with a syntax tree, a registered name kept under a name
+that says it is refused (`REFUSED = new Set(["RSA-OAEP"])`,
+`forbidden_algorithms`, `denylist`, `blocked`, `unsupported`) is inventory
+at `info`, not a problem.
+
 ### Classification fields
 
 Each finding is classified from the rule catalog ([RULES.md](RULES.md) lists

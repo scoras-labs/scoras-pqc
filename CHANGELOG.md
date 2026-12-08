@@ -95,6 +95,49 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `rsa`, `ecdh-dh` and `ecdsa-eddsa-dsa` missed the classic public-key
+  algorithms where a library names them in its own way. A new project of
+  the `calibration` set, `courier`, makes key pairs, agrees on keys, signs
+  and encrypts to a public key with the libraries of thirteen languages,
+  next to the post-quantum algorithms, to HMACs and symmetric boxes, and to
+  the names of the algorithms in texts, comments and refusals; 32 of its 85
+  problems were missed, and there were 4 false alarms. Now:
+  - the three rules know the names of .NET (`RSAEncryptionPadding`,
+    `DSA.Create`, `RSASignaturePadding`), of CryptoKit and the Security
+    framework (`P256.Signing`, `P256.KeyAgreement`, `kSecAttrKeyTypeRSA`,
+    `.ecdsaSignatureMessageX962SHA256`), of Ruby, PHP and Node.js
+    (`public_encrypt(`, `openssl_public_encrypt(`, `OpenSSL::PKey::DH`,
+    `OPENSSL_KEYTYPE_EC`), of libsodium in any binding (`crypto_box...(`,
+    `crypto_kx...(`, `crypto_sign...(`), of OpenSSL (`EVP_EC_gen`,
+    `ECDSA_sign`, `EC_KEY_new_by_curve_name`, `DH_compute_key(`,
+    `RSA_PKCS1_OAEP_PADDING`), of Dart and Java (`RSAKeyGenerator`,
+    `RSAEngine`, `"RSASSA-PSS"`) and the agreement constants of Rust
+    (`ECDH_P256`); the table is in the usage guide;
+  - the syntax trees resolve the boxes and the signatures of NaCl in Python
+    and Go (`nacl.public`, `nacl.signing`, `nacl/box`, `nacl/sign`) and the
+    key generation of Paramiko;
+  - in Rust, a key made from a type that is imported from a crate of one
+    algorithm (`use ed25519_dalek::SigningKey;` ...
+    `SigningKey::generate(&mut OsRng)`) is reported on the line that makes
+    it, besides the import;
+  - `ecb-mode` no longer reports the `ECB` in the transformation of a
+    public-key cipher (`"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`), which has
+    no mode of operation; `rsa` reports the line;
+  - a registered name kept under a name that says it is refused
+    (`REFUSED = new Set(["RSA-OAEP"])`) is inventory at `info` in the
+    languages with a syntax tree, no longer a problem;
+  - `pqc-adoption` lists a provider asked for a family alone
+    (`KEM.getInstance("ML-KEM")`);
+  - the declaration of a function or of a constant of a C API, in the
+    library or in a binding (`pub fn ECDH_compute_key(`,
+    `pub const EVP_PKEY_RSA: i32 = 6;`, a C prototype), is no longer
+    reported by these rules.
+
+  The three rules now have a gate of plain words, like the other rules, so
+  their patterns run only on the lines that can name their algorithm.
+  `courier`: 85 of 85 found, no false alarm. On the `holdout` set, which
+  no correction was written against, `rsa` went from 8 to 9 of 9 and
+  `ecb-mode` lost its one false alarm.
 - `weak-randomness` and `ecb-mode` missed outside the languages they were
   written for. A new project of the `calibration` set, `help-desk`, draws
   session tokens, reset codes and invitation codes from the general-purpose

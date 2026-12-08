@@ -250,6 +250,53 @@ static SPECS: &[Spec] = &[
         "RSA",
         Param::KeySize(Some(0), "bits"),
     ),
+    // PyNaCl: the boxes are X25519, the signatures Ed25519.
+    spec(
+        "nacl.public.PrivateKey.generate",
+        "ecdh-dh",
+        "X25519",
+        Param::None,
+    ),
+    spec("nacl.public.PrivateKey", "ecdh-dh", "X25519", Param::None),
+    spec("nacl.public.Box", "ecdh-dh", "X25519", Param::None),
+    spec("nacl.public.SealedBox", "ecdh-dh", "X25519", Param::None),
+    spec(
+        "nacl.signing.SigningKey.generate",
+        "ecdsa-eddsa-dsa",
+        "EdDSA",
+        Param::Fixed("Ed25519"),
+    ),
+    spec(
+        "nacl.signing.SigningKey",
+        "ecdsa-eddsa-dsa",
+        "EdDSA",
+        Param::Fixed("Ed25519"),
+    ),
+    spec(
+        "nacl.signing.VerifyKey",
+        "ecdsa-eddsa-dsa",
+        "EdDSA",
+        Param::Fixed("Ed25519"),
+    ),
+    // Paramiko: the keys of SSH.
+    spec(
+        "paramiko.RSAKey.generate",
+        "rsa",
+        "RSA",
+        Param::KeySize(Some(0), "bits"),
+    ),
+    spec(
+        "paramiko.ECDSAKey.generate",
+        "ecdsa-eddsa-dsa",
+        "ECDSA",
+        Param::None,
+    ),
+    spec(
+        "paramiko.DSSKey.generate",
+        "ecdsa-eddsa-dsa",
+        "DSA",
+        Param::None,
+    ),
     spec(
         "Crypto.PublicKey.DSA.generate",
         "ecdsa-eddsa-dsa",
@@ -427,7 +474,7 @@ fn rsa_padding(
 }
 
 /// Top-level modules [`SPECS`] maps (`Crypto` also covers `Cryptodome`).
-const MODULES: [&str; 3] = ["cryptography", "Crypto", "hashlib"];
+const MODULES: [&str; 5] = ["cryptography", "Crypto", "hashlib", "nacl", "paramiko"];
 
 impl Detector for Python {
     fn may_find(&self, text: &str) -> bool {
@@ -698,6 +745,37 @@ c = AES.new(key, AES.MODE_GCM)
         assert!(found(src).is_empty());
         let a = analyze(src);
         assert_eq!(a.non_code.len(), 2, "docstring and comment");
+    }
+
+    #[test]
+    fn boxes_signatures_and_ssh_keys() {
+        let src = "\
+import paramiko
+from nacl.public import Box, PrivateKey
+from nacl.signing import SigningKey
+
+own = PrivateKey.generate()
+box = Box(own, peer)
+signer = SigningKey.generate()
+host = paramiko.RSAKey.generate(3072)
+";
+        let rows: Vec<(String, usize, Option<String>)> = found(src)
+            .into_iter()
+            .map(|(rule, line, algorithm, _)| (rule, line, algorithm))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("ecdh-dh".to_string(), 5, Some("X25519".to_string())),
+                ("ecdh-dh".to_string(), 6, Some("X25519".to_string())),
+                ("ecdsa-eddsa-dsa".to_string(), 7, Some("EdDSA".to_string())),
+                ("rsa".to_string(), 8, Some("RSA".to_string())),
+            ]
+        );
+        // The same names from another module are not these.
+        assert!(
+            found("from records import PrivateKey\n\nown = PrivateKey.generate()\n").is_empty()
+        );
     }
 
     #[test]

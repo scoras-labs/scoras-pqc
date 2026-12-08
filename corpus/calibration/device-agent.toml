@@ -38,6 +38,7 @@ labels = [
   { at = 'const PAIRING_KEY: [u8; 32] = [0x42; 32];', rule = "hardcoded-key-bytes", verdict = "problem", why = "constant key" },
   { at = 'const API_TOKEN: &str =', rule = "hardcoded-secret", verdict = "problem", why = "token written in the source" },
   { at = 'pub fn new_identity() -> RsaPrivateKey {', rule = "*", verdict = "either", why = "type in a signature" },
+  { at = 'let secret = EphemeralSecret::random_from_rng(rand::thread_rng());', rule = "*", verdict = "either", why = "the key of the agreement labelled below", late = true },
   { at = 'pub fn wrap(public: &RsaPublicKey', rule = "*", verdict = "either", why = "type in a signature" },
   { at = 'RsaPrivateKey::new(', rule = "rsa", verdict = "problem", why = "RSA key generation" },
   { at = 'Pkcs1v15Encrypt, key)', rule = "rsa", verdict = "problem", why = "RSA PKCS #1 v1.5 encryption" },
