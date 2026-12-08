@@ -803,6 +803,9 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|\b(?:TLS|SSL)_RSA_WITH_\w+",
                 // The option of the tool that creates the key.
                 r"|-keyalg\s+RSA\b|--key-type[=\s]+rsa\b",
+                // The paddings of the Rust `rsa` crate, given to `encrypt`
+                // and `decrypt`.
+                r"|\bPkcs1v15Encrypt\b|\bOaep::new(?:_with_\w+)?\b",
                 r#"|generateKeyPair(?:Sync)?\(\s*["']rsa["']|\bgenrsa\b|-newkey\s+rsa"#,
                 r"|ssh-keygen\b[^\n]*-t\s*rsa\b|\bOPENSSL_KEYTYPE_RSA\b)",
             )),
@@ -844,6 +847,10 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|\bDH_generate_(?:key|parameters(?:_ex)?)\b|\bEVP_PKEY_(?:DH|X25519|X448)\b|\bECDH_compute_key\b",
                 r"|\bffdhe(?:2048|3072|4096|6144|8192)\b|\bdh\.generate_parameters\b|(?i:\bcurve25519\b)",
                 r"|\bdiffie-hellman-group[\w-]*|\becdh-sha2-nistp\d+\b",
+                // The agreement itself in the Rust crates
+                // (`secret.diffie_hellman(&peer)`), and the classical groups
+                // of Go's `crypto/tls` by their constants.
+                r"|\.diffie_hellman\s*\(|\btls\.CurveP(?:256|384|521)\b",
                 // The generation of finite-field parameters.
                 r"|\bopenssl\s+dhparam\b)",
             )),
@@ -880,6 +887,11 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|\bec\.generate_private_key\b|\bDSA\.(?:generate|new)\b|\bdsa\.GenerateKey\b",
                 r"|\brsa\.(?:SignPKCS1v15|SignPSS|VerifyPKCS1v15|VerifyPSS)\b",
                 r"|ssh-keygen\b[^\n]*-t\s*(?:ecdsa|ed25519|dsa)\b|\bssh-(?:rsa|dss)\b",
+                // The algorithm constants of Go's `ssh` package
+                // (`ssh.KeyAlgoED25519`, `ssh.CertAlgoRSAv01`), and the
+                // signature paddings of the Rust `rsa` crate.
+                r"|\bssh\.(?:Key|Cert)Algo(?:SK)?(?:ED25519|ECDSA(?:256|384|521)|RSA(?:SHA(?:256|512))?|DSA)(?:v01)?\b",
+                r"|\bPkcs1v15Sign\b|\bPss::new(?:_with_salt)?\b",
                 r#"|["'](?:RS|PS|ES)(?:256|384|512)["'])"#,
             )),
             // Post-quantum or composite signatures, and curve names inside a
@@ -1390,6 +1402,51 @@ mod tests {
                 "url: postgres://app:${DB_PASSWORD}@db:5432/app",
                 "url: postgres://user:password@db:5432/app",
                 "url: postgres://postgres:postgres@db:5432/app",
+            ],
+        );
+    }
+
+    #[test]
+    fn names_of_the_go_and_rust_apis() {
+        check(
+            "rsa",
+            &[
+                ".encrypt(&mut rng, Pkcs1v15Encrypt, key)",
+                "let padding = Oaep::new::<Sha256>();",
+                "private.decrypt(Oaep::new_with_mgf_hash::<Sha256, Sha1>(), &wrapped)",
+            ],
+            &[
+                "let oaep_label = None;",
+                "// Pkcs1v15 padding is described in the standard",
+            ],
+        );
+        check(
+            "ecdh-dh",
+            &[
+                "secret.diffie_hellman(peer).to_bytes()",
+                "let shared = secret.diffie_hellman(&public);",
+                "CurvePreferences: []tls.CurveID{tls.CurveP256, tls.CurveP384},",
+                "\t\ttls.CurveP521,",
+            ],
+            &[
+                "fn diffie_hellman_is_documented() {}",
+                "let curve = elliptic.P256()",
+                "tls.CurveID(0x11ec)",
+            ],
+        );
+        check(
+            "ecdsa-eddsa-dsa",
+            &[
+                "HostKeyAlgorithms: []string{ssh.KeyAlgoED25519},",
+                "case ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSASHA512:",
+                "algos := []string{ssh.CertAlgoED25519v01, ssh.KeyAlgoECDSA256}",
+                "let signature = key.sign(Pkcs1v15Sign::new::<Sha256>(), &digest)?;",
+                "public.verify(Pss::new::<Sha256>(), &digest, &signature)",
+            ],
+            &[
+                "KeyExchanges: []string{ssh.KeyExchangeCurve25519SHA256},",
+                "ssh.KeyAlgorithms()",
+                "let pss_salt_len = 32;",
             ],
         );
     }
