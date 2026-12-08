@@ -71,6 +71,24 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `cbc-ctr-without-mac` looks at the function that uses the mode. Before,
+  a MAC or an AEAD anywhere in the file kept the rule quiet, so a file
+  with `seal()` on AES-GCM and `export()` on Triple DES in CBC mode was
+  not reported, and neither was one with an HMAC of a request next to the
+  encryption. On the labelled corpus the rule goes from 1 of 5 to 5 of 5,
+  with no false alarm.
+  - In a file that has a MAC or an AEAD, the function that uses CBC or CTR
+    is reported, by name, when the MAC or the AEAD is in neither that
+    function, a function that calls it nor a function it calls. A use
+    outside any function is judged by the whole file, as before.
+  - CBC and CTR of other ciphers and APIs are recognized:
+    `DESede/CBC/PKCS5Padding`, `des-ede3-cbc`, `camellia-256-cbc`,
+    `EVP_aes_256_cbc()`, `cipher.NewCBCEncrypter`, `cipher.NewCTR`,
+    `CipherMode.CBC`, `"AES-CBC"`. Before, only AES was.
+  - A key derivation is not a MAC: `pbkdf2_hmac`, `PBKDF2WithHmacSHA256`
+    and HKDF no longer keep the rule quiet. CMAC and GMAC calls do.
+  - A comment that names a mode is not a use.
+
 - Secrets written in three more places are found. On the labelled corpus
   `hardcoded-secret` and `secret-in-config` missed 5 of 23; now none, with
   no false alarm.

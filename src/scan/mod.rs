@@ -410,8 +410,8 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
                 .join("\n");
             &without_tests
         };
-        for (id, description) in file_rules::evaluate(body) {
-            let mut f = catalog::expect(id).finding(description.to_string());
+        for (id, description) in file_rules::evaluate(&c.rel, body) {
+            let mut f = catalog::expect(id).finding(description);
             f.file = Some(c.rel.clone());
             f.context = Some(context);
             out.push(f);
