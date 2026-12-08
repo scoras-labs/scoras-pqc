@@ -86,6 +86,13 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `weak-hash`: MD5 or SHA-1 that gives a stored object its name is a
+  non-security use, reported at info: a hash computed in `blob_name()`,
+  `ObjectName()` or `chunk_id()`, or assigned to `object_name`. It takes
+  the two words, what is kept (`object`, `blob`, `chunk`, `content`,
+  `asset`, `artifact`) and what it is found by (`name`, `id`, `path`,
+  `address`, and `object_key`). A security word on the line still decides
+  first. Three false alarms of the `calibration` set were of this kind.
 - Secrets are found in the forms that code, scripts and deployment files
   give them. A new project of the `calibration` set, `back-office`, has
   them in PHP, Ruby, C#, Kotlin, Go, JavaScript, Python, Java, XML, shell,

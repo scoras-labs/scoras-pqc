@@ -11,15 +11,16 @@
 //! 2. a security word (password, token, signature, verify, auth, ...):
 //!    security, even when a non-security word is also present;
 //! 3. a non-security word (checksum, etag, cache, fingerprint, dedup, id,
-//!    ...): non-security;
+//!    ...) or the name of something a store keeps (`object_name`,
+//!    `chunk_id`): non-security;
 //! 4. a digest cut short (`hexdigest()[:12]`) or reduced to a bucket
 //!    (`int(..., 16) % 10`): non-security, because what is left is an
 //!    identifier, not a digest;
 //! 5. otherwise unknown.
 //!
 //! When the line says nothing, the name of the function it is in can
-//! ([`classify_in`]): a hash computed in `cache_key()` or `fingerprint()` is
-//! a non-security use. A function name never makes a use a security one: a
+//! ([`classify_in`]): a hash computed in `cache_key()`, `fingerprint()` or
+//! `blob_name()` is a non-security use. A function name never makes a use a security one: a
 //! line without a security word stays unknown. The name comes from the
 //! syntax tree where there is one, and from the layout of the code
 //! everywhere else ([`super::enclosing`]).
@@ -97,6 +98,24 @@ const COMMANDS: &[&str] = &["md5sum", "sha1sum", "shasum", "cksum"];
 /// it, where they say too little (`get_user_id`).
 const NAMING: &[&str] = &["id", "ids", "uid", "uuid", "guid", "slug"];
 
+/// What a store keeps. With one of [`NAME_OF`] right after it, the two
+/// words say that the hash is the name of the content: `blob_name`,
+/// `ObjectName`, `chunk_id`, `content_address`, and `object_key` for the
+/// key of an object in a bucket. Either word alone says too little
+/// (`get_user_id`, `display_name`).
+const STORED: &[&str] = &["object", "blob", "chunk", "content", "asset", "artifact"];
+
+/// What a stored thing is found by.
+const NAME_OF: &[&str] = &["name", "id", "path", "address"];
+
+/// Whether the words say the name of something a store keeps.
+fn names_stored(w: &[String]) -> bool {
+    w.windows(2).any(|p| {
+        let (thing, kind) = (p[0].as_str(), p[1].as_str());
+        STORED.contains(&thing) && (NAME_OF.contains(&kind) || (thing, kind) == ("object", "key"))
+    })
+}
+
 /// `id_sha1`, `id-md5`: the name of an object identifier of the algorithm
 /// itself, which says nothing about what the hash is for.
 static OBJECT_IDENTIFIER: LazyLock<Regex> =
@@ -158,7 +177,7 @@ pub fn classify(line: &str) -> Usage {
     if w.iter().any(|x| SECURITY.contains(&x.as_str())) {
         return Usage::Security;
     }
-    if checksum(&w) || naming(line) || NOT_A_DIGEST.is_match(line) {
+    if checksum(&w) || names_stored(&w) || naming(line) || NOT_A_DIGEST.is_match(line) {
         return Usage::NonSecurity;
     }
     Usage::Unknown
@@ -180,7 +199,7 @@ fn checksum(w: &[String]) -> bool {
 pub fn classify_in(line: &str, function: Option<&str>) -> Usage {
     let named = |name: &str| {
         let w = words(name);
-        checksum(&w) && !w.iter().any(|x| SECURITY.contains(&x.as_str()))
+        (checksum(&w) || names_stored(&w)) && !w.iter().any(|x| SECURITY.contains(&x.as_str()))
     };
     match (classify(line), function) {
         (Usage::Unknown, Some(name)) if named(name) => Usage::NonSecurity,
@@ -251,6 +270,15 @@ mod tests {
             ("const slug = md5(title)", NonSecurity),
             ("session_id = md5(seed)", Security),
             ("link = '--build-id=sha1'", NonSecurity),
+            // The name of something a store keeps.
+            (
+                "object_name = hashlib.sha1(header + blob).hexdigest()",
+                NonSecurity,
+            ),
+            ("const chunkId = md5(chunk)", NonSecurity),
+            ("display_name = md5(raw)", Unknown),
+            ("blob = sha1(data)", Unknown),
+            ("object_name = sha1(token)", Security),
             // The object identifier of the algorithm is not a thing it names.
             ("info['digestAlgorithm']['algorithm'] = id_sha1", Unknown),
             ("digest_algorithm = lookup('id-md5')", Unknown),
@@ -281,6 +309,14 @@ mod tests {
         assert_eq!(classify_in(line, Some("cache_key")), NonSecurity);
         assert_eq!(classify_in(line, Some("_fingerprint")), NonSecurity);
         assert_eq!(classify_in(line, Some("contentHash")), NonSecurity);
+        // The name of something a store keeps.
+        assert_eq!(classify_in(line, Some("blob_name")), NonSecurity);
+        assert_eq!(classify_in(line, Some("ObjectName")), NonSecurity);
+        assert_eq!(classify_in(line, Some("object_key")), NonSecurity);
+        assert_eq!(classify_in(line, Some("contentAddress")), NonSecurity);
+        assert_eq!(classify_in(line, Some("content_key")), Unknown);
+        assert_eq!(classify_in(line, Some("display_name")), Unknown);
+        assert_eq!(classify_in(line, Some("session_object_name")), Unknown);
         assert_eq!(classify_in(line, Some("build")), Unknown);
         assert_eq!(classify_in(line, Some("get_user_id")), Unknown);
         assert_eq!(classify_in(line, Some("session_cache_key")), Unknown);
