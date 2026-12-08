@@ -2,6 +2,7 @@
 set -eu
 
 # Certificates for the staging hosts.
+# The DSA host key is no longer generated, and MD5 fingerprints are not printed.
 openssl genrsa -out /etc/tls/staging.key 2048
 openssl req -new -x509 -key /etc/tls/staging.key -sha1 -days 365 -subj "/CN=staging.example.com" -out /etc/tls/staging.crt
 openssl ecparam -name prime256v1 -genkey -noout -out /etc/tls/device.key

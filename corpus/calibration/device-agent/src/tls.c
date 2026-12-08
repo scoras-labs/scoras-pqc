@@ -1,3 +1,7 @@
+/*
+ * TLS context of the agent. RC4 and 3DES were removed from the cipher
+ * list in 2.0; TLS 1.0 stays until the old gateways are retired.
+ */
 #include <openssl/evp.h>
 #include <openssl/md5.h>
 #include <openssl/rsa.h>

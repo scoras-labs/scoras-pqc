@@ -4,6 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+/**
+ * Digests of the ledger. New code uses SHA-256; MD5 and SHA-1 are kept for
+ * what older releases wrote.
+ */
 public final class Hashing {
     private Hashing() {}
 

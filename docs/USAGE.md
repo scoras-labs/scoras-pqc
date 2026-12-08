@@ -523,6 +523,16 @@ into a syntax tree, and the two levels are combined per file:
 - An algorithm, mode, randomness, TLS or post-quantum name inside a comment
   (or a Python docstring) is not a use and is not reported. Secrets are
   reported wherever they are.
+  - In the other languages and in configuration files the comment markers
+    say what a comment is: `//` and `/* */` (C, C++, Java, C#, Rust, Kotlin,
+    Swift, PHP and the like), `#` (shell, Ruby, Perl, PHP, Dockerfile,
+    `.conf`, `.ini`, `.properties`, Terraform), `--` (SQL, Lua),
+    `<!-- -->` (XML), `;` first on the line (INI), and the documentation
+    blocks of Perl (`=head1` to `=cut`) and Ruby (`=begin` to `=end`).
+  - Where code and comment can be confused, the line stays code and is
+    reported: a marker inside a string, a `#` in the middle of a word, a
+    block comment that never closes. A block comment that opens after code
+    and closes on a later line counts in C, C++ and Objective-C only.
 - The same name inside a **string** depends on what the string is:
   - **Text** is not a use and is not reported, like a comment: a sentence (a
     log message, a description, an error), a regular expression

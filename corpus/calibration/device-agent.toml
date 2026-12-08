@@ -3,6 +3,8 @@ description = "A device agent in C and Rust: TLS client, keys, digests, settings
 [[file]]
 path = "src/tls.c"
 labels = [
+  { at = '* TLS context of the agent. RC4 and 3DES were removed from the cipher', rule = "weak-cipher", verdict = "none", why = "a comment" },
+  { at = '* list in 2.0; TLS 1.0 stays until the old gateways are retired.', rule = "tls-legacy-version", verdict = "none", why = "a comment; the line that sets the version is the one to report" },
   { at = '#include <openssl/md5.h>', rule = "*", verdict = "either", why = "include" },
   { at = '#include <openssl/rsa.h>', rule = "*", verdict = "either", why = "include" },
   { at = 'device_key[16] = {', rule = "hardcoded-key-bytes", verdict = "problem", why = "key written in the source, over several lines" },
@@ -26,6 +28,8 @@ labels = [
 [[file]]
 path = "agent/src/crypto.rs"
 labels = [
+  { at = '// TODO: drop the SHA-1 digest of the password once every agent is on 3.x.', rule = "weak-hash", verdict = "none", why = "a comment" },
+  { at = '// ECDSA P-256 was the signature until 2.4.', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "a comment" },
   { at = 'use ed25519_dalek::', rule = "*", verdict = "either", why = "import" },
   { at = 'use md5::', rule = "*", verdict = "either", why = "import" },
   { at = 'use rsa::', rule = "*", verdict = "either", why = "import" },

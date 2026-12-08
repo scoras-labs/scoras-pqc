@@ -752,9 +752,10 @@ Host old.example.com
         let src = "# MD5 and RC4 are excluded below; was: ssl_protocols TLSv1;\n# password = \"q81JmVb20pLx7Rk4TsWz\"\nssl_ciphers HIGH:!aNULL:!MD5;\n";
         let f = run("nginx.conf", src);
         assert_eq!(summary(&f), [(2, "hardcoded-secret", Detection::Pattern)]);
-        // Without a server directive the file is not known to be one.
-        let f = run("notes.conf", "# MD5 is excluded\n");
-        assert_eq!(summary(&f), [(1, "weak-hash", Detection::Pattern)]);
+        // A file that is not known to be a server configuration: `#`
+        // starts a comment in every `.conf`, and what is set is still read.
+        let f = run("notes.conf", "# MD5 is excluded\ndigest = MD5\n");
+        assert_eq!(summary(&f), [(2, "weak-hash", Detection::Pattern)]);
     }
 
     #[test]

@@ -71,6 +71,25 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- A comment that names an algorithm is no longer reported in the languages
+  that have no syntax tree in the scanner. Before, `// SHA-1 is not
+  supported` in Rust, Java, C, C++, C#, Kotlin, Swift or PHP, and
+  `# RC4 was removed` in a shell script or a configuration file, were
+  findings like the code next to them; only Python, JavaScript,
+  TypeScript, Go, JSON, YAML and TOML knew a comment.
+  - The comment markers of each language say what a comment is: `//` and
+    `/* */`, `#`, `--`, `<!-- -->`, `;` first on the line of an INI file,
+    and the documentation blocks of Perl and Ruby.
+  - It applies to what a comment cannot carry: algorithms, modes,
+    randomness, TLS settings and post-quantum names. A secret in a comment
+    is still reported.
+  - Where code and comment can be confused, the line stays code: a marker
+    inside a string, a `#` in the middle of a word (`$#` in a shell
+    script), a block comment that never closes.
+  - The labelled corpus had no such comment in these languages. Ten were
+    added, in seven files; the scanner before this change reported seven
+    of them, two at high severity.
+
 - `tls-verification-disabled` finds verification turned off in many more
   places. Before, it knew a short list of calls in client libraries.
   - A proxy that does not verify the server behind it: nginx
