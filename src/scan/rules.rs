@@ -224,6 +224,26 @@ const SIGNATURE_GATE: &str = concat!(
     "|Pss::|[RPE]S(?:256|384|512)|Signing|kSecAttrKeyType|KEYTYPE_|crypto_sign|EVP_|EC_KEY_",
 );
 
+/// False for a version that the line compares with another value, which
+/// sets nothing: `if (negotiated == SslProtocols.Tls)`,
+/// `version === "TLSv1"`, `if version in (ssl.TLSVersion.TLSv1, ...)`.
+fn not_compared(c: &Captures<'_>, line: &str) -> bool {
+    static OPERATOR: LazyLock<Regex> = LazyLock::new(|| {
+        re(r#"(?:[=!]==?|\.(?:equals|Equals|equalsIgnoreCase|eql\?)\s*\(|\bcase)\s*[\w.:]*["']?$"#)
+    });
+    // One of the values of a membership test, and not of a loop over them.
+    static MEMBER: LazyLock<Regex> =
+        LazyLock::new(|| re(r#"\b(?:not\s+)?in\s*[(\[{][^)\]}]*\s*[\w.:]*["']?$"#));
+    static LOOP: LazyLock<Regex> = LazyLock::new(|| re(r"\bfor\s+[\w, ]+\s+in\s*[(\[{][^)\]}]*$"));
+    static AFTER: LazyLock<Regex> = LazyLock::new(|| re(r#"^["']?\s*(?:[=!]==?)"#));
+    c.get(0).is_none_or(|m| {
+        let before = &line[..m.start()];
+        !(OPERATOR.is_match(before)
+            || (MEMBER.is_match(before) && !LOOP.is_match(before))
+            || AFTER.is_match(&line[m.end()..]))
+    })
+}
+
 /// False for the curve of a key agreement where the name goes on to say a
 /// signature: `Curve25519.Signing.PrivateKey()`.
 fn not_a_signing_key(c: &Captures<'_>, line: &str) -> bool {
@@ -1180,9 +1200,15 @@ fn leaves_tls13_out(c: &Captures<'_>) -> bool {
 /// TLS 1.3, however the versions are written: `TLSv1.2`, `TLSv1_2`,
 /// `Tls12`, `tls1.2`.
 fn enables_tls_below_13_only(list: &str) -> bool {
-    static TLS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btls_?v?1(?:[._]?[012])?\b"));
+    // `Tls` alone is TLS 1.0 in .NET; `TLS` alone is any version.
+    static TLS: LazyLock<Regex> =
+        LazyLock::new(|| re(r"(?i:\btls_?v?1(?:[._]?[012])?\b|\bssl_?v?[23](?:[._]0)?\b)|\bTls\b"));
     static TLS13: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)1[._]3|tls13|\ball\b"));
-    TLS.is_match(list) && !TLS13.is_match(list)
+    // A version that the list takes out is not one that it enables:
+    // `SSLv23:!SSLv3:!TLSv1`.
+    static TAKEN_OUT: LazyLock<Regex> = LazyLock::new(|| re(r"![\w.]+"));
+    let list = TAKEN_OUT.replace_all(list, "");
+    TLS.is_match(&list) && !TLS13.is_match(&list)
 }
 
 /// For a match of the settings in code:
@@ -1200,7 +1226,10 @@ fn blocks_the_hybrid_in_code(c: &Captures<'_>) -> bool {
         let all = c.get(0).map_or("", |m| m.as_str());
         return !PQ_CONTEXT_RE.is_match(all) && !rest.as_str().starts_with("auto");
     }
-    match ["p1", "p2", "p3", "p4"].iter().find_map(|g| c.name(g)) {
+    match ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]
+        .iter()
+        .find_map(|g| c.name(g))
+    {
         Some(list) => enables_tls_below_13_only(list.as_str()),
         None => true,
     }
@@ -1226,8 +1255,7 @@ const SUITE_DEFINITION: &str = concat!(
 );
 
 /// A line that removes or refuses the legacy versions of TLS it names.
-const LEGACY_VERSION_REMOVED: &str =
-    r"(?i)(?:\bno[_-]?(?:ssl|tls)|!SSLv|!TLSv|-SSLv|-TLSv1\b|disable|disallow|deprecat|reject)";
+const LEGACY_VERSION_REMOVED: &str = r"(?i)(?:\bno[_-]?(?:ssl|tls)|!SSLv|!TLSv|(?:^|[^-])-(?:SSLv|TLSv1\b)|disable|disallow|deprecat|reject)";
 
 /// A line that is not about a classical signature: it names a post-quantum
 /// or composite one, or lists the groups of a key exchange.
@@ -2128,7 +2156,17 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|checkServerTrusted\s*\([^)\n]*\)\s*(?:throws\s+[\w.]+\s*)?(?:\{\s*\}|=\s*Unit\b)",
                 r"|HostnameVerifier\b[^\n;]*->\s*true\b",
                 r"|\b(?:NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|AllowAllHostnameVerifier|TrustAllStrategy|InsecureTrustManagerFactory|NonValidatingFactory)\b",
-                r"|DangerousAcceptAnyServerCertificateValidator|CertificateValidationCallback\b[^\n]*(?:=>\s*true\b|\breturn\s+true\b)",
+                r"|DangerousAcceptAnyServerCertificateValidator|Certificate(?:Custom)?ValidationCallback\b[^\n]*(?:=>\s*true\b|\breturn\s+true\b|\{\s*\$true\s*\})",
+                r"|-SkipCertificateCheck\b|set_verify_block\s*\([^\n]*\bcomplete\w*\s*\(\s*true\s*\)",
+                r"|onBadCertificate\s*:[^\n]*=>\s*true\b",
+                // The options of TLS given as a map with `verify` set to
+                // off (Ruby), `verify_none` of Erlang and Elixir, and the
+                // option of the HTTP client under them.
+                r"|\bssl(?:_options|_opts)?\s*(?:=>?|:)\s*\{[^}\n]*\bverify\s*(?:=>|:)\s*false\b",
+                r"|\bverify\s*(?:=>|[:,])\s*:?verify_none\b|\bhackney\s*:\s*\[[^\]\n]*:insecure\b",
+                // The mail session of Java: every host trusted, and the
+                // identity of the server not checked.
+                r#"|\.ssl\.trust["']?\s*[=:,]\s*["']?\*|check[-_]?server[-_]?identity["']?\s*[:=,]\s*["']?(?:false|no|off|0)\b"#,
                 r"|badCertificateCallback\s*=[^\n]*=>\s*true\b",
                 r"|allows?Invalid(?:SSL)?Certificates?\s*[:=]\s*(?:true|yes)\b|validatesDomainName\s*=\s*(?:false|no)\b",
                 // Settings, by name: verification set to off...
@@ -2215,15 +2253,38 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             re: re(concat!(
                 r"(?:\bSSLv[23]\b|\bTLSv1(?:\.[01])?\b(?:[^.\d]|$)|\bPROTOCOL_TLSv1(?:_1)?\b",
                 r"|(?:Min|Max)Version\s*[:=]\s*tls\.Version(?:TLS1[01]|SSL30)\b|set_(?:min|max)_proto_version\s*\([^\n]*\b(?:TLS1|TLS1_1|SSL3)_VERSION\b",
-                r"|\bTLSVersion\.TLSv1(?:_1)?\b)",
+                r"|\bTLSVersion\.TLSv1(?:_1)?\b",
+                // The methods of OpenSSL that fix an old version, in C and
+                // by their names in Node.js, and the versions of libcurl.
+                r"|\b(?:TLSv1(?:_1)?|SSLv[23])_(?:client_|server_)?method\b",
+                r"|\bCURL_SSLVERSION_(?:SSLv[23]|TLSv1_[01]|MAX_TLSv1_[01])\b",
+                // .NET and PowerShell, where `Tls` alone is TLS 1.0.
+                r"|\bSslProtocols\.(?:Ssl[23]|Tls|Tls11)\b|\bSecurityProtocolType(?:\]::|\.)(?:Ssl3|Tls|Tls11)\b",
+                r"|-SslProtocol\s+(?:Ssl3|Tls|Tls11)\b",
+                // OkHttp and Boost.Asio.
+                r"|\bTlsVersion\.(?:TLS_1_[01]|SSL_3_0)\b|\bcontext(?:_base)?::(?:sslv[23]|tlsv11?)(?:_client|_server)?\b",
+                // Swift: the lowest version of a session and of a connection.
+                r"|ProtocolVersion\s*=\s*\.(?:TLSv1[01]|SSLv3)\b|_tls_protocol_version\s*\([^\n]*\.TLSv1[01]\b",
+                r"|SupportedProtocol\s*=\s*\.(?:sslProtocol[23]|tlsProtocol11?)\b",
+                // Ruby.
+                r"|\bSSL::(?:SSL[23]|TLS1(?:_1)?)_VERSION\b|\b(?:min|max)_version\s*(?:=>?|:)\s*:(?:TLS1(?:_1)?|SSL[23])\b",
+                // Erlang and Elixir: a list of versions with an old one.
+                r#"|\bversions\s*[:,]\s*\[[^\]\n]*(?:\btlsv1\s*[,\]]|["']tlsv1(?:\.1)?["']|\bsslv3\b)"#,
+                // Command lines: curl and Node.js.
+                r"|(?:^|\s)--(?:tlsv1\.[01]|sslv[23])\b|--tls-max\s+1\.[01]\b|--tls-min-v1\.[01]\b)",
             )),
-            unless: Some(re(LEGACY_VERSION_REMOVED)),
+            // A line that takes the old versions out, and the declaration
+            // of a method in the library that has it.
+            unless: Some(re(&format!(
+                r"{LEGACY_VERSION_REMOVED}|(?-i:\bSSL_METHOD\s*\*\s*\w+_method\b)"
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
-            accept: None,
-            gate: None,
+            accept: Some(not_compared),
+            // Every alternative above has one of these words.
+            gate: Some(re("(?i)tls|ssl")),
         },
         // In a configuration file, the lowest version by the name of the
         // setting (`min_tls_version = "1.0"`,
@@ -2294,17 +2355,30 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // clients of the process.
                 r"|\.set(?:Enabled)?Protocols\s*\((?P<p1>[^\n]*)",
                 r#"|(?:\b|-D)(?:jdk\.tls\.(?:client|server)\.protocols|https\.protocols)\s*=\s*(?P<p2>[^\s"']+)"#,
-                // .NET.
+                r#"|\bsetProperty\s*\(\s*"(?:jdk\.tls\.(?:client|server)\.protocols|https\.protocols)"\s*,\s*"(?P<p5>[^"\n]*)""#,
+                // A context of one version, which leaves TLS 1.3 out for
+                // the clients made from it, and the versions of OkHttp.
+                r#"|\bSSLContext\.getInstance\(\s*"(?:TLSv1(?:\.[012])?|SSLv[23])""#,
+                r"|\.tlsVersions\s*\((?P<p6>[^\n]*)",
+                // .NET and PowerShell.
                 r"|\b(?:Enabled)?SslProtocols\s*=\s*(?P<p3>[^;\n]+)|\bSecurityProtocol\s*=\s*(?P<p4>[^;\n]+)",
+                r"|-SslProtocol\s+(?P<p7>[\w,]+)",
+                // The methods of OpenSSL that fix a version, in C, and the
+                // contexts of Boost.Asio.
+                r"|\b(?:TLSv1(?:_[12])?|SSLv[23])_(?:client_|server_)?method\s*\(",
+                r"|\bcontext(?:_base)?::(?:sslv[23]|tlsv1[12]?)(?:_client|_server)?\b",
+                // Erlang and Elixir, Perl, wget.
+                r"|\bversions\s*[:,]\s*\[(?P<p8>[^\]\n]*)\]",
+                r#"|\bSSL_version\s*=>\s*["'](?P<p9>[^"'\n]*)|--secure-protocol=(?:TLSv1(?:_[12])?|SSLv[23])\b"#,
                 // Node.
                 r#"|\btls\.DEFAULT_MAX_VERSION\s*=\s*["']TLSv1(?:\.[012])?["']"#,
-                r#"|\bsecureProtocol\s*:\s*["']TLSv1(?:_[12])?_(?:server_|client_)?method["']|--tls-max-v1\.[012]\b"#,
+                r#"|\bsecureProtocol\s*:\s*["'](?:TLSv1(?:_[12])?|SSLv[23])_(?:server_|client_)?method["']|--tls-max-v1\.[012]\b"#,
                 // The option of OpenSSL, set in C, Node, Python or Ruby.
                 r"|[Oo]ptions\s*(?:\(|[:=|])[^\n]*?(?:\b|_)OP_NO_TLSv1_3\b",
                 // Python: a context of one version.
-                r"|\b(?:SSLContext\s*\(|ssl_version\s*=|protocol\s*=)\s*(?:ssl\.)?PROTOCOL_TLSv1_2\b",
+                r"|\b(?:SSLContext\s*\(|ssl_version\s*=|protocol\s*=)\s*(?:ssl\.)?PROTOCOL_(?:TLSv1(?:_[12])?|SSLv[23])\b",
                 // Ruby.
-                r"|\.max_version\s*=\s*(?:OpenSSL::SSL::TLS1(?:_[12])?_VERSION|:TLS1(?:_[12])?\b)|\.ssl_version\s*=\s*:TLSv1_2\b",
+                r"|\.max_version\s*=\s*(?:OpenSSL::SSL::TLS1(?:_[12])?_VERSION|:TLS1(?:_[12])?\b)|\.ssl_version\s*=\s*:(?:TLSv1(?:_[12])?|SSLv[23])\b",
                 // libcurl and command lines.
                 r"|\bCURL_SSLVERSION_MAX_TLSv1_[012]\b|\bcurl\b[^\n]*\s--tls-max\s+1\.[012]\b",
                 r"|\bopenssl\s+s_(?:server|client)\b[^\n]*\s-no_tls1_3\b",
@@ -2314,7 +2388,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             // The definition of a constant, and an option that is cleared.
             unless: Some(re(concat!(
                 r"(?:#\s*define|\bconst)\s+\w*(?:OP_NO_TLSv1_3|SSLVERSION_MAX_TLSv1_[012])\b",
-                r"|clear_options\b|\bCURL_SSLVERSION_MAX_TLSv1_[012]\s*[=:]",
+                r"|clear_options\b|\bCURL_SSLVERSION_MAX_TLSv1_[012]\s*[=:]|\bSSL_METHOD\s*\*\s*\w+_method\b",
             ))),
             scope: Scope::Any,
             redact: false,
@@ -2324,7 +2398,8 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             gate: Some(re(concat!(
                 r"NamedGroups|ECDH_CURVE|set1_|EC_CURVES|ecdh_curves|CurvePreferences|KeyExchanges|kex|Kex|KEX",
                 r"|openssl|curl|Protocols|protocols|MAX_VERSION|max_version|ssl_version|secureProtocol|tls-max",
-                r"|NO_TLSv1_3|PROTOCOL_TLSv1_2|SecurityProtocol|SSLVERSION_MAX|GODEBUG",
+                r"|NO_TLSv1_3|PROTOCOL_|SecurityProtocol|SslProtocol|SSLVERSION_MAX|GODEBUG",
+                r"|getInstance|tlsVersions|_method|context|versions|SSL_version|secure-protocol|setProperty",
             ))),
         },
         // In a configuration file, the same by the name of the setting: the
@@ -2348,7 +2423,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // `tls_version = TLSv1.2`, `tls-protocols "TLSv1.2"`, and
                 // `<SSLHostConfig protocols="TLSv1.2">`.
                 r#"|(?P<key>(?:[\w.\-]*(?:ssl|tls)[\w.\-]*protocols?|\btls[-_]versions?)["']?\s*[:=]"#,
-                r#"|\btls-protocols\s|<SSLHostConfig\b[^>\n]*?\bprotocols\s*=)\s*(?P<protocols>[^\n#]+))"#,
+                r#"|\btls-protocols\s|<SSLHostConfig\b[^>\n]*?\bprotocols\s*=|^\s*(?:enabled[-_]protocols|algorithm)["']?\s*:)\s*(?P<protocols>[^\n#]+))"#,
             )
             .replace("{max}", &version_setting("max"))
             .replace("{group}", CLASSICAL_GROUP)
@@ -2362,7 +2437,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(|c, _| leaves_tls13_out(c)),
-            gate: Some(re(r"(?i)max|ecdh|protocol|curve|groups|tls[-_]version")),
+            gate: Some(re(r"(?i)max|ecdh|protocol|curve|groups|tls[-_]version|tlsv1")),
         },
         // ------------------------------------------------------------ randomness
         LineRule {
@@ -4148,6 +4223,111 @@ mod tests {
                 "nonce := make([]byte, 12); rand.Read(nonce)",
                 "const id = crypto.randomUUID()",
                 "five = random.randint(1, 5)",
+            ],
+        );
+    }
+
+    #[test]
+    fn tls_settings_by_their_library() {
+        check(
+            "tls-legacy-version",
+            &[
+                // .NET and PowerShell.
+                "SslProtocols = SslProtocols.Tls | SslProtocols.Tls11 | SslProtocols.Tls12,",
+                "ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls;",
+                "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls -bor [Net.SecurityProtocolType]::Tls11",
+                r#"Invoke-RestMethod -Uri "https://depot.example.org/health" -SslProtocol Tls"#,
+                // OkHttp, Swift, Ruby, Node.js.
+                ".tlsVersions(TlsVersion.TLS_1_0, TlsVersion.TLS_1_1, TlsVersion.TLS_1_2)",
+                "configuration.tlsMinimumSupportedProtocolVersion = .TLSv10",
+                "configuration.tlsMinimumSupportedProtocol = .tlsProtocol1",
+                "sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv11)",
+                "http.min_version = OpenSSL::SSL::TLS1_VERSION",
+                r#"tls.createSecureContext({ secureProtocol: "TLSv1_method" });"#,
+                // OpenSSL, libcurl and Boost.Asio in C and C++.
+                "return SSL_CTX_new(SSLv3_client_method());",
+                "return SSL_CTX_new(TLSv1_1_client_method());",
+                "curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_0);",
+                "return ssl::context(ssl::context::tlsv1_client);",
+                // Elixir, and command lines.
+                r#":ssl.connect(host, 443, versions: [:tlsv1, :"tlsv1.1", :"tlsv1.2"])"#,
+                r#"curl --tlsv1.0 --tls-max 1.1 "https://depot.example.org/health""#,
+                "ENV NODE_OPTIONS=--tls-min-v1.0",
+                // A loop over the names is not a comparison.
+                r#"for name in ("TLSv1", "TLSv1.1"):"#,
+            ],
+            &[
+                // The current versions.
+                "SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,",
+                "configuration.tlsMinimumSupportedProtocolVersion = .TLSv13",
+                "http.min_version = OpenSSL::SSL::TLS1_2_VERSION",
+                r#":ssl.connect(host, 443, versions: [:"tlsv1.2", :"tlsv1.3"])"#,
+                r#"curl --tlsv1.3 "https://depot.example.org/health""#,
+                // A version that is compared sets nothing.
+                "if (negotiated == SslProtocols.Tls || negotiated == SslProtocols.Tls11)",
+                "version == TlsVersion.TLS_1_0 || version == TlsVersion.TLS_1_1 || version == TlsVersion.SSL_3_0",
+                r#"if (version === "TLSv1" || version === "TLSv1.1") {"#,
+                "if version in (ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1):",
+                // The old versions taken out, and a declaration.
+                "ctx.set_options(ssl::context::no_tlsv1 | ssl::context::no_tlsv1_1);",
+                "SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1",
+                "OPENSSL_EXPORT const SSL_METHOD *TLSv1_1_method(void);",
+            ],
+        );
+        check(
+            "tls-verification-disabled",
+            &[
+                "handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => true;",
+                "[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }",
+                r#"Invoke-WebRequest -Uri "https://depot.example.org/health" -SkipCertificateCheck"#,
+                "sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, _, complete in complete(true) }, .main)",
+                "return SecureSocket.connect(host, 443, onBadCertificate: (certificate) => true);",
+                "Faraday.new(url, ssl: { verify: false }).get",
+                ":ssl.connect(host, 443, verify: :verify_none)",
+                "ssl:connect(Host, 443, [{verify, verify_none}])",
+                "HTTPoison.get(url, [], hackney: [:insecure])",
+                "spring.mail.properties.mail.smtp.ssl.trust=*",
+                "spring.mail.properties.mail.smtp.ssl.checkserveridentity=false",
+            ],
+            &[
+                // The callback is decided on the next line.
+                "handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) =>",
+                "Faraday.new(url, ssl: { verify: true, min_version: :TLS1_2 }).get",
+                ":ssl.connect(host, 443, verify: :verify_peer, cacerts: :public_key.cacerts_get())",
+                "spring.mail.properties.mail.smtp.ssl.trust=mail.example.org",
+                // A `verify` that is not about TLS.
+                "form = Form.new(params, verify: false)",
+            ],
+        );
+        check(
+            "pqc-blocked-by-config",
+            &[
+                r#"return SSLContext.getInstance("TLSv1.2");"#,
+                ".tlsVersions(TlsVersion.TLS_1_0, TlsVersion.TLS_1_1, TlsVersion.TLS_1_2)",
+                r#"System.setProperty("jdk.tls.client.protocols", "TLSv1,TLSv1.1");"#,
+                "ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls;",
+                r#"Invoke-RestMethod -Uri "https://depot.example.org/health" -SslProtocol Tls12"#,
+                "return SSL_CTX_new(TLSv1_2_client_method());",
+                "return ssl::context(ssl::context::tlsv12);",
+                r#":ssl.connect(host, 443, versions: [:"tlsv1.1", :"tlsv1.2"])"#,
+                "IO::Socket::SSL->new(PeerHost => $host, SSL_version => 'TLSv1_2');",
+                r#"wget --secure-protocol=TLSv1_2 "https://depot.example.org/health""#,
+                "http.ssl_version = :TLSv1",
+                "return ssl.SSLContext(ssl.PROTOCOL_TLSv1)",
+            ],
+            &[
+                r#"return SSLContext.getInstance("TLS");"#,
+                r#"return SSLContext.getInstance("TLSv1.3");"#,
+                ".tlsVersions(TlsVersion.TLS_1_2, TlsVersion.TLS_1_3)",
+                r#"Invoke-RestMethod -Uri "https://depot.example.org/health" -SslProtocol Tls13"#,
+                "SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());",
+                "ssl::context ctx(ssl::context::tlsv13_client);",
+                r#":ssl.connect(host, 443, versions: [:"tlsv1.2", :"tlsv1.3"])"#,
+                // The old versions are taken out of the list.
+                "IO::Socket::SSL->new(PeerHost => $host, SSL_version => 'SSLv23:!SSLv3:!TLSv1:!TLSv1_1');",
+                // A list of versions of something else, and a declaration.
+                r#"%{versions: ["1.26", "1.27"]}"#,
+                "OPENSSL_EXPORT const SSL_METHOD *TLSv1_2_method(void);",
             ],
         );
     }

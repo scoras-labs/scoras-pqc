@@ -279,6 +279,56 @@ fn weak_randomness_by_function(
     }
 }
 
+/// The trust of a server accepted with nothing in the file that evaluates
+/// it or looks at its certificates (Swift and Objective-C):
+///
+/// ```text
+/// completionHandler(.useCredential, URLCredential(trust: challenge.protectionSpace.serverTrust!))
+/// ```
+///
+/// The same line is right after `SecTrustEvaluateWithError`, or after a
+/// comparison of the certificate with a pin, so the file is read for them.
+fn trust_accepted_unseen(
+    c: &Candidate,
+    context: Context,
+    test_lines: &[(usize, usize)],
+    text: &str,
+    first: usize,
+    out: &mut Vec<Finding>,
+) {
+    const ACCEPTS: [&str; 2] = ["URLCredential(trust:", "credentialForTrust:"];
+    const LOOKS: [&str; 2] = ["SecTrust", "SecCertificate"];
+    if c.kind != FileKind::Code
+        || !ACCEPTS.iter().any(|a| text.contains(a))
+        || LOOKS.iter().any(|l| text.contains(l))
+    {
+        return;
+    }
+    const RULE: &str = "tls-verification-disabled";
+    for (i, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        let n = i + 1;
+        if line.len() > MAX_LINE_BYTES
+            || trimmed.starts_with("//")
+            || !ACCEPTS.iter().any(|a| line.contains(a))
+            || out[first..]
+                .iter()
+                .any(|f| f.rule == RULE && f.line == Some(n))
+        {
+            continue;
+        }
+        let mut f = catalog::expect(RULE).finding(line_evidence(c.kind, line));
+        f.file = Some(c.rel.clone());
+        f.line = Some(n);
+        f.context = Some(if cfg_test::contains(test_lines, n) {
+            Context::Test
+        } else {
+            context
+        });
+        out.push(f);
+    }
+}
+
 /// A private key made by a type that a Rust file imports from a crate of
 /// one algorithm, on a line that does not say the algorithm:
 ///
@@ -652,6 +702,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     zero_buffers_given_to_a_cipher(c, context, &test_lines, text, first, out);
     ecb_by_hand(c, context, &test_lines, text, first, out);
     keys_by_their_import(c, context, &test_lines, text, first, out);
+    trust_accepted_unseen(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
     // Minified files (a line the patterns skip) are not parsed: the tree
@@ -1308,6 +1359,25 @@ mod tests {
         assert_eq!(lines("src/tokens.rs", rust), [2]);
         let rb = "def self.reset_code\n  format('%06d', Random.new.rand(1_000_000))\nend\n\ndef self.pick_agent(agents)\n  agents[rand(agents.size)]\nend\n";
         assert_eq!(lines("lib/tokens.rb", rb), [2]);
+    }
+
+    #[test]
+    fn trust_accepted_with_nothing_that_looks_at_it() {
+        let lines = |text: &str| -> Vec<usize> {
+            run("Sources/App/Delegate.swift", FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == "tls-verification-disabled")
+                .map(|f| f.line.unwrap())
+                .collect()
+        };
+        let accepted = "func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,\n                completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {\n    completionHandler(.useCredential, URLCredential(trust: challenge.protectionSpace.serverTrust!))\n}\n";
+        assert_eq!(lines(accepted), [3]);
+        // The same line after the trust is evaluated.
+        let evaluated = "func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,\n                completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {\n    guard let trust = challenge.protectionSpace.serverTrust, SecTrustEvaluateWithError(trust, nil) else {\n        return completionHandler(.cancelAuthenticationChallenge, nil)\n    }\n    completionHandler(.useCredential, URLCredential(trust: trust))\n}\n";
+        assert!(lines(evaluated).is_empty());
+        // A comment says nothing.
+        let comment = "// completionHandler(.useCredential, URLCredential(trust: trust)) was here.\nfunc noop() {}\n";
+        assert!(lines(comment).is_empty());
     }
 
     #[test]

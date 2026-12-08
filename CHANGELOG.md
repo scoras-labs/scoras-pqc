@@ -95,6 +95,54 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `tls-legacy-version`, `tls-verification-disabled` and
+  `pqc-blocked-by-config` missed the settings of TLS where a library names
+  them in its own way. A new project of the `calibration` set, `uplink`,
+  has TLS clients that keep the old versions of the protocol or turn the
+  verification of the server off, with the libraries of fifteen languages
+  and in the settings of a runtime and of a container, next to the same
+  clients with the current versions and the verification on, and to the
+  old versions in texts, comments and refusals; 52 of its 127 problems were
+  missed, and there were 2 false alarms. Now:
+  - `tls-legacy-version` knows the versions of .NET and PowerShell
+    (`SslProtocols.Tls`, `SecurityProtocolType.Ssl3`, `-SslProtocol Tls`),
+    of OkHttp (`TlsVersion.TLS_1_0`), of Swift
+    (`tlsMinimumSupportedProtocolVersion = .TLSv10`), of Ruby
+    (`OpenSSL::SSL::TLS1_VERSION`), of Erlang and Elixir
+    (`versions: [:tlsv1]`), the methods of OpenSSL that fix a version
+    (`TLSv1_1_client_method()`, `secureProtocol: "TLSv1_method"`), the
+    versions of libcurl and of Boost.Asio, and the options of curl and of
+    Node.js on a command line (`--tlsv1.0`, `--tls-max 1.1`,
+    `--tls-min-v1.0`);
+  - `tls-verification-disabled` knows a callback of .NET or PowerShell
+    that accepts every certificate
+    (`ServerCertificateCustomValidationCallback = (...) => true`,
+    `{ $true }`), `-SkipCertificateCheck`, a verify block of Swift that
+    completes with `true`, `onBadCertificate` of Dart, `ssl: { verify:
+    false }` of Ruby, `verify_none` and `hackney: [:insecure]` of Erlang
+    and Elixir, and the mail session of Java (`mail.smtp.ssl.trust=*`,
+    `checkserveridentity=false`);
+  - in Swift and Objective-C, the trust of a server that is accepted
+    (`URLCredential(trust:)`) is reported when nothing in the file
+    evaluates it or reads its certificates;
+  - `pqc-blocked-by-config` reports a context or a method of one version
+    below TLS 1.3 in Java, C, C++, Perl and on a command line
+    (`SSLContext.getInstance("TLSv1.2")`, `TLSv1_2_client_method()`,
+    `ssl::context::tlsv12`, `SSL_version => 'TLSv1_2'`,
+    `wget --secure-protocol=TLSv1_2`), and a list of versions with no
+    TLS 1.3 in OkHttp, Erlang and Elixir, PowerShell and a system property
+    of Java set in code; a version that a list takes out
+    (`'SSLv23:!SSLv3:!TLSv1'`) no longer counts as enabled;
+  - a version that a line compares with another value
+    (`if (negotiated == SslProtocols.Tls)`, `version === "TLSv1"`,
+    `if version in (...)`) is no longer reported by `tls-legacy-version`:
+    a comparison sets nothing;
+  - `curl --tlsv1.0` is no longer taken for an option that removes the
+    version.
+
+  `tls-legacy-version` now has a gate of plain words. `uplink`: 127 of 127
+  found, no false alarm. On the `holdout` set, which no correction was
+  written against, `tls-legacy-version` went from 13 to 14 of 17.
 - `rsa`, `ecdh-dh` and `ecdsa-eddsa-dsa` missed the classic public-key
   algorithms where a library names them in its own way. A new project of
   the `calibration` set, `courier`, makes key pairs, agrees on keys, signs

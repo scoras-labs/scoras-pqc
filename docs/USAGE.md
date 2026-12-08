@@ -829,7 +829,8 @@ say the same two things. The finding is on the line of the setting.
 | The key exchange methods of SSH | `KeyExchanges: []string{"curve25519-sha256"}`, `kex_algs=["curve25519-sha256"]`, a list of methods given to a name with `kex` in it |
 | The highest version of TLS | `MaxVersion: tls.VersionTLS12`, `ctx.maximum_version = ssl.TLSVersion.TLSv1_2`, `ssl_maximum_version=`, `SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION)`, `tls.DEFAULT_MAX_VERSION = 'TLSv1.2'`, `maxVersion: 'TLSv1.2'`, `ctx.max_version = OpenSSL::SSL::TLS1_2_VERSION`, `CURL_SSLVERSION_MAX_TLSv1_2` |
 | A list of protocols with no TLS 1.3 | `setEnabledProtocols(new String[] {"TLSv1.2"})`, `setProtocols(...)`, `-Djdk.tls.client.protocols=TLSv1.2`, `-Dhttps.protocols=TLSv1.2`, `SslProtocols = SslProtocols.Tls12`, `SecurityProtocol = SecurityProtocolType.Tls12` |
-| One version only | `ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)`, `secureProtocol: 'TLSv1_2_method'`, `ctx.ssl_version = :TLSv1_2` |
+| One version only | `ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)`, `secureProtocol: 'TLSv1_2_method'`, `ctx.ssl_version = :TLSv1_2`, `SSLContext.getInstance("TLSv1.2")`, `SSL_CTX_new(TLSv1_2_client_method())`, `ssl::context::tlsv12`, `SSL_version => 'TLSv1_2'`, `wget --secure-protocol=TLSv1_2`, and the same with an older version |
+| A list of versions with no TLS 1.3, in other libraries | `.tlsVersions(TlsVersion.TLS_1_2)`, `versions: [:"tlsv1.2"]`, `System.setProperty("jdk.tls.client.protocols", "TLSv1.2")`, `-SslProtocol Tls12` |
 | TLS 1.3 turned off | `SSL_CTX_set_options(ctx, SSL_OP_NO_TLSv1_3)`, `ctx.options \|= ssl.OP_NO_TLSv1_3`, `secureOptions: constants.SSL_OP_NO_TLSv1_3` |
 | Command lines | `openssl s_server -groups P-256`, `-curves`, `-no_tls1_3`; `curl --curves prime256v1`, `curl --tls-max 1.2`; `node --tls-max-v1.2`; `ssh -o KexAlgorithms=curve25519-sha256` |
 | The hybrid group turned off for the Go runtime | `GODEBUG=tlsmlkem=0`, `tlskyber=0` |
@@ -858,6 +859,45 @@ Go's `CurvePreferences: []tls.CurveID{` and `KeyExchanges: []string{`, and
 a block list in YAML (`curvePreferences:` or `ecdh_curves:` with one
 `- name` on each of the next lines). Infrastructure described in a
 programming language is not read.
+
+### TLS versions and verification by their library
+
+`tls-legacy-version` reports SSL 3, TLS 1.0 and TLS 1.1 where they are
+enabled, and `tls-verification-disabled` reports a client that does not
+verify the server. Besides the names of the versions (`TLSv1`, `SSLv3`) and
+the settings of Python, Go, Java, Node.js and OpenSSL, they know:
+
+| Library | `tls-legacy-version` | `tls-verification-disabled` |
+| --- | --- | --- |
+| .NET, PowerShell | `SslProtocols.Tls`, `SslProtocols.Tls11`, `SecurityProtocolType.Ssl3`, `[Net.SecurityProtocolType]::Tls`, `-SslProtocol Tls` | `ServerCertificateCustomValidationCallback = (...) => true`, `ServerCertificateValidationCallback = { $true }`, `-SkipCertificateCheck` |
+| OkHttp | `TlsVersion.TLS_1_0`, `TlsVersion.TLS_1_1`, `TlsVersion.SSL_3_0` | |
+| Swift | `tlsMinimumSupportedProtocolVersion = .TLSv10`, `tlsMinimumSupportedProtocol = .tlsProtocol1`, `sec_protocol_options_set_min_tls_protocol_version(..., .TLSv11)` | a verify block that completes with `true`; `URLCredential(trust:)` in a file where nothing evaluates the trust |
+| Ruby | `OpenSSL::SSL::TLS1_VERSION`, `min_version: :TLS1_1` | `ssl: { verify: false }` |
+| Erlang, Elixir | `versions: [:tlsv1, :"tlsv1.1"]` | `verify: :verify_none`, `{verify, verify_none}`, `hackney: [:insecure]` |
+| Dart | | `onBadCertificate: (certificate) => true` |
+| OpenSSL, libcurl, Boost.Asio | `TLSv1_1_client_method()`, `SSLv3_method()`, `secureProtocol: "TLSv1_method"`, `CURL_SSLVERSION_TLSv1_0`, `CURL_SSLVERSION_MAX_TLSv1_1`, `ssl::context::tlsv1_client`, `ssl::context::sslv3` | |
+| The mail session of Java | | `mail.smtp.ssl.trust=*`, `mail.smtp.ssl.checkserveridentity=false` |
+| Command lines | `curl --tlsv1.0`, `curl --tls-max 1.1`, `node --tls-min-v1.0` | |
+
+A line that enables only versions below TLS 1.3 is reported by
+`pqc-blocked-by-config` too: the hybrid groups exist in TLS 1.3 only.
+
+Not reported:
+
+- a version that the line compares with another value, which sets nothing:
+  `if (negotiated == SslProtocols.Tls)`, `version === "TLSv1"`,
+  `if version in (ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1):`. A loop
+  over the names (`for name in ("TLSv1", "TLSv1.1"):`) is not a comparison;
+- the old versions taken out: `SSL_OP_NO_TLSv1`, `ssl::context::no_tlsv1`,
+  `SSLProtocol all -TLSv1`, `'SSLv23:!SSLv3:!TLSv1'`;
+- the declaration of a method in the library that has it
+  (`const SSL_METHOD *TLSv1_method(void);`);
+- `URLCredential(trust:)` in a file that calls `SecTrustEvaluateWithError`
+  or reads the certificates of the trust: the trust is looked at before it
+  is accepted. Only the file is read, so a check in another file is not
+  seen;
+- a callback whose answer is on another line, and a callback that compares
+  the certificate with a pin.
 
 ### Keys written in the source
 

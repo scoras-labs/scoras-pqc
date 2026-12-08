@@ -39,6 +39,7 @@ files a project would have.
 | `media-library` | A library of media files: MD5 and SHA-1 as checksums, ETags, keys of a cache, names of stored objects, shards and identifiers, next to the same hashes over passwords, tokens, codes and signatures, in eleven languages |
 | `help-desk` | A help desk: session tokens, reset codes and invitation codes from the general-purpose generator of each language, next to the secure one and to the same generator where nothing is secret; the notes of a ticket encrypted block by block, next to an authenticated mode, in twelve languages |
 | `courier` | A courier of sealed messages: key pairs, key agreement, signatures and public-key encryption with the classic algorithms, written with the libraries of thirteen languages, next to the post-quantum algorithms, to HMACs and symmetric boxes, and to the names of the algorithms in texts, comments and refusals |
+| `uplink` | An uplink between depots and a gateway: TLS clients that keep the old versions of the protocol or turn the verification of the server off, written with the libraries of fifteen languages and in the settings of a runtime and of a container, next to the same clients with the current versions and the verification on, and to the old versions in texts, comments and refusals |
 
 `calibration` is the set that detection may be adjusted against: when the
 scanner is wrong about one of its lines, the rule can be corrected. Its score

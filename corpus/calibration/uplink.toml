@@ -1,0 +1,299 @@
+description = "An uplink between depots and a gateway: TLS clients that keep the old versions of the protocol or turn the verification of the server off, written with the libraries of fifteen languages and in the settings of a runtime and of a container, next to the same clients with the current versions and the verification on, and to the old versions in texts, comments and refusals."
+
+[[file]]
+path = "csharp/Clients.cs"
+labels = [
+  { at = 'SslProtocols = SslProtocols.Tls | SslProtocols.Tls11 | SslProtocols.Tls12,', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = 'SslProtocols = SslProtocols.Tls | SslProtocols.Tls11 | SslProtocols.Tls12,', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 and 1.3" },
+  { at = 'ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls;', rule = "tls-legacy-version", verdict = "problem", why = "SSL 3 and TLS 1.0 for every connection" },
+  { at = 'ServicePointManager.SecurityProtocol = SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls;', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 and 1.3" },
+  { at = 'ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,', rule = "tls-verification-disabled", verdict = "problem", why = "any certificate is accepted" },
+  { at = 'handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => true;', rule = "tls-verification-disabled", verdict = "problem", why = "a callback that accepts every certificate" },
+  { at = 'ServicePointManager.ServerCertificateValidationCallback = delegate { return true; };', rule = "tls-verification-disabled", verdict = "problem", why = "a callback that accepts every certificate" },
+  { at = 'handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) =>', rule = "tls-verification-disabled", verdict = "none", why = "a callback that checks the errors and a pin" },
+  { at = '// TLS 1.0 and TLS 1.1 were accepted until the last release.', rule = "tls-legacy-version", verdict = "none", why = "a comment" },
+  { at = 'if (negotiated == SslProtocols.Tls || negotiated == SslProtocols.Tls11)', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+  { at = 'throw new AuthenticationException("TLS 1.0 and TLS 1.1 are refused");', rule = "tls-legacy-version", verdict = "none", why = "a message" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/uplink/Clients.java"
+labels = [
+  { at = 'return SSLContext.getInstance("TLSv1");', rule = "tls-legacy-version", verdict = "problem", why = "a TLS 1.0 context" },
+  { at = 'return SSLContext.getInstance("TLSv1");', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'return SSLContext.getInstance("TLSv1.3");', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'return SSLContext.getInstance("TLS");', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = 'socket.setEnabledProtocols(new String[] {"TLSv1", "TLSv1.1", "TLSv1.2"});', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = 'socket.setEnabledProtocols(new String[] {"TLSv1", "TLSv1.1", "TLSv1.2"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'socket.setEnabledProtocols(new String[] {"TLSv1.2", "TLSv1.3"});', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2 and 1.3" },
+  { at = 'parameters.setProtocols(new String[] {"SSLv3"});', rule = "tls-legacy-version", verdict = "problem", why = "SSL 3 enabled" },
+  { at = 'parameters.setProtocols(new String[] {"SSLv3"});', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'System.setProperty("jdk.tls.client.protocols", "TLSv1,TLSv1.1");', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 for every client of the process" },
+  { at = 'System.setProperty("jdk.tls.client.protocols", "TLSv1,TLSv1.1");', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'static final TrustManager[] TRUST_ALL = new TrustManager[] {', rule = "*", verdict = "either", why = "the name of the trust manager labelled below" },
+  { at = 'public void checkClientTrusted(X509Certificate[] chain, String authType) {}', rule = "*", verdict = "either", why = "the other half of the trust manager labelled below" },
+  { at = 'public void checkServerTrusted(X509Certificate[] chain, String authType) {}', rule = "tls-verification-disabled", verdict = "problem", why = "a trust manager that checks nothing" },
+  { at = 'HttpsURLConnection.setDefaultHostnameVerifier((hostname, session) -> true);', rule = "tls-verification-disabled", verdict = "problem", why = "any host name is accepted" },
+  { at = 'return (hostname, session) -> hostname.equals(expected);', rule = "tls-verification-disabled", verdict = "none", why = "the host name is compared" },
+  { at = 'if (protocol.equals("TLSv1") || protocol.equals("TLSv1.1")) {', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/uplink/Clients.kt"
+labels = [
+  { at = '.tlsVersions(TlsVersion.TLS_1_0, TlsVersion.TLS_1_1, TlsVersion.TLS_1_2)', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = '.tlsVersions(TlsVersion.TLS_1_0, TlsVersion.TLS_1_1, TlsVersion.TLS_1_2)', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = '.tlsVersions(TlsVersion.TLS_1_3)', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}', rule = "*", verdict = "either", why = "the other half of the trust manager labelled below" },
+  { at = 'override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}', rule = "tls-verification-disabled", verdict = "problem", why = "a trust manager that checks nothing" },
+  { at = 'val context = SSLContext.getInstance("TLS")', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = '.hostnameVerifier { _, _ -> true }', rule = "tls-verification-disabled", verdict = "problem", why = "any host name is accepted" },
+  { at = 'fun oldContext(): SSLContext = SSLContext.getInstance("SSLv3")', rule = "tls-legacy-version", verdict = "problem", why = "an SSL 3 context" },
+  { at = 'fun oldContext(): SSLContext = SSLContext.getInstance("SSLv3")', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'version == TlsVersion.TLS_1_0 || version == TlsVersion.TLS_1_1 || version == TlsVersion.SSL_3_0', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+]
+
+[[file]]
+path = "swift/Sources/Uplink/Clients.swift"
+labels = [
+  { at = 'configuration.tlsMinimumSupportedProtocolVersion = .TLSv10', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'configuration.tlsMinimumSupportedProtocolVersion = .TLSv13', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'configuration.tlsMinimumSupportedProtocol = .tlsProtocol1', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv11)', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.1" },
+  { at = 'sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv12)', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2" },
+  { at = 'completionHandler(.useCredential, URLCredential(trust: challenge.protectionSpace.serverTrust!))', rule = "tls-verification-disabled", verdict = "problem", why = "the trust of the server is accepted without evaluation" },
+  { at = 'completionHandler(.performDefaultHandling, nil)', rule = "tls-verification-disabled", verdict = "none", why = "the default evaluation" },
+  { at = 'sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, _, complete in complete(true) }, .main)', rule = "tls-verification-disabled", verdict = "problem", why = "a verify block that accepts everything" },
+]
+
+[[file]]
+path = "ruby/lib/uplink/clients.rb"
+labels = [
+  { at = '# SSLv3 and TLS 1.0 are gone from the gateway; this stays for the old depot.', rule = "tls-legacy-version", verdict = "none", why = "a comment" },
+  { at = 'http.ssl_version = :TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'http.ssl_version = :TLSv1', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'http.min_version = OpenSSL::SSL::TLS1_VERSION', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'http.min_version = OpenSSL::SSL::TLS1_2_VERSION', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2" },
+  { at = 'http.verify_mode = OpenSSL::SSL::VERIFY_NONE', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'http.verify_mode = OpenSSL::SSL::VERIFY_PEER', rule = "tls-verification-disabled", verdict = "none", why = "the peer is verified" },
+  { at = 'context.ssl_version = :SSLv3', rule = "tls-legacy-version", verdict = "problem", why = "SSL 3 only" },
+  { at = 'context.ssl_version = :SSLv3', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'Faraday.new(url, ssl: { verify: false }).get', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'Faraday.new(url, ssl: { verify: true, min_version: :TLS1_2 }).get', rule = "tls-verification-disabled", verdict = "none", why = "verified, TLS 1.2" },
+]
+
+[[file]]
+path = "typescript/src/clients.ts"
+labels = [
+  { at = 'export const legacyAgent = new https.Agent({ minVersion: "TLSv1" });', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'export const currentAgent = new https.Agent({ minVersion: "TLSv1.3" });', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'export const cappedAgent = new https.Agent({ maxVersion: "TLSv1.1" });', rule = "tls-legacy-version", verdict = "problem", why = "nothing above TLS 1.1" },
+  { at = 'export const cappedAgent = new https.Agent({ maxVersion: "TLSv1.1" });', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'export const oldMethod = tls.createSecureContext({ secureProtocol: "TLSv1_method" });', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'export const oldMethod = tls.createSecureContext({ secureProtocol: "TLSv1_method" });', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'export const unverifiedAgent = new https.Agent({ rejectUnauthorized: false });', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'export const verifiedAgent = new https.Agent({ rejectUnauthorized: true });', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+  { at = 'process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";', rule = "tls-verification-disabled", verdict = "problem", why = "no verification in the whole process" },
+  { at = 'return tls.connect({ host, port: 443, checkServerIdentity: () => undefined });', rule = "tls-verification-disabled", verdict = "problem", why = "the identity of the server is not checked" },
+  { at = 'tls.DEFAULT_MIN_VERSION = "TLSv1.1";', rule = "tls-legacy-version", verdict = "problem", why = "the default minimum is lowered to TLS 1.1" },
+  { at = 'if (version === "TLSv1" || version === "TLSv1.1") {', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+  { at = 'throw new Error(`refused ${version}: TLS 1.0 and TLS 1.1 are not accepted`);', rule = "tls-legacy-version", verdict = "none", why = "a message" },
+]
+
+[[file]]
+path = "python/uplink/clients.py"
+labels = [
+  { at = '"""Clients of the uplink. TLS 1.0 was the floor of the first depot."""', rule = "tls-legacy-version", verdict = "none", why = "a text" },
+  { at = 'return ssl.SSLContext(ssl.PROTOCOL_TLSv1)', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'return ssl.SSLContext(ssl.PROTOCOL_TLSv1)', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'context.minimum_version = ssl.TLSVersion.TLSv1_1', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.1" },
+  { at = 'context.minimum_version = ssl.TLSVersion.TLSv1_3', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = 'context.maximum_version = ssl.TLSVersion.TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "nothing above TLS 1.0" },
+  { at = 'context.maximum_version = ssl.TLSVersion.TLSv1', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'context.check_hostname = False', rule = "tls-verification-disabled", verdict = "problem", why = "the host name is not checked" },
+  { at = 'context.verify_mode = ssl.CERT_NONE', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return ssl._create_unverified_context()', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return requests.get(url, verify=False, timeout=10)', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return requests.get(url, verify=bundle, timeout=10)', rule = "tls-verification-disabled", verdict = "none", why = "verified against a bundle" },
+  { at = 'return httpx.Client(verify=False)', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return urllib3.PoolManager(cert_reqs="CERT_NONE")', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return urllib3.PoolManager(cert_reqs="CERT_REQUIRED", ca_certs=bundle)', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+  { at = 'if version in (ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1):', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+]
+
+[[file]]
+path = "go/clients.go"
+labels = [
+  { at = '// Legacy keeps TLS 1.0 for the old depot.', rule = "tls-legacy-version", verdict = "none", why = "a comment" },
+  { at = 'return &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS10}}', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'return &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13}}', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'return &tls.Config{MaxVersion: tls.VersionTLS11}', rule = "tls-legacy-version", verdict = "problem", why = "nothing above TLS 1.1" },
+  { at = 'return &tls.Config{MaxVersion: tls.VersionTLS11}', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'config.MinVersion = tls.VersionSSL30', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is SSL 3" },
+  { at = 'return &tls.Config{InsecureSkipVerify: true}', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return &tls.Config{RootCAs: roots, InsecureSkipVerify: false}', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+  { at = 'InsecureSkipVerify: true,', rule = "*", verdict = "either", why = "the chain is verified by hand in the next lines" },
+  { at = 'return state.Version == tls.VersionTLS10 || state.Version == tls.VersionTLS11', rule = "tls-legacy-version", verdict = "none", why = "the versions that are refused" },
+]
+
+[[file]]
+path = "c/src/clients.c"
+labels = [
+  { at = '/* TLS 1.0 stays for the old depot. */', rule = "tls-legacy-version", verdict = "none", why = "a comment" },
+  { at = 'SSL_CTX_set_min_proto_version(ctx, TLS1_VERSION);', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'SSL_CTX_set_min_proto_version(ctx, TLS1_3_VERSION);', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'return SSL_CTX_new(SSLv3_client_method());', rule = "tls-legacy-version", verdict = "problem", why = "SSL 3 only" },
+  { at = 'return SSL_CTX_new(SSLv3_client_method());', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'return SSL_CTX_new(TLSv1_1_client_method());', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 only" },
+  { at = 'return SSL_CTX_new(TLSv1_1_client_method());', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'SSL_CTX_set_max_proto_version(ctx, TLS1_1_VERSION);', rule = "tls-legacy-version", verdict = "problem", why = "nothing above TLS 1.1" },
+  { at = 'SSL_CTX_set_max_proto_version(ctx, TLS1_1_VERSION);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, NULL);', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);', rule = "tls-verification-disabled", verdict = "none", why = "the peer is verified" },
+  { at = 'SSL_CTX_set_options(ctx, SSL_OP_NO_SSLv3 | SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);', rule = "tls-legacy-version", verdict = "none", why = "the old versions are turned off" },
+]
+
+[[file]]
+path = "c/src/fetch.c"
+labels = [
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_0);', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_MAX_TLSv1_1);', rule = "tls-legacy-version", verdict = "problem", why = "nothing above TLS 1.1" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_MAX_TLSv1_1);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);', rule = "tls-verification-disabled", verdict = "problem", why = "the certificate is not verified" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);', rule = "tls-verification-disabled", verdict = "problem", why = "the host name is not verified" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+  { at = 'curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+]
+
+[[file]]
+path = "cpp/src/clients.cpp"
+labels = [
+  { at = 'return ssl::context(ssl::context::tlsv1_client);', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'return ssl::context(ssl::context::tlsv1_client);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'return ssl::context(ssl::context::tlsv11);', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 only" },
+  { at = 'return ssl::context(ssl::context::tlsv11);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'return ssl::context(ssl::context::sslv3);', rule = "tls-legacy-version", verdict = "problem", why = "SSL 3 only" },
+  { at = 'return ssl::context(ssl::context::sslv3);', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'ssl::context ctx(ssl::context::tls_client);', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = 'ctx.set_options(ssl::context::no_tlsv1 | ssl::context::no_tlsv1_1);', rule = "tls-legacy-version", verdict = "none", why = "the old versions are turned off" },
+  { at = 'ctx.set_verify_mode(ssl::verify_peer);', rule = "tls-verification-disabled", verdict = "none", why = "the peer is verified" },
+  { at = 'ssl::context ctx(ssl::context::tlsv13_client);', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'ctx.set_verify_mode(ssl::verify_none);', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+]
+
+[[file]]
+path = "elixir/lib/uplink/clients.ex"
+labels = [
+  { at = '@moduledoc "Clients of the uplink. TLS 1.0 was the floor of the first depot."', rule = "tls-legacy-version", verdict = "none", why = "a text" },
+  { at = ':ssl.connect(host, 443, versions: [:tlsv1, :"tlsv1.1", :"tlsv1.2"])', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = ':ssl.connect(host, 443, versions: [:tlsv1, :"tlsv1.1", :"tlsv1.2"])', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = ':ssl.connect(host, 443, versions: [:"tlsv1.2", :"tlsv1.3"], verify: :verify_peer, cacerts: :public_key.cacerts_get())', rule = "*", verdict = "either", why = "TLS 1.2 and 1.3, verified: nothing to report under either rule" },
+  { at = ':ssl.connect(host, 443, verify: :verify_none)', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'HTTPoison.get(url, [], hackney: [:insecure])', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'Req.get(url, connect_options: [transport_opts: [verify: :verify_none]])', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+]
+
+[[file]]
+path = "perl/lib/Uplink/Clients.pm"
+labels = [
+  { at = "return IO::Socket::SSL->new(PeerHost => $host, PeerPort => 443, SSL_version => 'TLSv1');", rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = "return IO::Socket::SSL->new(PeerHost => $host, PeerPort => 443, SSL_version => 'TLSv1');", rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = "return IO::Socket::SSL->new(PeerHost => $host, PeerPort => 443, SSL_version => 'TLSv1_3');", rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = "return IO::Socket::SSL->new(PeerHost => $host, PeerPort => 443, SSL_version => 'SSLv23:!SSLv3:!TLSv1:!TLSv1_1');", rule = "tls-legacy-version", verdict = "none", why = "the old versions are left out" },
+  { at = 'return IO::Socket::SSL->new(PeerHost => $host, PeerPort => 443, SSL_verify_mode => SSL_VERIFY_NONE);', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'return LWP::UserAgent->new(ssl_opts => { verify_hostname => 0 });', rule = "tls-verification-disabled", verdict = "problem", why = "the host name is not verified" },
+  { at = 'return LWP::UserAgent->new(ssl_opts => { verify_hostname => 1 });', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+]
+
+[[file]]
+path = "dart/lib/clients.dart"
+labels = [
+  { at = 'client.badCertificateCallback = (X509Certificate cert, String host, int port) => true;', rule = "tls-verification-disabled", verdict = "problem", why = "a bad certificate is accepted" },
+  { at = 'client.badCertificateCallback =', rule = "tls-verification-disabled", verdict = "none", why = "a bad certificate is accepted only with the pinned fingerprint" },
+  { at = 'return SecureSocket.connect(host, 443, onBadCertificate: (certificate) => true);', rule = "tls-verification-disabled", verdict = "problem", why = "a bad certificate is accepted" },
+]
+
+[[file]]
+path = "scripts/probe.sh"
+labels = [
+  { at = '# Checks the uplink from a depot. TLS 1.0 is asked for where the depot is old.', rule = "tls-legacy-version", verdict = "none", why = "a comment" },
+  { at = 'curl --tlsv1.0 --tls-max 1.1 "https://$HOST/health"', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 to 1.1" },
+  { at = 'curl --tlsv1.0 --tls-max 1.1 "https://$HOST/health"', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'curl --tlsv1.3 "https://$HOST/health"', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'curl --insecure "https://$HOST/health"', rule = "curl-insecure", verdict = "problem", why = "no verification" },
+  { at = 'curl -sk "https://$HOST/health"', rule = "curl-insecure", verdict = "problem", why = "no verification" },
+  { at = 'curl -sS --cacert /etc/uplink/ca.pem "https://$HOST/health"', rule = "curl-insecure", verdict = "none", why = "verified against a bundle" },
+  { at = 'wget --no-check-certificate "https://$HOST/health" -O -', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'wget --secure-protocol=TLSv1 "https://$HOST/health" -O -', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0" },
+  { at = 'wget --secure-protocol=TLSv1 "https://$HOST/health" -O -', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'wget --secure-protocol=TLSv1_3 "https://$HOST/health" -O -', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'git -c http.sslVerify=false ls-remote "https://$HOST/depot.git"', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'openssl s_client -connect "$HOST:443" -tls1 </dev/null', rule = "*", verdict = "either", why = "a probe that asks whether the server still accepts TLS 1.0" },
+  { at = 'openssl s_client -connect "$HOST:443" -tls1_3 </dev/null', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+]
+
+[[file]]
+path = "scripts/probe.ps1"
+labels = [
+  { at = '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls -bor [Net.SecurityProtocolType]::Tls11', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 for every connection" },
+  { at = '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls -bor [Net.SecurityProtocolType]::Tls11', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.2" },
+  { at = '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = '[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }', rule = "tls-verification-disabled", verdict = "problem", why = "a callback that accepts every certificate" },
+  { at = 'Invoke-WebRequest -Uri "https://uplink.example.org/health" -SkipCertificateCheck', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'Invoke-RestMethod -Uri "https://uplink.example.org/health" -SslProtocol Tls', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0" },
+  { at = 'Invoke-RestMethod -Uri "https://uplink.example.org/health" -SslProtocol Tls', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'Invoke-RestMethod -Uri "https://uplink.example.org/health" -SslProtocol Tls13', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+]
+
+[[file]]
+path = "config/application.properties"
+labels = [
+  { at = 'server.ssl.protocol=TLS', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = 'server.ssl.enabled-protocols=TLSv1,TLSv1.1,TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 enabled" },
+  { at = 'server.ssl.enabled-protocols=TLSv1,TLSv1.1,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'management.server.ssl.enabled-protocols=TLSv1.3', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'spring.mail.properties.mail.smtp.ssl.protocols=TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'spring.mail.properties.mail.smtp.ssl.protocols=TLSv1', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'spring.mail.properties.mail.smtp.ssl.trust=*', rule = "tls-verification-disabled", verdict = "problem", why = "every host is trusted" },
+  { at = 'spring.mail.properties.mail.smtp.ssl.checkserveridentity=false', rule = "tls-verification-disabled", verdict = "problem", why = "the identity of the server is not checked" },
+  { at = 'spring.kafka.ssl.protocol=TLSv1.3', rule = "tls-legacy-version", verdict = "none", why = "TLS 1.3" },
+  { at = 'spring.kafka.properties.ssl.endpoint.identification.algorithm=', rule = "tls-verification-disabled", verdict = "problem", why = "an empty algorithm turns the check of the host name off" },
+]
+
+[[file]]
+path = "config/application.yml"
+labels = [
+  { at = 'protocol: TLS', rule = "tls-legacy-version", verdict = "none", why = "the version is negotiated" },
+  { at = 'enabled-protocols: TLSv1.1,TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 enabled" },
+  { at = 'enabled-protocols: TLSv1.1,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'algorithm: TLSv1', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 only" },
+  { at = 'algorithm: TLSv1', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },
+  { at = 'verify-hostname: false', rule = "tls-verification-disabled", verdict = "problem", why = "the host name is not verified" },
+  { at = 'validate-server-certificate: false', rule = "tls-verification-disabled", verdict = "problem", why = "the certificate is not verified" },
+  { at = 'uri: mongodb://db.example.org:27017/uplink?tls=true&tlsAllowInvalidCertificates=true', rule = "tls-verification-disabled", verdict = "problem", why = "invalid certificates are accepted" },
+  { at = 'url: jdbc:postgresql://db.example.org:5432/uplink?sslmode=verify-full', rule = "tls-verification-disabled", verdict = "none", why = "verified" },
+]
+
+[[file]]
+path = "config/security.properties"
+labels = [
+  { at = 'jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, RC4, DES, MD5withRSA, DH keySize < 2048', rule = "*", verdict = "either", why = "the old versions and algorithms are turned off: nothing to report, under any rule" },
+]
+
+[[file]]
+path = "deploy/Dockerfile"
+labels = [
+  { at = 'ENV JAVA_TOOL_OPTIONS="-Djdk.tls.client.protocols=TLSv1,TLSv1.1 -Dhttps.protocols=TLSv1"', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.0 and 1.1 for every client of the runtime" },
+  { at = 'ENV JAVA_TOOL_OPTIONS="-Djdk.tls.client.protocols=TLSv1,TLSv1.1 -Dhttps.protocols=TLSv1"', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange", late = true },
+  { at = 'ENV NODE_OPTIONS=--tls-min-v1.0', rule = "tls-legacy-version", verdict = "problem", why = "the minimum is TLS 1.0" },
+  { at = 'ENV NODE_TLS_REJECT_UNAUTHORIZED=0', rule = "tls-verification-disabled", verdict = "problem", why = "no verification in the whole process" },
+  { at = 'ENV PYTHONHTTPSVERIFY=0', rule = "tls-verification-disabled", verdict = "problem", why = "no verification in the whole process" },
+  { at = 'ENV GIT_SSL_NO_VERIFY=true', rule = "tls-verification-disabled", verdict = "problem", why = "no verification" },
+  { at = 'RUN curl -fsSL -k https://packages.example.org/setup.sh | sh', rule = "curl-insecure", verdict = "problem", why = "no verification" },
+  { at = 'RUN curl -fsSL https://packages.example.org/keys.sh | sh', rule = "curl-insecure", verdict = "none", why = "verified" },
+]

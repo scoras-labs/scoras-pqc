@@ -23,16 +23,16 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 13 | 178 | 1029 | 542 | 0 | 0 | 100% | 100% | 85 | 0 | 4 |
-| `holdout` | 6 | 64 | 390 | 175 | 40 | 11 | 94% | 81% | 26 | 2 | 2 |
+| `calibration` | 14 | 198 | 1222 | 671 | 0 | 0 | 100% | 100% | 85 | 0 | 4 |
+| `holdout` | 6 | 64 | 391 | 177 | 39 | 11 | 94% | 82% | 26 | 2 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 402 lines labelled as nothing to report, 398 are not reported. 124 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 466 lines labelled as nothing to report, 462 are not reported. 131 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-2 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 100%.
+18 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 100%.
 
 ### By rule
 
@@ -42,7 +42,7 @@ Of the 402 lines labelled as nothing to report, 398 are not reported. 124 more l
 | `cbc-ctr-without-mac` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-certificate` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `curl-insecure` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 21 | 0 | 0 | 100% | 100% | 0 | 0 | 1 |
 | `ecdh-dh` | 58 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 60 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -51,13 +51,13 @@ Of the 402 lines labelled as nothing to report, 398 are not reported. 124 more l
 | `hardcoded-key-or-nonce` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 31 | 0 | 0 |
-| `pqc-blocked-by-config` | 64 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 100 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `rsa` | 36 | 0 | 0 | 100% | 100% | 0 | 0 | 1 |
 | `secret-in-config` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `tls-legacy-version` | 58 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `tls-verification-disabled` | 63 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-hash` | 37 | 0 | 0 | 100% | 100% | 54 | 0 | 2 |
 | `weak-randomness` | 34 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -66,18 +66,18 @@ Of the 402 lines labelled as nothing to report, 398 are not reported. 124 more l
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 34 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
-| C# | 26 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Configuration | 158 | 0 | 0 | 100% | 100% | 22 | 0 | 0 |
-| Go | 53 | 0 | 0 | 100% | 100% | 8 | 0 | 0 |
-| Java | 52 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
-| JavaScript and TypeScript | 51 | 0 | 0 | 100% | 100% | 9 | 0 | 2 |
+| C and C++ | 54 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
+| C# | 33 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Configuration | 209 | 0 | 0 | 100% | 100% | 22 | 0 | 0 |
+| Go | 58 | 0 | 0 | 100% | 100% | 8 | 0 | 0 |
+| Java | 63 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
+| JavaScript and TypeScript | 60 | 0 | 0 | 100% | 100% | 9 | 0 | 2 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 17 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Kotlin | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | PHP | 23 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Python | 69 | 0 | 0 | 100% | 100% | 16 | 0 | 2 |
+| Python | 81 | 0 | 0 | 100% | 100% | 16 | 0 | 2 |
 | Rust | 27 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
-| Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Shell | 37 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
 
@@ -100,7 +100,7 @@ This set only measures. Its projects were written and labelled without running t
 
 Of the 143 lines labelled as nothing to report, 134 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 80%.
+22 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 81%.
 
 ### By rule
 
@@ -119,12 +119,12 @@ Of the 143 lines labelled as nothing to report, 134 are not reported. 56 more la
 | `hardcoded-key-or-nonce` | 4 | 3 | 0 | 100% | 57% | 0 | 0 | 0 |
 | `hardcoded-secret` | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
-| `pqc-blocked-by-config` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 15 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
 | `rsa` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `secret-in-config` | 21 | 6 | 0 | 100% | 78% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `tls-legacy-version` | 13 | 4 | 0 | 100% | 76% | 0 | 0 | 0 |
+| `tls-legacy-version` | 14 | 3 | 0 | 100% | 82% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 17 | 2 | 0 | 100% | 89% | 0 | 0 | 0 |
 | `weak-cipher` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-hash` | 11 | 2 | 9 | 55% | 85% | 17 | 2 | 1 |
@@ -137,11 +137,11 @@ Of the 143 lines labelled as nothing to report, 134 are not reported. 56 more la
 | C and C++ | 4 | 2 | 0 | 100% | 67% | 0 | 0 | 0 |
 | Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
 | Go | 14 | 1 | 2 | 88% | 93% | 1 | 0 | 0 |
-| Java | 11 | 3 | 0 | 100% | 79% | 0 | 0 | 0 |
+| Java | 12 | 3 | 0 | 100% | 80% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 9 | 2 | 0 | 100% | 82% | 2 | 0 | 0 |
-| PHP | 11 | 2 | 1 | 92% | 85% | 2 | 0 | 0 |
+| PHP | 12 | 1 | 1 | 92% | 92% | 2 | 0 | 0 |
 | Python | 15 | 4 | 0 | 100% | 79% | 4 | 0 | 1 |
 | Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
 | Shell | 12 | 3 | 3 | 80% | 80% | 2 | 0 | 0 |
@@ -150,7 +150,7 @@ Of the 143 lines labelled as nothing to report, 134 are not reported. 56 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (39)
+#### Problems not reported (38)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -187,7 +187,6 @@ The label says problem and the scanner reports nothing on the line.
 | `tls-legacy-version` | Configuration | TLS 1.0 allowed | [claims-portal/src/main/resources/claims-security.xml:23](../corpus/holdout/claims-portal/src/main/resources/claims-security.xml#L23) |
 | `tls-legacy-version` | Configuration | listener accepts TLS 1.0 | [fleet-agent/config/agent.toml:14](../corpus/holdout/fleet-agent/config/agent.toml#L14) |
 | `tls-legacy-version` | Rust | TLS 1.0 allowed for the site mirror | [fleet-agent/updater/src/download.rs:32](../corpus/holdout/fleet-agent/updater/src/download.rs#L32) |
-| `tls-legacy-version` | PHP | TLS 1.0 allowed | [membership-site/src/Http/Client.php:45](../corpus/holdout/membership-site/src/Http/Client.php#L45) |
 | `tls-verification-disabled` | Configuration | every certificate trusted when the local profile is active | [claims-portal/src/main/resources/application.yml:35](../corpus/holdout/claims-portal/src/main/resources/application.yml#L35) |
 | `tls-verification-disabled` | Configuration | certificate verification off by a setting | [membership-site/config/services.xml:12](../corpus/holdout/membership-site/config/services.xml#L12) |
 | `weak-hash` | Rust | SHA-1 as the digest of a signature | [fleet-agent/updater/src/verify.rs:51](../corpus/holdout/fleet-agent/updater/src/verify.rs#L51) |
