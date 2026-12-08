@@ -1,0 +1,228 @@
+description = "A courier of sealed messages: key pairs, key agreement, signatures and public-key encryption with the classic algorithms, written with the libraries of thirteen languages, next to the post-quantum algorithms, to HMACs and symmetric boxes, and to the names of the algorithms in texts, comments and refusals."
+
+[[file]]
+path = "csharp/Envelope.cs"
+labels = [
+  { at = 'public static RSA NewTransportKey() => RSA.Create(3072);', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'public static byte[] WrapKey(RSA recipient, byte[] contentKey) =>', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'recipient.Encrypt(contentKey, RSAEncryptionPadding.OaepSHA256);', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'public static byte[] SignReceipt(RSA signer, byte[] receipt) =>', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'signer.SignData(receipt, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature" },
+  { at = 'public static ECDsa NewSigningKey() => ECDsa.Create(ECCurve.NamedCurves.nistP256);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation" },
+  { at = 'public static byte[] Sign(ECDsa key, byte[] receipt) => key.SignData(receipt, HashAlgorithmName.SHA256);', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'public static byte[] Agree(ECDiffieHellmanPublicKey peer)', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'using var mine = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP384);', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+  { at = 'return mine.DeriveKeyFromHash(peer, HashAlgorithmName.SHA256);', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+  { at = 'public static RSACryptoServiceProvider LegacyKey() => new RSACryptoServiceProvider(2048);', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'public static DSA LegacySigner() => DSA.Create(2048);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "DSA key generation" },
+  { at = 'public static MLKem NewPostQuantumKey() => MLKem.GenerateKey(MLKemAlgorithm.MLKem768);', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'if (algorithm == "RSA")', rule = "rsa", verdict = "none", why = "a comparison that refuses the algorithm" },
+  { at = 'throw new NotSupportedException("RSA keys are no longer accepted");', rule = "rsa", verdict = "none", why = "the text of an error" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/courier/Keys.kt"
+labels = [
+  { at = 'fun transportKey(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(3072) }.generateKeyPair()', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'val generator = KeyPairGenerator.getInstance("EC")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key pair, used to sign" },
+  { at = 'generator.initialize(ECGenParameterSpec("secp256r1"))', rule = "*", verdict = "either", why = "the curve of the key pair above" },
+  { at = 'val cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'val cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")', rule = "ecb-mode", verdict = "none", why = "the transformation of RSA has ECB in its name and no mode of operation" },
+  { at = 'Signature.getInstance("SHA256withECDSA").run {', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'val agreement = KeyAgreement.getInstance("ECDH")', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+  { at = 'fun readPeer(encoded: ByteArray): PublicKey = KeyFactory.getInstance("X25519").generatePublic(X509EncodedKeySpec(encoded))', rule = "ecdh-dh", verdict = "problem", why = "an X25519 key of the peer" },
+  { at = 'require(algorithm != "RSA") { "RSA is not accepted for new couriers" }', rule = "rsa", verdict = "none", why = "a comparison that refuses the algorithm, and the text of the error" },
+]
+
+[[file]]
+path = "scala/src/main/scala/org/example/courier/Receipts.scala"
+labels = [
+  { at = 'val generator = KeyPairGenerator.getInstance("Ed25519")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'val signer = Signature.getInstance("SHA256withRSA")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature" },
+  { at = 'def agreement(): KeyAgreement = KeyAgreement.getInstance("DH")', rule = "ecdh-dh", verdict = "problem", why = "Diffie-Hellman key agreement" },
+  { at = 'def exchangeKey(): KeyPair = KeyPairGenerator.getInstance("X25519").generateKeyPair()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'def postQuantumKey(): KeyPair = KeyPairGenerator.getInstance("ML-KEM-768").generateKeyPair()', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = '// DSA receipts were accepted until the second version of the protocol.', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "a comment" },
+  { at = 'case "ML-DSA-65" | "Ed25519" => true', rule = "*", verdict = "either", why = "the names of the algorithms that are accepted" },
+]
+
+[[file]]
+path = "swift/Sources/Courier/Keys.swift"
+labels = [
+  { at = 'func signingKey() -> P256.Signing.PrivateKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'P256.Signing.PrivateKey()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation on P-256" },
+  { at = 'func exchangeKey() -> Curve25519.KeyAgreement.PrivateKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'Curve25519.KeyAgreement.PrivateKey()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'func receiptKey() -> Curve25519.Signing.PrivateKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'Curve25519.Signing.PrivateKey()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'Curve25519.Signing.PrivateKey()', rule = "ecdh-dh", verdict = "none", why = "a signing key, not a key agreement", late = true },
+  { at = 'func agree(mine: P384.KeyAgreement.PrivateKey, peer: P384.KeyAgreement.PublicKey) throws -> SharedSecret {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'try mine.sharedSecretFromKeyAgreement(with: peer)', rule = "ecdh-dh", verdict = "problem", why = "ECDH: the library has key agreement on the classic curves only" },
+  { at = 'kSecAttrKeyType as String: kSecAttrKeyTypeRSA,', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key pair, used to sign" },
+  { at = 'SecKeyCreateEncryptedData(recipient, .rsaEncryptionOAEPSHA256, contentKey as CFData, nil) as Data?', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, receipt as CFData, nil) as Data?', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'func postQuantumKey() throws -> MLKEM768.PrivateKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'try MLKEM768.PrivateKey()', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "ruby/lib/courier/keys.rb"
+labels = [
+  { at = 'OpenSSL::PKey::RSA.generate(3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'recipient.public_encrypt(content_key, OpenSSL::PKey::RSA::PKCS1_OAEP_PADDING)', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'OpenSSL::PKey::EC.generate("prime256v1")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key pair, used to sign" },
+  { at = 'key.sign(OpenSSL::Digest.new("SHA256"), receipt)', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+  { at = 'mine.dh_compute_key(peer_point)', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+  { at = 'OpenSSL::PKey::DH.new(2048)', rule = "ecdh-dh", verdict = "problem", why = "Diffie-Hellman parameters" },
+  { at = 'OpenSSL::PKey::DSA.generate(2048)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "DSA key generation" },
+  { at = 'JWT.encode(payload, key, "RS256")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "a token signed with RSA" },
+  { at = 'JWT.encode(payload, key, "ES384")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "a token signed with ECDSA" },
+  { at = 'JWT.encode(payload, secret, "HS256")', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "an HMAC, with no key pair" },
+]
+
+[[file]]
+path = "php/src/Keys.php"
+labels = [
+  { at = "'private_key_type' => OPENSSL_KEYTYPE_RSA,", rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = "'private_key_type' => OPENSSL_KEYTYPE_EC,", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key pair, used to sign" },
+  { at = "'curve_name' => 'prime256v1',", rule = "*", verdict = "either", why = "the curve of the key pair above" },
+  { at = 'openssl_public_encrypt($contentKey, $wrapped, $recipient, OPENSSL_PKCS1_OAEP_PADDING);', rule = "rsa", verdict = "problem", why = "RSA key transport: the function encrypts with RSA only" },
+  { at = 'openssl_sign($receipt, $signature, $key, OPENSSL_ALGO_SHA256);', rule = "*", verdict = "either", why = "a signature with the algorithm of the key, which the line does not say" },
+  { at = 'return sodium_crypto_box_keypair();', rule = "ecdh-dh", verdict = "problem", why = "the X25519 key pair of a box" },
+  { at = 'return sodium_crypto_kx_client_session_keys($mine, $peer);', rule = "ecdh-dh", verdict = "problem", why = "X25519 key exchange" },
+  { at = 'return sodium_crypto_sign_keypair();', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = "return JWT::encode($payload, $privateKey, 'RS256');", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "a token signed with RSA" },
+  { at = "return JWT::encode($payload, $privateKey, 'EdDSA');", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "a token signed with EdDSA" },
+  { at = "return JWT::encode($payload, $secret, 'HS256');", rule = "ecdsa-eddsa-dsa", verdict = "none", why = "an HMAC, with no key pair" },
+  { at = 'return sodium_crypto_secretbox($note, $nonce, $key);', rule = "ecdh-dh", verdict = "none", why = "a symmetric box, with no key pair" },
+]
+
+[[file]]
+path = "rust/src/keys.rs"
+labels = [
+  { at = 'use ed25519_dalek::SigningKey;', rule = "*", verdict = "either", why = "import" },
+  { at = 'use p256::ecdsa::signature::Signer;', rule = "*", verdict = "either", why = "import" },
+  { at = 'use rsa::{Oaep, RsaPrivateKey, RsaPublicKey};', rule = "*", verdict = "either", why = "import" },
+  { at = 'use x25519_dalek::{EphemeralSecret, PublicKey};', rule = "*", verdict = "either", why = "import" },
+  { at = 'pub fn transport_key() -> rsa::Result<RsaPrivateKey> {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'RsaPrivateKey::new(&mut OsRng, 3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'pub fn wrap(recipient: &RsaPublicKey, content_key: &[u8]) -> rsa::Result<Vec<u8>> {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'recipient.encrypt(&mut OsRng, Oaep::new::<Sha256>(), content_key)', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'SigningKey::generate(&mut OsRng)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation: the import says which key" },
+  { at = 'pub fn device_key() -> p256::ecdsa::SigningKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'p256::ecdsa::SigningKey::random(&mut OsRng)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation on P-256" },
+  { at = 'pub fn sign(key: &p256::ecdsa::SigningKey, receipt: &[u8]) -> p256::ecdsa::Signature {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'let mine = EphemeralSecret::random_from_rng(OsRng);', rule = "*", verdict = "either", why = "the key of the agreement below" },
+  { at = '(mine.diffie_hellman(peer).to_bytes(), public)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'pub fn session_key(peer: &ring::agreement::UnparsedPublicKey<Vec<u8>>) -> Result<Vec<u8>, ring::error::Unspecified> {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'let mine = ring::agreement::EphemeralPrivateKey::generate(&ring::agreement::ECDH_P256, &rng)?;', rule = "ecdh-dh", verdict = "problem", why = "ECDH key generation on P-256" },
+  { at = 'ring::agreement::agree_ephemeral(mine, peer, |shared| shared.to_vec())', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+  { at = 'use ml_kem::KemCore;', rule = "*", verdict = "either", why = "import" },
+  { at = 'ml_kem::MlKem768::generate(&mut OsRng)', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = '/// RSA keys are refused by `accept`: new couriers have other keys.', rule = "rsa", verdict = "none", why = "a comment" },
+  { at = 'if algorithm == "RSA" {', rule = "rsa", verdict = "none", why = "a comparison that refuses the algorithm" },
+  { at = 'return Err("RSA is not accepted any more".to_string());', rule = "rsa", verdict = "none", why = "the text of an error" },
+]
+
+[[file]]
+path = "c/src/keys.c"
+labels = [
+  { at = '#include <openssl/dh.h>', rule = "*", verdict = "either", why = "include" },
+  { at = '#include <openssl/ec.h>', rule = "*", verdict = "either", why = "include" },
+  { at = '#include <openssl/rsa.h>', rule = "*", verdict = "either", why = "include" },
+  { at = 'return EVP_RSA_gen(3072);', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'return EVP_EC_gen("P-256");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key pair, used to sign" },
+  { at = 'EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_X25519, NULL);', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'return EVP_PKEY_Q_keygen(NULL, NULL, "ED25519");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'return EVP_PKEY_Q_keygen(NULL, NULL, "ML-KEM-768");', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'if (EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING) <= 0)', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'int legacy_agree(unsigned char *secret, const BIGNUM *peer, DH *mine)', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return DH_compute_key(secret, peer, mine);', rule = "ecdh-dh", verdict = "problem", why = "Diffie-Hellman key agreement" },
+  { at = 'int legacy_sign(const unsigned char *digest, int digest_len, unsigned char *sig, unsigned int *sig_len, EC_KEY *key)', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return ECDSA_sign(0, digest, digest_len, sig, sig_len, key);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'EC_KEY *legacy_key(void)', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return EC_KEY_new_by_curve_name(NID_secp384r1);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic-curve key, used to sign" },
+]
+
+[[file]]
+path = "dart/lib/keys.dart"
+labels = [
+  { at = 'Future<SimpleKeyPair> exchangeKey() => X25519().newKeyPair();', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'Future<SimpleKeyPair> receiptKey() => Ed25519().newKeyPair();', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'X25519().sharedSecretKey(keyPair: mine, remotePublicKey: peer);', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'final generator = pc.RSAKeyGenerator()', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = '..init(pc.ParametersWithRandom(pc.RSAKeyGeneratorParameters(BigInt.from(65537), 3072, 64), random));', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+  { at = "pc.Signer receiptSigner() => pc.Signer('SHA-256/ECDSA');", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+  { at = 'pc.AsymmetricBlockCipher wrapper() => pc.OAEPEncoding(pc.RSAEngine());', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = "pc.ECDomainParameters deviceCurve() => pc.ECDomainParameters('secp256r1');", rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an elliptic curve for the key pairs of devices" },
+]
+
+[[file]]
+path = "typescript/src/keys.ts"
+labels = [
+  { at = 'return subtle.generateKey(', rule = "rsa", verdict = "problem", why = "RSA key generation, for key transport: the call that the next line gives the name to" },
+  { at = 'return subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation" },
+  { at = 'return subtle.generateKey({ name: "ECDH", namedCurve: "P-384" }, false, ["deriveBits"]);', rule = "ecdh-dh", verdict = "problem", why = "ECDH key generation" },
+  { at = 'return subtle.deriveBits({ name: "X25519", public: peer }, mine, 256);', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'return subtle.sign({ name: "RSASSA-PKCS1-v1_5" }, key, receipt);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signature" },
+  { at = 'return subtle.sign("Ed25519", key, receipt);', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 signature" },
+  { at = 'return subtle.sign("HMAC", key, note);', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "an HMAC, with no key pair" },
+  { at = 'export const REFUSED = new Set(["RSA-OAEP", "ECDH"]);', rule = "rsa", verdict = "none", why = "the names of the algorithms that are refused" },
+  { at = 'export const REFUSED = new Set(["RSA-OAEP", "ECDH"]);', rule = "ecdh-dh", verdict = "none", why = "the names of the algorithms that are refused" },
+]
+
+[[file]]
+path = "python/courier/keys.py"
+labels = [
+  { at = 'from cryptography.hazmat.primitives.asymmetric import dh', rule = "*", verdict = "either", why = "import" },
+  { at = 'from nacl.public import Box, PrivateKey', rule = "*", verdict = "either", why = "import" },
+  { at = 'from nacl.signing import SigningKey', rule = "*", verdict = "either", why = "import" },
+  { at = 'return PrivateKey.generate()', rule = "ecdh-dh", verdict = "problem", why = "the X25519 key pair of a box: the import says which key" },
+  { at = 'return Box(mine, peer)', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+  { at = 'return SigningKey.generate()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation: the import says which key" },
+  { at = 'def host_key() -> paramiko.RSAKey:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return paramiko.RSAKey.generate(3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'return dh.generate_parameters(generator=2, key_size=2048)', rule = "ecdh-dh", verdict = "problem", why = "Diffie-Hellman parameters" },
+  { at = 'return jwt.encode(payload, key, algorithm="ES256")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "a token signed with ECDSA" },
+  { at = 'return jwt.encode(payload, secret, algorithm="HS256")', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "an HMAC, with no key pair" },
+  { at = 'return SecretBox(key).encrypt(note)', rule = "ecdh-dh", verdict = "none", why = "a symmetric box, with no key pair" },
+]
+
+[[file]]
+path = "go/keys.go"
+labels = [
+  { at = '"crypto/ecdh"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/ed25519"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/mlkem"', rule = "*", verdict = "either", why = "import" },
+  { at = '"crypto/rsa"', rule = "*", verdict = "either", why = "import" },
+  { at = '"golang.org/x/crypto/curve25519"', rule = "*", verdict = "either", why = "import" },
+  { at = '"golang.org/x/crypto/nacl/box"', rule = "*", verdict = "either", why = "import" },
+  { at = 'func exchangeKey() (*ecdh.PrivateKey, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return ecdh.X25519().GenerateKey(rand.Reader)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'func deviceKey() (*ecdh.PrivateKey, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return ecdh.P256().GenerateKey(rand.Reader)', rule = "ecdh-dh", verdict = "problem", why = "ECDH key generation on P-256" },
+  { at = 'func agree(mine *ecdh.PrivateKey, peer *ecdh.PublicKey) ([]byte, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return mine.ECDH(peer)', rule = "ecdh-dh", verdict = "problem", why = "ECDH key agreement" },
+  { at = 'return curve25519.X25519(mine, peer)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'return box.GenerateKey(rand.Reader)', rule = "ecdh-dh", verdict = "problem", why = "the X25519 key pair of a box" },
+  { at = 'func receiptKey() (ed25519.PublicKey, ed25519.PrivateKey, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return ed25519.GenerateKey(rand.Reader)', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'func wrap(recipient *rsa.PublicKey, contentKey []byte) ([]byte, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return rsa.EncryptOAEP(sha256.New(), rand.Reader, recipient, contentKey, nil)', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'func postQuantumKey() (*mlkem.DecapsulationKey768, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return mlkem.GenerateKey768()', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/courier/Legacy.java"
+labels = [
+  { at = 'Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding");', rule = "rsa", verdict = "problem", why = "RSA key transport" },
+  { at = 'Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding");', rule = "ecb-mode", verdict = "none", why = "the transformation of RSA has ECB in its name and no mode of operation" },
+  { at = 'return KeyPairGenerator.getInstance("RSASSA-PSS").generateKeyPair();', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "an RSA key pair for signatures" },
+  { at = 'return Signature.getInstance("SHA512withDSA");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "DSA signature" },
+  { at = 'return KeyAgreement.getInstance("X25519");', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'return KeyPairGenerator.getInstance("DiffieHellman").generateKeyPair();', rule = "ecdh-dh", verdict = "problem", why = "Diffie-Hellman key generation" },
+  { at = 'return KEM.getInstance("ML-KEM").newEncapsulator(recipient).encapsulate();', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'return Signature.getInstance("ML-DSA-65");', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+]

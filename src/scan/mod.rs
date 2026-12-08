@@ -279,6 +279,95 @@ fn weak_randomness_by_function(
     }
 }
 
+/// A private key made by a type that a Rust file imports from a crate of
+/// one algorithm, on a line that does not say the algorithm:
+///
+/// ```text
+/// use ed25519_dalek::SigningKey;
+/// ...
+/// SigningKey::generate(&mut OsRng)
+/// ```
+///
+/// The import is reported by the name of the crate; this reports the call
+/// on the type (`SigningKey::generate(`, `EphemeralSecret::random_from_rng(`)
+/// with the rule of the crate.
+fn keys_by_their_import(
+    c: &Candidate,
+    context: Context,
+    test_lines: &[(usize, usize)],
+    text: &str,
+    first: usize,
+    out: &mut Vec<Finding>,
+) {
+    if c.kind != FileKind::Code
+        || !c.rel.ends_with(".rs")
+        || !(text.contains("_dalek::") || text.contains("::ecdsa::") || text.contains("::ecdh::"))
+    {
+        return;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    // The names that the file imports, each with the rule of its crate.
+    let mut imported: Vec<(&str, &'static str)> = Vec::new();
+    for line in &lines {
+        let Some(found) = rules::KEY_TYPE_IMPORT.captures(line) else {
+            continue;
+        };
+        let agreement = found.name("kind").map_or_else(
+            || found["crate"].starts_with("x25519"),
+            |kind| kind.as_str() == "ecdh",
+        );
+        let rule = if agreement {
+            "ecdh-dh"
+        } else {
+            "ecdsa-eddsa-dsa"
+        };
+        let names = found.name("names").map_or("", |m| m.as_str());
+        for name in names.trim_matches(['{', '}']).split(',') {
+            // `SigningKey as Key` is known by its new name.
+            let known = name.rsplit(" as ").next().unwrap_or(name).trim();
+            let original = name.split(" as ").next().unwrap_or(name).trim();
+            if rules::KEY_TYPES.contains(&original) {
+                imported.push((known, rule));
+            }
+        }
+    }
+    if imported.is_empty() {
+        return;
+    }
+    for (i, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        if line.len() > MAX_LINE_BYTES || trimmed.starts_with("//") || trimmed.starts_with("use ") {
+            continue;
+        }
+        let n = i + 1;
+        for (name, rule) in &imported {
+            let called = line.match_indices(name).any(|(at, _)| {
+                let word = |ch: char| ch.is_ascii_alphanumeric() || ch == '_';
+                !line[..at].ends_with(word)
+                    && line[at + name.len()..]
+                        .strip_prefix("::")
+                        .is_some_and(|rest| rest.trim_start_matches(word).starts_with('('))
+            });
+            if !called
+                || out[first..]
+                    .iter()
+                    .any(|f| f.rule == *rule && f.line == Some(n))
+            {
+                continue;
+            }
+            let mut f = catalog::expect(rule).finding(line_evidence(c.kind, line));
+            f.file = Some(c.rel.clone());
+            f.line = Some(n);
+            f.context = Some(if cfg_test::contains(test_lines, n) {
+                Context::Test
+            } else {
+                context
+            });
+            out.push(f);
+        }
+    }
+}
+
 /// The most lines on each side of a call that are read as its block.
 const MAX_LINES_OF_A_BLOCK: usize = 8;
 
@@ -562,6 +651,7 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
     weak_randomness_by_function(c, context, &test_lines, text, first, out);
     zero_buffers_given_to_a_cipher(c, context, &test_lines, text, first, out);
     ecb_by_hand(c, context, &test_lines, text, first, out);
+    keys_by_their_import(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
     // over the pattern findings on their line, and names in comments drop.
     // Minified files (a line the patterns skip) are not parsed: the tree
@@ -1218,6 +1308,34 @@ mod tests {
         assert_eq!(lines("src/tokens.rs", rust), [2]);
         let rb = "def self.reset_code\n  format('%06d', Random.new.rand(1_000_000))\nend\n\ndef self.pick_agent(agents)\n  agents[rand(agents.size)]\nend\n";
         assert_eq!(lines("lib/tokens.rb", rb), [2]);
+    }
+
+    #[test]
+    fn keys_made_by_an_imported_type() {
+        let lines = |rule: &str, text: &str| -> Vec<usize> {
+            run("src/keys.rs", FileKind::Code, text)
+                .iter()
+                .filter(|f| f.rule == rule)
+                .map(|f| f.line.unwrap())
+                .collect()
+        };
+        // The import says the algorithm; the call on the type does not.
+        let signer = "use ed25519_dalek::SigningKey;\nuse rand_core::OsRng;\n\npub fn identity() -> SigningKey {\n    SigningKey::generate(&mut OsRng)\n}\n";
+        assert_eq!(lines("ecdsa-eddsa-dsa", signer), [1, 5]);
+        let agreement = "use x25519_dalek::{EphemeralSecret, PublicKey};\n\npub fn ephemeral() -> EphemeralSecret {\n    EphemeralSecret::random_from_rng(OsRng)\n}\n";
+        assert_eq!(lines("ecdh-dh", agreement), [1, 4]);
+        // The half of a curve crate says which of the two it is, and a
+        // type keeps its rule under another name.
+        let halves = "use p256::ecdh::EphemeralSecret;\nuse p256::ecdsa::SigningKey as Signer;\n\npub fn keys() {\n    let a = EphemeralSecret::random(&mut OsRng);\n    let b = Signer::random(&mut OsRng);\n}\n";
+        assert!(lines("ecdh-dh", halves).contains(&5));
+        assert!(lines("ecdsa-eddsa-dsa", halves).contains(&6));
+        assert!(!lines("ecdh-dh", halves).contains(&6));
+        // A type of that name from somewhere else.
+        let other = "use crate::keys::SigningKey;\n\npub fn identity() -> SigningKey {\n    SigningKey::generate(&mut OsRng)\n}\n";
+        assert!(lines("ecdsa-eddsa-dsa", other).is_empty());
+        // A type that is only named makes no key.
+        let named = "use ed25519_dalek::SigningKey;\n\npub fn sign(key: &SigningKey, body: &[u8]) -> Vec<u8> {\n    key.sign(body).to_bytes().to_vec()\n}\n";
+        assert_eq!(lines("ecdsa-eddsa-dsa", named), [1]);
     }
 
     #[test]

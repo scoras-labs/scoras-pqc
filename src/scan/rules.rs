@@ -195,6 +195,71 @@ pub(crate) fn names_a_generator(matched: &str) -> bool {
     NAME.is_match(matched)
 }
 
+/// The declaration of a function or of a constant of a C API, in the
+/// library itself or in a binding to it, which is not a use of it: the
+/// function in Rust or Python (`pub fn ECDH_compute_key(`,
+/// `def crypto_box_keypair(`), the constant and the name of the symbol in
+/// Rust, a macro of that name in C, and a prototype in C, where the first
+/// parameter has a type (`int ECDSA_sign(int type, const uint8_t *digest,`).
+const API_DECLARATION: &str = concat!(
+    r"(?-i:\b(?:fn|def)\s+(?:EC_KEY_|ECDSA_|ECDH_|DH_|EVP_EC_gen|crypto_(?:sign|box|kx|scalarmult))",
+    r"|\bconst\s+(?:EVP_PKEY_|RSA_PKCS1_)\w+\s*:|#\[link_name\b",
+    r"|#\s*define\s+_?(?:ECDSA_(?:do_)?(?:sign|verify)(?:_ex)?|EC_KEY_(?:new_by_curve_name|generate_key)|(?:EC)?DH_compute_key)\b",
+    r"|\b(?:ECDSA_\w+|EC_KEY_\w+|(?i:dh_compute_key)|EVP_EC_gen)\s*\(\s*(?:const|int|unsigned|void|uint8_t|EC_KEY|DH|BIGNUM)\b)",
+);
+
+/// Plain words, one of which is on every line that the first pattern of
+/// `rsa` matches. The three rules of the classic public-key algorithms ran
+/// their patterns on every line; with a gate each one runs only where its
+/// algorithm can be named.
+const RSA_GATE: &str = "(?i)rsa|pkcs1|oaep|public_?(?:en|de)crypt|private_?(?:en|de)crypt";
+
+/// The same for the first pattern of `ecdh-dh`.
+const KEY_AGREEMENT_GATE: &str =
+    "(?i)dh|25519|x448|diffie|keyagreement|curvep|crypto_box|crypto_kx|crypto_scalarmult";
+
+/// The same for the first pattern of `ecdsa-eddsa-dsa`.
+const SIGNATURE_GATE: &str = concat!(
+    "(?i:dsa|ed25519|ed448|rsa|pkcs1|secp|prime256)|ssh-|KeyPairGenerator|generate_private_key",
+    "|Pss::|[RPE]S(?:256|384|512)|Signing|kSecAttrKeyType|KEYTYPE_|crypto_sign|EVP_|EC_KEY_",
+);
+
+/// False for the curve of a key agreement where the name goes on to say a
+/// signature: `Curve25519.Signing.PrivateKey()`.
+fn not_a_signing_key(c: &Captures<'_>, line: &str) -> bool {
+    c.get(0)
+        .is_none_or(|m| !line[m.end()..].starts_with(".Signing"))
+}
+
+/// False for the `ECB` in the transformation of a public-key cipher, which
+/// has no mode of operation: `"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`.
+fn a_mode_of_a_block_cipher(c: &Captures<'_>, line: &str) -> bool {
+    c.get(0).is_none_or(|m| {
+        let before = line[..m.start()].to_ascii_lowercase();
+        !(before.ends_with("rsa/") || before.ends_with("elgamal/"))
+    })
+}
+
+/// A type of a Rust crate of one algorithm, imported by its name: the
+/// crate (group `crate`, with `kind` for the half of a curve crate) and
+/// what is imported from it (`names`).
+/// `use ed25519_dalek::SigningKey;`, `use p256::ecdh::{EphemeralSecret, PublicKey};`.
+pub(crate) static KEY_TYPE_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
+    re(concat!(
+        r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+(?P<crate>ed25519_dalek|x25519_dalek|(?:p256|p384|p521|k256)::(?P<kind>ecdsa|ecdh))",
+        r"::(?P<names>\{[^}\n]*\}|\w+(?:\s+as\s+\w+)?)",
+    ))
+});
+
+/// The types of those crates that hold a private key.
+pub(crate) const KEY_TYPES: &[&str] = &[
+    "SigningKey",
+    "EphemeralSecret",
+    "StaticSecret",
+    "ReusableSecret",
+    "SecretKey",
+];
+
 /// False for the seed of a generator that is named, which says how the
 /// generator starts and not what is drawn from it: `SeedableRng`,
 /// `let mut seed = SmallRng::seed_from_u64(7)`.
@@ -1804,7 +1869,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"|\brsa\.(?:generate_private_key|GenerateKey|GenerateMultiPrimeKey|EncryptOAEP|EncryptPKCS1v15|DecryptOAEP|DecryptPKCS1v15|newkeys|encrypt|decrypt)\b",
                 r#"|KeyPairGenerator\.getInstance\(\s*"RSA"|Cipher\.getInstance\(\s*"RSA"#,
                 r"|\bRsa(?:PrivateKey|PublicKey)\b|\bRSA_(?:generate_key(?:_ex)?|public_encrypt|private_decrypt|new)\b",
-                r"|\bEVP_PKEY_RSA\b|\bRSACryptoServiceProvider\b|\bPKCS1_(?:OAEP|v1_5)\b|\bRSA-OAEP\b",
+                r"|\bEVP_PKEY_RSA\b|\bRSACryptoServiceProvider\b|\bPKCS1_(?:OAEP|v1_5)\b|\b(?:RSA_|OPENSSL_)?PKCS1_OAEP_PADDING\b|\bRSA-OAEP\b",
                 // OpenSSL 3: `EVP_RSA_gen(2048)`, `EVP_PKEY_Q_keygen(..., "RSA", ...)`.
                 r#"|\bEVP_RSA_gen\b|\bEVP_PKEY_Q_keygen\([^)\n]*"RSA"|\bEVP_PKEY_CTX_set_rsa_keygen_bits\b"#,
                 // A TLS suite with RSA key transport, by its registered name:
@@ -1816,19 +1881,28 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // and `decrypt`.
                 r"|\bPkcs1v15Encrypt\b|\bOaep::new(?:_with_\w+)?\b",
                 r#"|generateKeyPair(?:Sync)?\(\s*["']rsa["']|\bgenrsa\b|-newkey\s+rsa"#,
-                r"|ssh-keygen\b[^\n]*-t\s*rsa\b|\bOPENSSL_KEYTYPE_RSA\b)",
+                r"|ssh-keygen\b[^\n]*-t\s*rsa\b|\bOPENSSL_KEYTYPE_RSA\b",
+                // The key generators, the engine and the padding of other
+                // libraries (Dart, Java, C#), and the key type and the
+                // encryption algorithms of the Security framework (Swift).
+                r"|\bRSAKey(?:Pair)?Gen\w*|\bRSAEngine\b|\bRSAEncryptionPadding\b",
+                r"|\bkSecAttrKeyTypeRSA\b|\.rsaEncryption[A-Z]\w*",
+                // Encryption with a public key in Ruby, PHP and Node.js,
+                // which is RSA there: `key.public_encrypt(...)`,
+                // `openssl_public_encrypt(...)`, `publicEncrypt(...)`.
+                r"|(?i:\b(?:openssl_)?(?:public|private)_?(?:en|de)crypt\s*\())",
             )),
             // The definition of a suite, and the declaration of a function
             // of the API in a library, are not uses.
             unless: Some(re(&format!(
-                r"{SUITE_DEFINITION}|\bfn\s+EVP_|#\s*define\s+EVP_RSA_gen\b|\bEVP_PKEY_CTX_set_rsa_keygen_bits\s*\(\s*EVP_PKEY_CTX\b"
+                r"{SUITE_DEFINITION}|\bfn\s+EVP_|#\s*define\s+EVP_RSA_gen\b|\bEVP_PKEY_CTX_set_rsa_keygen_bits\s*\(\s*EVP_PKEY_CTX\b|{API_DECLARATION}"
             ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
             accept: None,
-            gate: None,
+            gate: Some(re(RSA_GATE)),
         },
         // In a configuration file, the kind of key to create by the name of
         // the setting: `algorithm = "RSA"`, `keyAlgorithm: rsa`,
@@ -1861,15 +1935,25 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // of Go's `crypto/tls` by their constants.
                 r"|\.diffie_hellman\s*\(|\btls\.CurveP(?:256|384|521)\b",
                 // The generation of finite-field parameters.
-                r"|\bopenssl\s+dhparam\b)",
+                r"|\bopenssl\s+dhparam\b",
+                // The agreement algorithms of a Rust library by their
+                // constants, the computation of the shared secret in
+                // OpenSSL, Ruby and PHP, and the DH keys of Ruby.
+                r"|\bECDH_P(?:256|384)\b|(?i:(?:\b|_)dh_compute_key\s*\()|\bPKey::DH\b",
+                // CryptoKit and the Security framework (Swift).
+                r"|\bP(?:256|384|521)\.KeyAgreement\b|\bsharedSecretFromKeyAgreement\b|\.ecdhKeyExchange[A-Z]\w*",
+                // The key types of PHP, and the boxes and the key exchange
+                // of libsodium in any binding (`crypto_box_keypair()`,
+                // `sodium_crypto_kx_client_session_keys(...)`): X25519.
+                r"|\bOPENSSL_KEYTYPE_(?:DH|X25519|X448)\b|(?:\b|_)crypto_(?:box|kx|scalarmult)(?:_\w+)?\s*\()",
             )),
-            unless: Some(re(PQ_CONTEXT)),
+            unless: Some(re(&format!(r"{PQ_CONTEXT}|{API_DECLARATION}"))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
-            accept: None,
-            gate: None,
+            accept: Some(not_a_signing_key),
+            gate: Some(re(KEY_AGREEMENT_GATE)),
         },
         // A classical curve as the value of a setting of the groups, by the
         // names that say only a curve (`prime256v1`, `P-256`):
@@ -1908,17 +1992,32 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 // signature paddings of the Rust `rsa` crate.
                 r"|\bssh\.(?:Key|Cert)Algo(?:SK)?(?:ED25519|ECDSA(?:256|384|521)|RSA(?:SHA(?:256|512))?|DSA)(?:v01)?\b",
                 r"|\bPkcs1v15Sign\b|\bPss::new(?:_with_salt)?\b",
+                // C#: DSA, and the padding of an RSA signature. The RSA
+                // signature schemes by their registered names.
+                r"|\bDSA\.Create\b|\bDSA(?:CryptoServiceProvider|Cng|OpenSsl)\b|\bRSASignaturePadding\b",
+                r"|\bRSASSA-(?:PSS|PKCS1-v1_5)\b",
+                // CryptoKit and the Security framework (Swift).
+                r"|\b(?:P(?:256|384|521)|Curve25519)\.Signing\b|\bkSecAttrKeyTypeEC(?:SECPrimeRandom|DSA)?\b",
+                r"|\.(?:ecdsa|rsa)Signature[A-Z]\w*",
+                // The key types of PHP, the signatures of libsodium
+                // (Ed25519), and the elliptic-curve keys and the ECDSA
+                // calls of OpenSSL.
+                r"|\bOPENSSL_KEYTYPE_(?:EC|DSA|ED25519|ED448)\b|(?:\b|_)crypto_sign(?:_\w+)?\s*\(",
+                r"|\bEVP_EC_gen\b|\bEVP_PKEY_(?:EC|DSA|ED25519|ED448)\b|\bECDSA_(?:do_)?(?:sign|verify)(?:_ex)?\b",
+                r"|\bEC_KEY_(?:new_by_curve_name|generate_key)\b",
                 r#"|["'](?:RS|PS|ES)(?:256|384|512)["'])"#,
             )),
             // Post-quantum or composite signatures, and curve names inside a
             // key-exchange group list (handled by ecdh-dh / pqc-blocked-by-config).
-            unless: Some(re(NOT_A_CLASSICAL_SIGNATURE)),
+            unless: Some(re(&format!(
+                r"{NOT_A_CLASSICAL_SIGNATURE}|{API_DECLARATION}"
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
             classify_usage: false,
             accept: None,
-            gate: None,
+            gate: Some(re(SIGNATURE_GATE)),
         },
         // In a configuration file, the names of the signature algorithms of
         // a token with no quotes, as the value of a setting:
@@ -1975,7 +2074,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             redact: false,
             names_algorithm: true,
             classify_usage: false,
-            accept: None,
+            accept: Some(a_mode_of_a_block_cipher),
             gate: None,
         },
         LineRule {
@@ -2287,7 +2386,10 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r"(?:\bX25519MLKEM768\b|\bSecP256r1MLKEM768\b|\bSecP384r1MLKEM1024\b|\bmlkem768x25519-sha256\b",
                 r"|\bsntrup761x25519-sha512\b|(?i:\bml[_-]?kem[_-]?(?:512|768|1024)\b)|(?i:\bml[_-]?dsa[_-]?(?:44|65|87)\b)",
                 r"|(?i:\bslh[_-]?dsa[_-]?(?:sha2|shake))|(?i:\b(?:fn[_-]?dsa|falcon)[_-]?(?:512|1024)\b)",
-                r"|(?i:\bhqc[_-]?(?:128|192|256)\b))",
+                r"|(?i:\bhqc[_-]?(?:128|192|256)\b)",
+                // The family alone, as the name a provider is asked for:
+                // `KEM.getInstance("ML-KEM")`.
+                r#"|getInstance\(\s*"(?:ML-KEM|ML-DSA|SLH-DSA)")"#,
             )),
             unless: None,
             scope: Scope::Any,
@@ -2545,14 +2647,14 @@ mod tests {
     /// A rule of configuration files does not open the gate in code.
     #[test]
     fn the_gates_of_configuration_rules_stay_out_of_code() {
-        let line = "for node in traversal(root) {";
-        let of_rsa = LINE_RULES
+        let line = "let widest = columns.iter().max();";
+        let of_configuration = LINE_RULES
             .iter()
-            .filter(|r| r.id == "rsa")
+            .filter(|r| r.id == "pqc-blocked-by-config" && r.scope == Scope::Config)
             .filter_map(|r| r.gate.as_ref())
             .any(|g| g.is_match(line));
         assert!(
-            of_rsa,
+            of_configuration,
             "the line passes the gate of a rule of configuration"
         );
         assert!(passes_some_gate(line, FileKind::Config));
@@ -4048,6 +4150,164 @@ mod tests {
                 "five = random.randint(1, 5)",
             ],
         );
+    }
+
+    #[test]
+    fn public_keys_by_their_language() {
+        check(
+            "rsa",
+            &[
+                // C#, Dart, Swift.
+                "return recipient.Encrypt(contentKey, RSAEncryptionPadding.OaepSHA256);",
+                "final generator = pc.RSAKeyGenerator();",
+                "final cipher = pc.OAEPEncoding(pc.RSAEngine());",
+                "kSecAttrKeyType as String: kSecAttrKeyTypeRSA,",
+                "SecKeyCreateEncryptedData(key, .rsaEncryptionOAEPSHA256, data, nil)",
+                // Ruby, PHP, Node.js, C.
+                "wrapped = recipient.public_encrypt(session_key, OpenSSL::PKey::RSA::PKCS1_OAEP_PADDING)",
+                "openssl_public_encrypt($sessionKey, $wrapped, $recipient, OPENSSL_PKCS1_OAEP_PADDING);",
+                "const wrapped = crypto.publicEncrypt(recipient, sessionKey);",
+                "EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING);",
+            ],
+            &[
+                // A constant of the API, declared by a binding.
+                "pub const RSA_PKCS1_OAEP_PADDING: i32 = 4;",
+                // A type that is only named.
+                "if isinstance(key, RSAKey):",
+                // Not a call.
+                "public_encryption = settings.get(\"public_encryption\")",
+            ],
+        );
+        check(
+            "ecdh-dh",
+            &[
+                // Swift.
+                "let own = P256.KeyAgreement.PrivateKey()",
+                "return try own.sharedSecretFromKeyAgreement(with: peer)",
+                "SecKeyCopyKeyExchangeResult(own, .ecdhKeyExchangeStandard, peer, [:] as CFDictionary, nil)",
+                // PHP and libsodium.
+                "$pair = sodium_crypto_box_keypair();",
+                "return sodium_crypto_kx_client_session_keys($pair, $serverPublic);",
+                "crypto_scalarmult(shared, own_secret, peer_public);",
+                r#"$key = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_DH]);"#,
+                // Ruby, C, Rust.
+                "own = OpenSSL::PKey::DH.new(2048)",
+                "shared = own.dh_compute_key(peer_point)",
+                "int n = DH_compute_key(secret, peer_public, dh);",
+                "agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, rng)",
+            ],
+            &[
+                // A signing key on the curve of the agreement.
+                "let key = Curve25519.Signing.PrivateKey()",
+                // One shared key.
+                "return sodium_crypto_secretbox($message, $nonce, $key);",
+                // Declarations: a binding, a prototype, a macro.
+                "pub fn ECDH_compute_key(",
+                "def crypto_box_keypair() -> Tuple[bytes, bytes]:",
+                "int DH_compute_key(unsigned char *key, const BIGNUM *pub_key, DH *dh);",
+                "#define DH_compute_key PREFIXED(DH_compute_key)",
+            ],
+        );
+        check(
+            "ecdsa-eddsa-dsa",
+            &[
+                // C#.
+                "using var key = DSA.Create(2048);",
+                "return key.SignData(body, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);",
+                // Swift.
+                "let key = P256.Signing.PrivateKey()",
+                "let key = Curve25519.Signing.PrivateKey()",
+                "kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,",
+                "SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, data, nil)",
+                "SecKeyCreateSignature(key, .rsaSignatureMessagePSSSHA256, data, nil)",
+                // PHP and libsodium.
+                r#"$key = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_EC]);"#,
+                "return sodium_crypto_sign_keypair();",
+                "crypto_sign_detached(sig, NULL, receipt, len, secret_key);",
+                // C.
+                r#"EVP_PKEY *key = EVP_EC_gen("P-256");"#,
+                "return ECDSA_sign(0, digest, 32, sig, len, key);",
+                "EC_KEY *key = EC_KEY_new_by_curve_name(nid);",
+                // The RSA signature scheme by its registered name.
+                r#"KeyPairGenerator.getInstance("RSASSA-PSS").generateKeyPair();"#,
+            ],
+            &[
+                // Declarations: a prototype, a constant, a macro, a binding.
+                "int ECDSA_sign(int type, const uint8_t *digest, size_t digest_len, uint8_t *sig,",
+                "EC_KEY *EC_KEY_new_by_curve_name(int nid);",
+                "pub const EVP_PKEY_EC: i32 = 408;",
+                "#define ECDSA_sign PREFIXED(ECDSA_sign)",
+                "def crypto_sign_keypair() -> Tuple[bytes, bytes]:",
+                // A message authentication code.
+                "Data(HMAC<SHA256>.authenticationCode(for: body, using: key))",
+            ],
+        );
+        check(
+            "pqc-adoption",
+            &[
+                r#"return KEM.getInstance("ML-KEM");"#,
+                r#"Signature signer = Signature.getInstance("ML-DSA");"#,
+            ],
+            &[r#"return KEM.getInstance("DHKEM");"#],
+        );
+    }
+
+    #[test]
+    fn the_ecb_of_a_public_key_cipher_is_not_a_mode() {
+        check(
+            "ecb-mode",
+            &[
+                r#"Cipher.getInstance("AES/ECB/PKCS5Padding")"#,
+                // The cipher is said before, and the mode is of another one.
+                r#"wrap(Cipher.getInstance("RSA/ECB/PKCS1Padding"), Cipher.getInstance("AES/ECB/NoPadding"))"#,
+            ],
+            &[
+                r#"Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")"#,
+                r#"Cipher.getInstance("RSA/ECB/PKCS1Padding")"#,
+                r#"Cipher.getInstance("ElGamal/ECB/PKCS1Padding")"#,
+            ],
+        );
+    }
+
+    /// The gates of the three rules let through what their patterns match.
+    #[test]
+    fn the_gates_of_the_public_key_rules_are_plain_words() {
+        for (gate, words) in [
+            (
+                RSA_GATE,
+                &["genrsa", "Pkcs1v15Encrypt", "Oaep::new", "publicEncrypt("][..],
+            ),
+            (
+                KEY_AGREEMENT_GATE,
+                &[
+                    "ffdhe3072",
+                    "x25519",
+                    "X448",
+                    "tls.CurveP256",
+                    "KeyAgreement",
+                    "crypto_kx_keypair(",
+                ][..],
+            ),
+            (
+                SIGNATURE_GATE,
+                &[
+                    "EdDSA",
+                    "secp384r1",
+                    "prime256v1",
+                    "ssh-dss",
+                    "\"PS384\"",
+                    "Pss::new",
+                    "P256.Signing",
+                    "EVP_EC_gen",
+                ][..],
+            ),
+        ] {
+            let gate = re(gate);
+            for word in words {
+                assert!(gate.is_match(word), "{word}");
+            }
+            assert!(!gate.is_match("let total = items.len();"));
+        }
     }
 
     #[test]

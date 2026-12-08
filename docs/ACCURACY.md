@@ -23,14 +23,16 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 12 | 165 | 918 | 457 | 0 | 0 | 100% | 100% | 77 | 0 | 3 |
-| `holdout` | 6 | 64 | 390 | 174 | 41 | 12 | 94% | 81% | 26 | 2 | 2 |
+| `calibration` | 13 | 178 | 1029 | 542 | 0 | 0 | 100% | 100% | 85 | 0 | 4 |
+| `holdout` | 6 | 64 | 390 | 175 | 40 | 11 | 94% | 81% | 26 | 2 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 384 lines labelled as nothing to report, 381 are not reported. 72 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 402 lines labelled as nothing to report, 398 are not reported. 124 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+
+2 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 100%.
 
 ### By rule
 
@@ -42,16 +44,16 @@ Of the 384 lines labelled as nothing to report, 381 are not reported. 72 more la
 | `classical-public-key` | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 21 | 0 | 0 | 100% | 100% | 0 | 0 | 1 |
-| `ecdh-dh` | 30 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdsa-eddsa-dsa` | 24 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdh-dh` | 58 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdsa-eddsa-dsa` | 60 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 94 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 23 | 0 | 0 |
+| `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 31 | 0 | 0 |
 | `pqc-blocked-by-config` | 64 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `rsa` | 15 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `rsa` | 36 | 0 | 0 | 100% | 100% | 0 | 0 | 1 |
 | `secret-in-config` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -64,30 +66,31 @@ Of the 384 lines labelled as nothing to report, 381 are not reported. 72 more la
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 26 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
-| C# | 19 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
-| Configuration | 131 | 0 | 0 | 100% | 100% | 20 | 0 | 0 |
-| Go | 46 | 0 | 0 | 100% | 100% | 7 | 0 | 0 |
-| Java | 47 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| JavaScript and TypeScript | 45 | 0 | 0 | 100% | 100% | 9 | 0 | 1 |
+| C and C++ | 34 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
+| C# | 26 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Configuration | 158 | 0 | 0 | 100% | 100% | 22 | 0 | 0 |
+| Go | 53 | 0 | 0 | 100% | 100% | 8 | 0 | 0 |
+| Java | 52 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
+| JavaScript and TypeScript | 51 | 0 | 0 | 100% | 100% | 9 | 0 | 2 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| PHP | 15 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
-| Python | 64 | 0 | 0 | 100% | 100% | 16 | 0 | 2 |
-| Rust | 21 | 0 | 0 | 100% | 100% | 5 | 0 | 0 |
+| Kotlin | 17 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| PHP | 23 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
+| Python | 69 | 0 | 0 | 100% | 100% | 16 | 0 | 2 |
+| Rust | 27 | 0 | 0 | 100% | 100% | 6 | 0 | 0 |
 | Shell | 29 | 0 | 0 | 100% | 100% | 4 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Listed, with nothing to list (3)
+#### Listed, with nothing to list (4)
 
 The scanner reports the line at `info`; the label says nothing to report.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `ecb-mode` | Python | an event control block | [help-desk/python/desk/records.py:26](../corpus/calibration/help-desk/python/desk/records.py#L26) |
+| `rsa` | JavaScript and TypeScript | the names of the algorithms that are refused | [courier/typescript/src/keys.ts:39](../corpus/calibration/courier/typescript/src/keys.ts#L39) |
 | `weak-hash` | Python | reads a value, computes nothing | [media-library/python/library/storage.py:30](../corpus/calibration/media-library/python/library/storage.py#L30) |
 | `weak-hash` | JavaScript and TypeScript | the list of what is refused | [media-library/typescript/src/assets.ts:23](../corpus/calibration/media-library/typescript/src/assets.ts#L23) |
 
@@ -95,7 +98,7 @@ The scanner reports the line at `info`; the label says nothing to report.
 
 This set only measures. Its projects were written and labelled without running the scanner and without reading its source, and no rule is corrected against it. If that ever changes, this document will say so.
 
-Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 143 lines labelled as nothing to report, 134 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 80%.
 
@@ -108,7 +111,7 @@ Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more la
 | `classical-certificate` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `classical-public-key` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `curl-insecure` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecb-mode` | 2 | 5 | 1 | 67% | 29% | 0 | 0 | 0 |
+| `ecb-mode` | 2 | 5 | 0 | 100% | 29% | 0 | 0 | 0 |
 | `ecdh-dh` | 12 | 1 | 0 | 100% | 92% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 2 | 0 | n/a | 0% | 0 | 0 | 0 |
@@ -118,7 +121,7 @@ Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more la
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
 | `pqc-blocked-by-config` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
-| `rsa` | 8 | 1 | 0 | 100% | 89% | 0 | 0 | 0 |
+| `rsa` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `secret-in-config` | 21 | 6 | 0 | 100% | 78% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 4 | 0 | 100% | 76% | 0 | 0 | 0 |
@@ -134,11 +137,11 @@ Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more la
 | C and C++ | 4 | 2 | 0 | 100% | 67% | 0 | 0 | 0 |
 | Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
 | Go | 14 | 1 | 2 | 88% | 93% | 1 | 0 | 0 |
-| Java | 11 | 3 | 1 | 92% | 79% | 0 | 0 | 0 |
+| Java | 11 | 3 | 0 | 100% | 79% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 9 | 2 | 0 | 100% | 82% | 2 | 0 | 0 |
-| PHP | 10 | 3 | 1 | 91% | 77% | 2 | 0 | 0 |
+| PHP | 11 | 2 | 1 | 92% | 85% | 2 | 0 | 0 |
 | Python | 15 | 4 | 0 | 100% | 79% | 4 | 0 | 1 |
 | Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
 | Shell | 12 | 3 | 3 | 80% | 80% | 2 | 0 | 0 |
@@ -147,7 +150,7 @@ Of the 143 lines labelled as nothing to report, 133 are not reported. 56 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (40)
+#### Problems not reported (39)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -175,7 +178,6 @@ The label says problem and the scanner reports nothing on the line.
 | `hardcoded-secret` | Python | password of an account on a shared server, in a test | [records-service/tests/test_storage.py:14](../corpus/holdout/records-service/tests/test_storage.py#L14) |
 | `pqc-blocked-by-config` | Configuration | groups pinned to classical ones | [claims-portal/src/main/resources/application.yml:12](../corpus/holdout/claims-portal/src/main/resources/application.yml#L12) |
 | `pqc-blocked-by-config` | Configuration | TLS groups pinned to classical ones | [fleet-agent/config/agent.toml:34](../corpus/holdout/fleet-agent/config/agent.toml#L34) |
-| `rsa` | PHP | RSA-OAEP encryption of the refund request | [membership-site/src/Payment/GatewayCallback.php:53](../corpus/holdout/membership-site/src/Payment/GatewayCallback.php#L53) |
 | `secret-in-config` | Configuration | password inside a connection URL | [billing-api/.env:6](../corpus/holdout/billing-api/.env#L6) |
 | `secret-in-config` | Configuration | encryption key in a configuration file | [billing-api/.env:14](../corpus/holdout/billing-api/.env#L14) |
 | `secret-in-config` | Configuration | merchant secret | [membership-site/config/services.xml:9](../corpus/holdout/membership-site/config/services.xml#L9) |
@@ -202,13 +204,12 @@ The label says problem and the scanner lists the line as inventory.
 |---|---|---|---|
 | `weak-hash` | Configuration | MD5 password authentication for the database | [records-service/docker-compose.yml:32](../corpus/holdout/records-service/docker-compose.yml#L32) |
 
-#### Reported as a problem, and not one (12)
+#### Reported as a problem, and not one (11)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
-| `ecb-mode` | Java | ECB is only the name the JCA gives RSA transformations; no block mode | [claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java:49](../corpus/holdout/claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java#L49) |
 | `hardcoded-secret` | Go | made-up value that only the in-process test server knows | [fleet-agent/daemon/transport/client_test.go:12](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L12) |
 | `private-key-block` | Shell | marker searched by grep, no key | [platform/scripts/provision.sh:18](../corpus/holdout/platform/scripts/provision.sh#L18) |
 | `weak-hash` | JavaScript and TypeScript | name of a scheme in a type, no digest computed | [billing-api/src/auth/credentials.ts:4](../corpus/holdout/billing-api/src/auth/credentials.ts#L4) |

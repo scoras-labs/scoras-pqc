@@ -471,7 +471,11 @@ fn string_role(literal: Node<'_>, src: &str, syntax: &Syntax, at: usize) -> Role
         TextKind::Short => {
             let whole = unquote(src.get(literal.byte_range()).unwrap_or(""));
             if registered_identifier(whole) {
-                Role::Use
+                if refused(literal, src, syntax) {
+                    Role::Name
+                } else {
+                    Role::Use
+                }
             } else if in_a_sentence(src, literal.byte_range(), at) {
                 Role::Text
             } else if labelled(literal, src, syntax) {
@@ -910,6 +914,56 @@ fn regex_argument(literal: Node<'_>, src: &str, syntax: &Syntax) -> bool {
     false
 }
 
+/// Words of a name that say its values are refused.
+const REFUSAL: &[&str] = &[
+    "refused",
+    "forbidden",
+    "denied",
+    "denylist",
+    "blocked",
+    "blocklist",
+    "blacklist",
+    "blacklisted",
+    "disallowed",
+    "rejected",
+    "banned",
+    "prohibited",
+    "unsupported",
+];
+
+/// Whether the string is a value kept under a name that says it is refused:
+/// `REFUSED = new Set(["RSA-OAEP"])`, `forbidden_algorithms = ["ssh-rsa"]`.
+/// The name it is kept under is the nearest one above it, up to the
+/// statement it is in.
+fn refused(literal: Node<'_>, src: &str, syntax: &Syntax) -> bool {
+    let mut child = literal;
+    for _ in 0..MAX_DEPTH {
+        let Some(parent) = child.parent() else {
+            return false;
+        };
+        let kind = parent.kind();
+        let says_so = syntax
+            .labels
+            .iter()
+            .filter(|(k, _)| *k == kind && !syntax.calls.iter().any(|(call, _)| call == k))
+            .filter_map(|(_, f)| field(parent, f))
+            .any(|n| {
+                !holds(n, child)
+                    && usage::words(node_text(n, src))
+                        .iter()
+                        .any(|w| REFUSAL.contains(&w.as_str()))
+            });
+        if says_so {
+            return true;
+        }
+        if is_statement(kind) {
+            return false;
+        }
+        child = parent;
+    }
+    false
+}
+
 /// Whether the code around a short string names it as cryptographic.
 fn labelled(literal: Node<'_>, src: &str, syntax: &Syntax) -> bool {
     let mut child = literal;
@@ -1256,6 +1310,39 @@ mod tests {
         assert_eq!(unquote("full of bugs"), "full of bugs");
         assert!(jose_algorithm("RS256") && jose_algorithm("ES256K") && jose_algorithm("PS512"));
         assert!(!jose_algorithm("HS256") && !jose_algorithm("RS1") && !jose_algorithm("ES"));
+    }
+
+    #[test]
+    fn values_kept_under_a_name_that_refuses_them() {
+        use Role::{Name, Use};
+        // A registered identifier is a parameter where nothing says more.
+        assert_eq!(
+            js("const accepted = new Set([\"RSA-OAEP\"]);\n", "RSA-OAEP"),
+            Some(Use)
+        );
+        for src in [
+            "export const REFUSED = new Set([\"RSA-OAEP\", \"ECDH-ES\"]);\n",
+            "const forbiddenAlgorithms = [\"RSA-OAEP\"];\n",
+            "const policy = { denied: [\"RSA-OAEP\"] };\n",
+        ] {
+            assert_eq!(js(src, "RSA-OAEP"), Some(Name), "{src}");
+        }
+        assert_eq!(
+            py(
+                "BLOCKED_KEY_TYPES = (\"ssh-rsa\", \"ssh-dss\")\n",
+                "ssh-rsa"
+            ),
+            Some(Name)
+        );
+        assert_eq!(
+            go("var rejected = []string{\"ssh-rsa\"}", "ssh-rsa"),
+            Some(Name)
+        );
+        // The name of a call says nothing about what it is given.
+        assert_eq!(
+            js("const key = await unsupported(\"RSA-OAEP\");\n", "RSA-OAEP"),
+            Some(Use)
+        );
     }
 
     #[test]

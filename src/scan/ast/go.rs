@@ -157,6 +157,51 @@ static SPECS: &[Spec] = &[
         "X25519",
         Param::None,
     ),
+    // The boxes and the signatures of NaCl: X25519 and Ed25519.
+    spec(
+        "golang.org/x/crypto/nacl/box.GenerateKey",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/box.Precompute",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/box.Seal",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/box.Open",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/box.SealAnonymous",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/box.OpenAnonymous",
+        KEX,
+        "X25519",
+        Param::None,
+    ),
+    spec(
+        "golang.org/x/crypto/nacl/sign.GenerateKey",
+        SIG,
+        "EdDSA",
+        ED25519,
+    ),
+    spec("golang.org/x/crypto/nacl/sign.Sign", SIG, "EdDSA", ED25519),
+    spec("golang.org/x/crypto/nacl/sign.Open", SIG, "EdDSA", ED25519),
     // Hashes and ciphers
     spec("crypto/md5.New", "weak-hash", "MD5", Param::None),
     spec("crypto/md5.Sum", "weak-hash", "MD5", Param::None),
@@ -466,6 +511,22 @@ func main() {
         );
         assert!(a.findings.iter().all(|f| f.confidence == Confidence::High));
         assert!(a.findings.iter().all(|f| f.detection == Detection::Ast));
+    }
+
+    #[test]
+    fn boxes_and_signatures_of_nacl() {
+        let src = "package p\n\nimport (\n\t\"crypto/rand\"\n\n\t\"golang.org/x/crypto/nacl/box\"\n\t\"golang.org/x/crypto/nacl/secretbox\"\n\t\"golang.org/x/crypto/nacl/sign\"\n)\n\nfunc pairs(out, message []byte, nonce *[24]byte, key *[32]byte) {\n\tbox.GenerateKey(rand.Reader)\n\tsign.GenerateKey(rand.Reader)\n\tsecretbox.Seal(out, message, nonce, key)\n}\n";
+        let found: Vec<(String, usize, Option<String>)> = rows(&analyze(src))
+            .into_iter()
+            .map(|(rule, line, algorithm, _)| (rule, line, algorithm))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("ecdh-dh".to_string(), 12, Some("X25519".to_string())),
+                ("ecdsa-eddsa-dsa".to_string(), 13, Some("EdDSA".to_string())),
+            ]
+        );
     }
 
     #[test]
