@@ -312,7 +312,11 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         } else {
             context
         };
-        scan_line(c, line_context, line_no, line, out);
+        // A value that goes on over the next lines is read whole by the
+        // rules that are about it. `line` is a part of `text`.
+        let after = line.as_ptr() as usize - text.as_ptr() as usize + line.len();
+        let value = rules::continued(line, &text[after..]);
+        scan_line(c, line_context, line_no, line, value.as_ref(), out);
     }
     weak_randomness_by_function(c, context, &test_lines, text, first, out);
     // A language with a syntax detector: calls resolved from the tree take
@@ -423,10 +427,18 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
 /// the secret redacted when any secret rule matches it, so a non-secret rule
 /// can never echo a secret that shares its line.
 pub(crate) fn line_evidence(kind: FileKind, line: &str) -> String {
+    evidence(kind, line, None)
+}
+
+/// The same when a secret may start on the line and go on over the next
+/// ones: `hidden_from` is where it starts, and the line is hidden from
+/// there to its end.
+fn evidence(kind: FileKind, line: &str, hidden_from: Option<usize>) -> String {
     let secret_span = LINE_RULES
         .iter()
         .filter(|r| r.redact && r.scope.applies(kind))
         .filter_map(|r| r.secret_span(line))
+        .chain(hidden_from.map(|start| (start, line.len())))
         .min();
     match secret_span {
         Some((s, e)) => redact::redact(line, s, e),
@@ -434,17 +446,38 @@ pub(crate) fn line_evidence(kind: FileKind, line: &str) -> String {
     }
 }
 
-fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &mut Vec<Finding>) {
+fn scan_line(
+    c: &Candidate,
+    context: Context,
+    line_no: usize,
+    line: &str,
+    value: Option<&rules::Continued>,
+    out: &mut Vec<Finding>,
+) {
     /// Rules reported next to another finding of their category.
     const INDEPENDENT: &[&str] = &["pqc-blocked-by-config"];
     let mut seen: Vec<Category> = Vec::new();
     let mut independent: Vec<&str> = Vec::new();
+    // Where a secret that goes on over the next lines starts on this one.
+    let mut hidden_from: Option<usize> = None;
     for rule in LINE_RULES.iter() {
         if !rule.scope.applies(c.kind) {
             continue;
         }
-        if !rule.fires(line) {
-            continue;
+        match value.filter(|v| v.read_by(rule.id)) {
+            Some(v) => {
+                let Some(start) = rule.fires_over(line, &v.text) else {
+                    continue;
+                };
+                if rule.redact {
+                    hidden_from = Some(hidden_from.map_or(start, |h| h.min(start)));
+                }
+            }
+            None => {
+                if !rule.fires(line) {
+                    continue;
+                }
+            }
         }
         let meta = catalog::expect(rule.id);
         let (mut category, mut severity) = (meta.category, meta.severity);
@@ -467,7 +500,7 @@ fn scan_line(c: &Candidate, context: Context, line_no: usize, line: &str, out: &
             }
             seen.push(category);
         }
-        let mut f = meta.finding(line_evidence(c.kind, line));
+        let mut f = meta.finding(evidence(c.kind, line, hidden_from));
         if rule.names_algorithm
             && let Some(m) = rule.re.find(line)
             && let Some(a) = algorithms::resolve_match(line, m.start(), m.end(), meta.primitive)
@@ -950,6 +983,80 @@ mod tests {
         assert_eq!(
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
+        );
+    }
+
+    #[test]
+    fn values_over_several_lines_are_reported_where_they_start() {
+        use crate::model::Detection;
+        let bytes = |n: usize| {
+            (0..n)
+                .map(|i| format!("0x{:02x}", 0x21 + i))
+                .collect::<Vec<_>>()
+        };
+        // The bytes of a key on the lines after its name, and the first of
+        // them on the line of the name: one finding, and no byte in it.
+        let b = bytes(32);
+        let c = format!(
+            "static const uint8_t hmac_key[32] = {{ {},\n    {},\n    {} }};\n",
+            b[..4].join(", "),
+            b[4..18].join(", "),
+            b[18..].join(", ")
+        );
+        let f = run("src/keys.c", FileKind::Code, &c);
+        assert_eq!(rules(&f), [("hardcoded-key-bytes", 1, Detection::Pattern)]);
+        assert!(!f[0].evidence.contains("0x"), "{}", f[0].evidence);
+        assert!(f[0].evidence.contains("hmac_key"), "{}", f[0].evidence);
+        // A hexadecimal key on the line after the call that decodes it.
+        let py = format!(
+            "SIGNING_KEY = bytes.fromhex(\n    \"{}\"\n)\n",
+            "3fa9".repeat(16)
+        );
+        let f = run("src/keys.py", FileKind::Code, &py);
+        assert_eq!(
+            rules(&f),
+            [("hardcoded-key-or-nonce", 1, Detection::Pattern)]
+        );
+        // The brace of the list on its own line.
+        let cs = format!(
+            "class K\n{{\n    static readonly byte[] SigningKey = new byte[]\n    {{\n        {},\n    }};\n}}\n",
+            bytes(16).join(", ")
+        );
+        let f = run("src/Keys.cs", FileKind::Code, &cs);
+        assert_eq!(rules(&f), [("hardcoded-key-bytes", 3, Detection::Pattern)]);
+        // A key inside a value that starts on an earlier line is reported
+        // on its own line, once.
+        let js = format!(
+            "const keys = {{\n  encryptionKey: \"{}\",\n}};\n",
+            "3fa9".repeat(16)
+        );
+        let f = run("src/keys.js", FileKind::Code, &js);
+        assert_eq!(
+            rules(&f),
+            [("hardcoded-key-or-nonce", 2, Detection::Pattern)]
+        );
+        // A public key, a table and a list of names are not keys.
+        let quiet = format!(
+            "static const uint8_t update_public_key[16] = {{\n    {b},\n}};\nstatic const uint8_t key_table[16] = {{\n    {b},\n}};\nconst char *key_names[] = {{\n    \"signing\",\n}};\n",
+            b = bytes(16).join(", ")
+        );
+        assert!(run("src/tables.c", FileKind::Code, &quiet).is_empty());
+        // A list of groups in Go that opens at the end of the line: a
+        // hybrid group on one of the next lines is in the list.
+        let hybrid = "package c\n\nvar conf = &tls.Config{\n\tCurvePreferences: []tls.CurveID{\n\t\ttls.X25519MLKEM768,\n\t\ttls.X25519,\n\t},\n}\n";
+        let f = run("conf.go", FileKind::Code, hybrid);
+        assert!(
+            f.iter().all(|f| f.rule != "pqc-blocked-by-config"),
+            "{:?}",
+            rules(&f)
+        );
+        let classical = "package c\n\nvar conf = &tls.Config{\n\tCurvePreferences: []tls.CurveID{\n\t\ttls.CurveP256,\n\t\ttls.CurveP384,\n\t},\n}\n";
+        let f = run("conf.go", FileKind::Code, classical);
+        assert!(
+            f.iter()
+                .any(|f| f.rule == "pqc-blocked-by-config" && f.line == Some(4)),
+            "{:?}",
+            rules(&f)
         );
     }
 

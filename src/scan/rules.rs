@@ -75,6 +75,25 @@ impl LineRule {
         }
     }
 
+    /// Where the rule fires on a value that starts on `line` and goes on
+    /// over the next lines (`value` is [`Continued::text`]): the start of
+    /// the match, which is on the line itself. A match that starts on a
+    /// later line belongs to that line.
+    pub fn fires_over(&self, line: &str, value: &str) -> Option<usize> {
+        if self.gate.as_ref().is_some_and(|g| !g.is_match(value)) {
+            return None;
+        }
+        if self.unless.as_ref().is_some_and(|u| u.is_match(value)) {
+            return None;
+        }
+        self.re
+            .captures_iter(value)
+            .filter(|c| self.accept.is_none_or(|accept| accept(c)))
+            .filter_map(|c| c.get(0))
+            .map(|m| m.start())
+            .find(|start| *start < line.len())
+    }
+
     /// True when the rule fires on the line.
     pub fn fires(&self, line: &str) -> bool {
         if self.gate.as_ref().is_some_and(|g| !g.is_match(line)) {
@@ -95,15 +114,17 @@ fn re(p: &str) -> Regex {
 }
 
 /// A name that says key material: `key`, `iv`, `nonce`, `secret`, `seed` or
-/// `salt` at its start, or as a later word of a snake_case or camelCase name
-/// (`master_key`, `EXPORT_KEY_V2`, `staticIv`). A word that only contains
-/// one of them (`monkey`, `private`, `keyring`) is not such a name. For a
-/// pattern that starts with `(?i)`.
+/// `salt` at its start, or as a later word of a snake_case, camelCase or
+/// PascalCase name (`master_key`, `EXPORT_KEY_V2`, `staticIv`,
+/// `SigningKey`). A word that only contains one of them (`monkey`,
+/// `private`, `keyring`, `NATIVE`) is not such a name: in a name that starts
+/// with a capital, the word has a lower-case letter or a digit before it.
+/// For a pattern that starts with `(?i)`.
 const KEY_NAME: &str = concat!(
     r"\b(?P<name>",
     r"(?:key|chave|nonce|iv|secret|seed|salt)\w*",
     r"|\w+?_(?:key|chave|nonce|iv|secret|seed|salt)s?(?:[_0-9]\w*)?",
-    r"|(?-i:[a-z][A-Za-z0-9]*?(?:Key|Chave|Nonce|Iv|IV|Secret|Seed|Salt)(?:[A-Z0-9_]\w*|s)?)",
+    r"|(?-i:(?:[a-z][A-Za-z0-9]*?|[A-Z][A-Za-z0-9]*?[a-z0-9])(?:Key|Chave|Nonce|Iv|IV|Secret|Seed|Salt)(?:[A-Z0-9_]\w*|s)?)",
     r")",
 );
 
@@ -227,6 +248,8 @@ const NOT_KEY_MATERIAL: &[&str] = &[
     "dedup",
     "dedupe",
     "lookup",
+    "table",
+    "tables",
     "index",
     "row",
     "column",
@@ -280,9 +303,14 @@ fn names_digest(word: &str) -> bool {
 /// it says otherwise.
 fn key_material(c: &Captures<'_>) -> bool {
     c.name("name").is_some_and(|name| {
-        !usage::words(name.as_str())
-            .iter()
-            .any(|w| NOT_KEY_MATERIAL.contains(&w.as_str()) || names_digest(w))
+        !usage::words(name.as_str()).iter().any(|w| {
+            // A word after the digits of an algorithm is a word of its own
+            // (`Ed25519PublicKey` gives `ed25519public`).
+            let after_digits = w.rsplit(|c: char| c.is_ascii_digit()).next().unwrap_or(w);
+            NOT_KEY_MATERIAL.contains(&w.as_str())
+                || NOT_KEY_MATERIAL.contains(&after_digits)
+                || names_digest(w)
+        })
     })
 }
 
@@ -681,6 +709,168 @@ const NOT_A_CLASSICAL_SIGNATURE: &str = concat!(
     r"|KexAlgorithms|CurvePreferences|SSLOpenSSLConfCmd)",
 );
 
+/// One byte in a list, with what a language needs around it: a cast in
+/// Java and C (`(byte) 0x9c`), a conversion in Kotlin (`0x9c.toByte()`), a
+/// suffix in Rust (`0x9cu8`). For a pattern that starts with `(?i)`.
+const BYTE: &str = r"(?:\(\s*(?:s?byte|(?:unsigned\s+)?char|uint8_t|u8)\s*\)\s*)?0x[0-9a-f]{2}(?:\.toByte\(\)|_?u8|u)?";
+
+/// What opens a list of bytes: in such a list, numbers in decimal are bytes
+/// too (`new byte[] {12, -87, 3}`, `bytes([12, 169, 3])`). For a pattern
+/// that starts with `(?i)`.
+const BYTE_LIST_OPENS: &str = concat!(
+    r"(?:bytes\(\s*\[|bytearray\(\s*\[|byteArrayOf\(|new\s+s?byte\s*\[\s*\]\s*\{|\[\d*\]byte\{",
+    r"|Uint8Array(?:\.of\(|\(\s*\[)|Buffer\.from\(\s*\[|\[u8;\s*\d+\]\s*=\s*\[)\s*",
+);
+
+/// A text of sixteen characters or more with nothing that says a path, a
+/// format or a name with parts (`:`, `%`, `{`, `/`, an escape).
+const TEXT: &str = r#"["'][^"'\n:%{}/\\]{16,}["']"#;
+
+/// The most lines, after the one that starts it, that a value is read over.
+const MAX_CONTINUATION_LINES: usize = 64;
+
+/// The most bytes of a value that is read over several lines.
+const MAX_CONTINUATION_BYTES: usize = 4096;
+
+/// One of the words of [`KEY_NAME`], anywhere: what every line with such a
+/// name has. The patterns about keys are large, and most lines have none of
+/// these words.
+static KEY_WORD: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)key|chave|nonce|iv|secret|seed|salt"));
+
+/// The start of a value given to a name that says key material, with no
+/// parenthesis before the name (a parameter is not a value):
+/// `EXPORT_KEY = {`, `MASTER_KEY: [u8; 32] = [`, `"encryption_key": [`.
+static KEY_VALUE_STARTS: LazyLock<Regex> = LazyLock::new(|| {
+    re(&format!(
+        r#"(?i)^[^()\n]*?{KEY_NAME}["']?[^\n=(){{}}]{{0,40}}(?:=(?:[^=]|$)|:(?:[^:]|$))"#
+    ))
+});
+
+/// A list of the groups of Go's `crypto/tls` that opens at the end of a
+/// line, with one group on each of the next lines.
+static GROUP_LIST_STARTS: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\bCurvePreferences\s*:\s*\[\]tls\.CurveID\{\s*$"));
+
+/// A value that starts on one line and goes on over the next ones: the bytes
+/// of a key in a list that a formatter wraps, a list of groups with one name
+/// on each line. The rules that read such a value see it whole, and report
+/// it on the line where it starts.
+pub(crate) struct Continued {
+    /// The line, then the lines of its value with no comments, joined by
+    /// spaces. The text of the line itself is unchanged, so an offset inside
+    /// it is the same in both.
+    pub text: String,
+    /// The value is given to a name that says key material.
+    keys: bool,
+    /// The value is a list of key-exchange groups.
+    groups: bool,
+}
+
+impl Continued {
+    /// True when `rule` reads this value rather than the line alone.
+    pub fn read_by(&self, rule: &str) -> bool {
+        match rule {
+            "hardcoded-key-or-nonce" | "hardcoded-key-bytes" => self.keys,
+            "pqc-blocked-by-config" => self.groups,
+            _ => false,
+        }
+    }
+}
+
+/// Opening brackets less closing brackets in `text`, outside its strings.
+fn nesting(text: &str) -> i32 {
+    let bytes = text.as_bytes();
+    let (mut depth, mut quote, mut i) = (0, 0u8, 0);
+    while i < bytes.len() {
+        let c = bytes[i];
+        if quote != 0 {
+            if c == b'\\' {
+                i += 1;
+            } else if c == quote {
+                quote = 0;
+            }
+        } else {
+            match c {
+                // A quote with no second one after it is not a string (a
+                // lifetime in Rust, an apostrophe).
+                b'"' | b'\'' | b'`' if bytes[i + 1..].contains(&c) => quote = c,
+                b'{' | b'[' | b'(' => depth += 1,
+                b'}' | b']' | b')' => depth -= 1,
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    depth
+}
+
+/// A line of a value without the comment at its end, trimmed.
+fn without_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let (mut quote, mut i) = (0u8, 0);
+    while i < bytes.len() {
+        let c = bytes[i];
+        if quote != 0 {
+            if c == b'\\' {
+                i += 1;
+            } else if c == quote {
+                quote = 0;
+            }
+        } else if matches!(c, b'"' | b'\'' | b'`') && bytes[i + 1..].contains(&c) {
+            quote = c;
+        } else if (c == b'/' && bytes.get(i + 1) == Some(&b'/'))
+            || (c == b'#' && (i == 0 || bytes[i - 1].is_ascii_whitespace()))
+        {
+            return line[..i].trim();
+        }
+        i += 1;
+    }
+    line.trim()
+}
+
+/// The value that starts on `line` and goes on over the next lines, when a
+/// rule reads such values. `rest` is the text of the file from the end of
+/// the line on.
+pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
+    let end = line.trim_end();
+    // What is cheap to see first: the line ends inside a value.
+    let goes_on = match *end.as_bytes().last()? {
+        b'{' | b'[' | b'(' | b'=' => true,
+        b',' => nesting(end) > 0,
+        // The brace of the list on the next line (`= new byte[]`).
+        b']' => rest
+            .lines()
+            .nth(1)
+            .is_some_and(|l| l.trim_start().starts_with('{')),
+        _ => false,
+    };
+    if !goes_on {
+        return None;
+    }
+    let keys = KEY_WORD.is_match(line) && KEY_VALUE_STARTS.is_match(line);
+    let groups = GROUP_LIST_STARTS.is_match(line);
+    if !keys && !groups {
+        return None;
+    }
+    let mut text = String::with_capacity(line.len() + 256);
+    text.push_str(line);
+    let mut depth = nesting(line);
+    // `rest` starts with the end of the line: its first line is empty.
+    for next in rest.lines().skip(1).take(MAX_CONTINUATION_LINES) {
+        let part = without_comment(next);
+        if text.len() + part.len() + 1 > MAX_CONTINUATION_BYTES {
+            break;
+        }
+        text.push(' ');
+        text.push_str(part);
+        depth += nesting(part);
+        if depth <= 0 {
+            break;
+        }
+    }
+    Some(Continued { text, keys, groups })
+}
+
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
 const PQ_CONTEXT: &str = r"(?i)(?:mlkem|ml-kem|ml_kem|kyber|sntrup|frodo|hqc)";
 
@@ -772,20 +962,41 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(key_material),
-            gate: None,
+            gate: Some(KEY_WORD.clone()),
         },
         LineRule {
             id: "hardcoded-key-bytes",
-            re: re(&format!(
-                r"(?i){KEY_NAME}\b[^\n]{{0,40}}?(?:(?:0x[0-9a-f]{{2}}\s*,\s*){{15,}}0x[0-9a-f]{{2}}|(?:\\x[0-9a-f]{{2}}){{16,}}|\[\s*0x[0-9a-f]{{2}}(?:u8)?\s*;\s*(?:1[6-9]|[2-9]\d|\d{{3,}})\s*\]|bytes\(\s*\[\s*0x[0-9a-f]{{2}}\s*\]\s*\)\s*\*\s*\d{{2,}})",
-            )),
+            re: re(&[
+                r"(?i){KEY_NAME}\b(?:[^\n]{0,40}?(?:",
+                // Twelve bytes or more (the nonce of AES-GCM has twelve).
+                r"(?:{BYTE}\s*,\s*){11,}{BYTE}",
+                r"|(?:\\x[0-9a-f]{2}){12,}",
+                // One byte repeated.
+                r"|\[\s*0x[0-9a-f]{2}(?:u8)?\s*;\s*(?:1[6-9]|[2-9]\d|\d{3,})\s*\]",
+                r"|bytes\(\s*\[\s*0x[0-9a-f]{2}\s*\]\s*\)\s*\*\s*\d{2,}",
+                // Numbers in decimal, in what opens a list of bytes.
+                r"|{BYTE_LIST_OPENS}(?:-?\d{1,3}\s*,\s*){11,}-?\d{1,3}\b)",
+                // A text as the bytes of the key: an array of characters in
+                // C, a literal of bytes, a text that is turned into bytes.
+                r"|\[\d*\]\s*=\s*{TEXT}",
+                r#"|["']?\s*(?::?=|:|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*(?:"#,
+                r#"b["']\\x[0-9a-f]{2}["']\s*\*\s*\d{2,}"#,
+                r"|\*?b{TEXT}|\[\]byte\(\s*{TEXT}",
+                r"|{TEXT}\s*\.\s*(?:getBytes|toByteArray|encodeToByteArray|encode|as_bytes)\b",
+                r"|[\w.]*(?:GetBytes|Buffer\.from|\.encode)\(\s*{TEXT}))",
+            ]
+            .concat()
+            .replace("{KEY_NAME}", KEY_NAME)
+            .replace("{BYTE_LIST_OPENS}", BYTE_LIST_OPENS)
+            .replace("{BYTE}", BYTE)
+            .replace("{TEXT}", TEXT)),
             unless: None,
             scope: Scope::Any,
             redact: true,
             names_algorithm: false,
             classify_usage: false,
             accept: Some(key_material),
-            gate: None,
+            gate: Some(KEY_WORD.clone()),
         },
         // ------------------------------------------------------------ quantum-vulnerable
         LineRule {
@@ -1404,6 +1615,82 @@ mod tests {
                 "url: postgres://postgres:postgres@db:5432/app",
             ],
         );
+    }
+
+    #[test]
+    fn key_bytes_in_the_forms_of_several_languages() {
+        check(
+            "hardcoded-key-bytes",
+            &[
+                "private static final byte[] KEY = {0x0e, (byte) 0xfe, 0x58, 0x61, (byte) 0xc6, 0x5d, (byte) 0xa9, (byte) 0xa4, 0x3c, 0x2c, (byte) 0x85, (byte) 0xf0, 0x68, 0x73, 0x62, 0x24};",
+                "val signingKey = byteArrayOf(0x0e, 0xfe.toByte(), 0x58, 0x61, 0xc6.toByte(), 0x5d, 0xa9.toByte(), 0xa4.toByte(), 0x3c, 0x2c, 0x85.toByte(), 0xf0.toByte(), 0x68, 0x73, 0x62, 0x24)",
+                "var recordNonce = [12]byte{0x81, 0xa6, 0x65, 0x7b, 0x62, 0x3a, 0x95, 0xf3, 0x79, 0x4a, 0x01, 0x8f}",
+                "private static final byte[] FIXED_IV = new byte[] {14, -2, 88, 97, -58, 93, -87, -92, 60, 44, -123, -16, 104, 115, 98, 36};",
+                "let iv = new Uint8Array([129, 166, 101, 123, 98, 58, 149, 243, 121, 74, 1, 143]);",
+                r#"STATIC_IV = b"\x00" * 16"#,
+                r#"static FIXED_NONCE: &[u8; 12] = b"\x81\xa6\x65\x7b\x62\x3a\x95\xf3\x79\x4a\x01\x8f";"#,
+                r#"BACKUP_KEY = b"f8nWMEQXLeg75XZpZx8fgNF6f44LgtES""#,
+                r#"const PACKAGE_KEY: &[u8; 16] = b"3MhyKd773B2PQKrq";"#,
+                r#"var legacyKey = []byte("NGBZi35AacdHScZy")"#,
+                r#"legacyKey := []byte("2DhsJNWHdTG6WTgj")"#,
+                r#"private static final byte[] ARCHIVE_KEY = "vKfb7Hy62CNad4Gj".getBytes(StandardCharsets.UTF_8);"#,
+                r#"private val cookieKey = "272bWarfUFh9AGg8irsp37fkkjbd9qUJ".toByteArray()"#,
+                r#"private static readonly byte[] StorageKey = Encoding.UTF8.GetBytes("3ANXYQCHJtQ7gGRCuLtuF9nbPHecbZja");"#,
+                r#"const cookieSecret = Buffer.from("fUgJpVf3DkgUAuFHLW63Bn7T", "utf8");"#,
+                r#"static const unsigned char storage_iv[16] = "D8su99f8Kwwn3tz2";"#,
+                "private static readonly byte[] SigningKey = { 0x0E, 0xFE, 0x58, 0x61, 0xC6, 0x5D, 0xA9, 0xA4, 0x3C, 0x2C, 0x85, 0xF0, 0x68, 0x73, 0x62, 0x24 };",
+            ],
+            &[
+                r#"if constant_time.bytes_eq(secret, b"\x00" * 32):"#,
+                "export const keyCodes = [37, 38, 39, 40, 13, 27, 32, 9, 16, 17, 18, 20, 33, 34, 35, 36];",
+                "private static final int[] KEY_COLUMN_ORDER = {3, 0, 7, 1, 12, 4, 9, 2, 15, 5, 11, 6, 14, 8, 13, 10};",
+                "static const uint8_t key_table[16] = {0x0e, 0xfe, 0x58, 0x61, 0xc6, 0x5d, 0xa9, 0xa4, 0x3c, 0x2c, 0x85, 0xf0, 0x68, 0x73, 0x62, 0x24};",
+                "static const uint8_t kEd25519PublicKey[16] = {0x0e, 0xfe, 0x58, 0x61, 0xc6, 0x5d, 0xa9, 0xa4, 0x3c, 0x2c, 0x85, 0xf0, 0x68, 0x73, 0x62, 0x24};",
+                "NATIVE_HEADER = [0x81, 0xa6, 0x65, 0x7b, 0x62, 0x3a, 0x95, 0xf3, 0x79, 0x4a, 0x01, 0x8f]",
+                r#"cache_key = b"user-profile-cache-entry""#,
+                r#"key = b"users:%d:profile:v2" % user_id"#,
+                r#"label = "sixteen byte text".encode()"#,
+                r#"value = lookup(key, b"default value of the entry")"#,
+                "let iv = new Uint8Array(12);",
+                "let mut salt = [0u8; 16];",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_value_goes_on_over_the_next_lines() {
+        let value = |text: &str| {
+            let line = text.lines().next().unwrap();
+            continued(line, &text[line.len()..]).map(|v| v.text)
+        };
+        // The list closes: the value ends there, and comments are left out.
+        assert_eq!(
+            value("KEY = [\n    0x01,  # first\n    0x02, // second\n]\nOTHER = 1\n").as_deref(),
+            Some("KEY = [ 0x01, 0x02, ]")
+        );
+        // The brace of the list on the next line.
+        assert_eq!(
+            value("byte[] Key = new byte[]\n{\n    0x01,\n};\nint x;\n").as_deref(),
+            Some("byte[] Key = new byte[] { 0x01, };")
+        );
+        // The first bytes on the line of the name.
+        assert_eq!(
+            value("uint8_t key[4] = { 0x01, 0x02,\n  0x03, 0x04 };\nint x;\n").as_deref(),
+            Some("uint8_t key[4] = { 0x01, 0x02, 0x03, 0x04 };")
+        );
+        // A lifetime is not the start of a string.
+        assert_eq!(
+            value("static KEY: &'static [u8] = &[\n    0x01,\n];\n").as_deref(),
+            Some("static KEY: &'static [u8] = &[ 0x01, ];")
+        );
+        // A line that ends its statement, a parameter, a name that is not
+        // about a key: nothing to read on.
+        assert!(value("KEY = [0x01, 0x02]\nOTHER = [\n").is_none());
+        assert!(value("fn seal(key: &[u8]) -> Vec<u8> {\n    body();\n}\n").is_none());
+        assert!(value("if (key == null) {\n    body();\n}\n").is_none());
+        assert!(value("let table = [\n    0x01,\n];\n").is_none());
+        // A list of groups in Go.
+        assert!(value("\tCurvePreferences: []tls.CurveID{\n\t\ttls.X25519,\n\t},\n").is_some());
     }
 
     #[test]

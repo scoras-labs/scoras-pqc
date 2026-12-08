@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 176 | 2 | 5 | 97% | 99% | 20 | 0 | 1 |
-| `holdout` | 6 | 64 | 390 | 160 | 55 | 14 | 92% | 74% | 24 | 4 | 2 |
+| `calibration` | 7 | 60 | 349 | 201 | 1 | 4 | 98% | 100% | 20 | 0 | 1 |
+| `holdout` | 6 | 64 | 390 | 163 | 52 | 13 | 93% | 76% | 24 | 4 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 124 lines labelled as nothing to report, 122 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -45,11 +45,11 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `ecdh-dh` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 22 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
-| `hardcoded-key-bytes` | 4 | 1 | 0 | 100% | 80% | 0 | 0 | 0 |
-| `hardcoded-key-or-nonce` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `hardcoded-key-bytes` | 26 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `hardcoded-key-or-nonce` | 7 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-secret` | 19 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
-| `pqc-blocked-by-config` | 12 | 0 | 1 | 92% | 100% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 12 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `rsa` | 15 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -64,36 +64,36 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 8 | 1 | 0 | 100% | 89% | 2 | 0 | 0 |
+| C and C++ | 11 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
+| C# | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Configuration | 59 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
-| Go | 22 | 0 | 2 | 92% | 100% | 1 | 0 | 0 |
-| Java | 19 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 20 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| Go | 25 | 0 | 1 | 96% | 100% | 1 | 0 | 0 |
+| Java | 22 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
+| JavaScript and TypeScript | 23 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 25 | 1 | 2 | 93% | 96% | 4 | 0 | 0 |
-| Rust | 7 | 0 | 1 | 88% | 100% | 1 | 0 | 0 |
+| Kotlin | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Python | 29 | 1 | 2 | 94% | 97% | 4 | 0 | 0 |
+| Rust | 10 | 0 | 1 | 91% | 100% | 1 | 0 | 0 |
 | Shell | 13 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (2)
+#### Problems not reported (1)
 
 The label says problem and the scanner reports nothing on the line.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
-| `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:13](../corpus/calibration/device-agent/src/tls.c#L13) |
 
-#### Reported as a problem, and not one (5)
+#### Reported as a problem, and not one (4)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
 | Rule | Language | The line | Where |
 |---|---|---|---|
-| `pqc-blocked-by-config` | Go | the list, on the next lines, starts with a hybrid group | [gateway/internal/tlsconf/tlsconf.go:14](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L14) |
 | `weak-cipher` | Python | error message | [web-service/app/messages.py:12](../corpus/calibration/web-service/app/messages.py#L12) |
 | `weak-hash` | Rust | name of a stored object | [device-agent/agent/src/crypto.rs:33](../corpus/calibration/device-agent/agent/src/crypto.rs#L33) |
 | `weak-hash` | Go | name of a stored object | [gateway/internal/store/store.go:14](../corpus/calibration/gateway/internal/store/store.go#L14) |
@@ -111,9 +111,9 @@ The scanner reports the line at `info`; the label says nothing to report.
 
 This set only measures. Its projects were written and labelled without running the scanner and without reading its source, and no rule is corrected against it. If that ever changes, this document will say so.
 
-Of the 143 lines labelled as nothing to report, 131 are not reported. 55 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 143 lines labelled as nothing to report, 132 are not reported. 55 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-19 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 73%.
+19 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 75%.
 
 ### By rule
 
@@ -128,11 +128,11 @@ Of the 143 lines labelled as nothing to report, 131 are not reported. 55 more la
 | `ecdh-dh` | 12 | 1 | 0 | 100% | 92% | 0 | 0 | 0 |
 | `ecdsa-eddsa-dsa` | 14 | 2 | 0 | 100% | 88% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 2 | 0 | n/a | 0% | 0 | 0 | 0 |
-| `hardcoded-key-bytes` | 1 | 6 | 0 | 100% | 14% | 0 | 0 | 0 |
+| `hardcoded-key-bytes` | 4 | 3 | 0 | 100% | 57% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 3 | 4 | 0 | 100% | 43% | 0 | 0 | 0 |
 | `hardcoded-secret` | 6 | 8 | 1 | 86% | 43% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
-| `pqc-blocked-by-config` | 10 | 6 | 1 | 91% | 62% | 0 | 0 | 0 |
+| `pqc-blocked-by-config` | 10 | 6 | 0 | 100% | 62% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
 | `rsa` | 8 | 1 | 0 | 100% | 89% | 0 | 0 | 0 |
 | `secret-in-config` | 20 | 7 | 0 | 100% | 74% | 0 | 0 | 0 |
@@ -147,23 +147,23 @@ Of the 143 lines labelled as nothing to report, 131 are not reported. 55 more la
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 3 | 3 | 1 | 75% | 50% | 0 | 0 | 0 |
+| C and C++ | 4 | 2 | 1 | 80% | 67% | 0 | 0 | 0 |
 | Configuration | 77 | 17 | 2 | 97% | 82% | 11 | 1 | 0 |
-| Go | 10 | 5 | 3 | 77% | 67% | 1 | 0 | 0 |
+| Go | 10 | 5 | 2 | 83% | 67% | 1 | 0 | 0 |
 | Java | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
-| JavaScript and TypeScript | 14 | 6 | 2 | 88% | 70% | 3 | 0 | 0 |
+| JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 8 | 3 | 0 | 100% | 73% | 2 | 0 | 0 |
 | PHP | 9 | 4 | 1 | 90% | 69% | 0 | 2 | 0 |
 | Python | 14 | 5 | 0 | 100% | 74% | 4 | 0 | 1 |
-| Rust | 2 | 4 | 1 | 67% | 33% | 1 | 1 | 1 |
+| Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
 | Shell | 11 | 4 | 3 | 79% | 73% | 2 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (54)
+#### Problems not reported (51)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -181,9 +181,6 @@ The label says problem and the scanner reports nothing on the line.
 | `fake-pqc` | Java | the comment says the transport pair is ML-KEM-768; the code generates RSA and wraps with RSA-OAEP | [claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java](../corpus/holdout/claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java) |
 | `fake-pqc` | Python | docstring and manifest say ML-KEM-768; the key is wrapped with RSA-OAEP | [records-service/worker/backup.py](../corpus/holdout/records-service/worker/backup.py) |
 | `hardcoded-key-bytes` | JavaScript and TypeScript | fixed HMAC key written as a byte array | [billing-api/src/auth/credentials.ts:12](../corpus/holdout/billing-api/src/auth/credentials.ts#L12) |
-| `hardcoded-key-bytes` | JavaScript and TypeScript | fixed 3DES key written as a byte array | [billing-api/src/storage/notes.ts:9](../corpus/holdout/billing-api/src/storage/notes.ts#L9) |
-| `hardcoded-key-bytes` | C and C++ | 3DES transport key as a byte array | [fleet-agent/token/hwtoken.c:14](../corpus/holdout/fleet-agent/token/hwtoken.c#L14) |
-| `hardcoded-key-bytes` | Rust | HMAC key as a byte array | [fleet-agent/updater/src/verify.rs:12](../corpus/holdout/fleet-agent/updater/src/verify.rs#L12) |
 | `hardcoded-key-bytes` | Python | one fixed IV for every archive | [records-service/records_service/legacy_archive.py:17](../corpus/holdout/records-service/records_service/legacy_archive.py#L17) |
 | `hardcoded-key-bytes` | Python | AES key as a bytes literal | [records-service/records_service/legacy_archive.py:19](../corpus/holdout/records-service/records_service/legacy_archive.py#L19) |
 | `hardcoded-key-or-nonce` | JavaScript and TypeScript | fixed IV as a hex string | [billing-api/src/storage/notes.ts:13](../corpus/holdout/billing-api/src/storage/notes.ts#L13) |
@@ -232,7 +229,7 @@ The label says problem and the scanner lists the line as inventory.
 |---|---|---|---|
 | `weak-hash` | Configuration | MD5 password authentication for the database | [records-service/docker-compose.yml:32](../corpus/holdout/records-service/docker-compose.yml#L32) |
 
-#### Reported as a problem, and not one (14)
+#### Reported as a problem, and not one (13)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
@@ -240,7 +237,6 @@ The scanner reports the line above `info`; the label says inventory or nothing.
 |---|---|---|---|
 | `ecb-mode` | Java | ECB is only the name the JCA gives RSA transformations; no block mode | [claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java:49](../corpus/holdout/claims-portal/src/main/java/com/example/claims/crypto/KeyStoreManager.java#L49) |
 | `hardcoded-secret` | Go | made-up value that only the in-process test server knows | [fleet-agent/daemon/transport/client_test.go:12](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L12) |
-| `pqc-blocked-by-config` | Go | the list that opens here starts with the hybrid group | [fleet-agent/daemon/transport/server.go:47](../corpus/holdout/fleet-agent/daemon/transport/server.go#L47) |
 | `private-key-block` | Shell | marker searched by grep, no key | [platform/scripts/provision.sh:18](../corpus/holdout/platform/scripts/provision.sh#L18) |
 | `weak-cipher` | C and C++ | named in a log message | [fleet-agent/token/hwtoken.c:33](../corpus/holdout/fleet-agent/token/hwtoken.c#L33) |
 | `weak-hash` | JavaScript and TypeScript | name of a scheme in a type, no digest computed | [billing-api/src/auth/credentials.ts:4](../corpus/holdout/billing-api/src/auth/credentials.ts#L4) |
