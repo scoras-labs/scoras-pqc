@@ -1,0 +1,168 @@
+description = "Back office: passwords, tokens and signing secrets as PHP, Ruby, C#, Kotlin, Go, JavaScript, Python, Java, XML, shell, containers and Terraform write them, next to references, examples of a help text, addresses and public labels."
+
+[[file]]
+path = "php/config/database.php"
+labels = [
+  { at = "define('DB_PASSWORD',", rule = "hardcoded-secret", verdict = "problem", why = "password of the database, in a constant" },
+  { at = "define('PASSWORD_MIN_LENGTH', 12);", rule = "hardcoded-secret", verdict = "none", why = "a length" },
+  { at = "'password' => DB_PASSWORD,", rule = "hardcoded-secret", verdict = "none", why = "the constant, not its value" },
+  { at = "'password' => '", rule = "hardcoded-secret", verdict = "problem", why = "password of the replica, in an array of settings" },
+  { at = "'smtp_pass' => '", rule = "hardcoded-secret", verdict = "problem", why = "password of the mail server" },
+  { at = "'api_token' => getenv('API_TOKEN'),", rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = "'password_hint' => 'at least twelve characters',", rule = "hardcoded-secret", verdict = "none", why = "a text for the user" },
+]
+
+[[file]]
+path = "ruby/config/initializers/mailer.rb"
+labels = [
+  { at = ':password => "', rule = "hardcoded-secret", verdict = "problem", why = "password of the mail server" },
+  { at = 'Rails.application.config.report_token = ENV.fetch("REPORT_TOKEN")', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'WEBHOOK_SECRET = "', rule = "hardcoded-secret", verdict = "problem", why = "secret of the webhooks, in a constant" },
+  { at = 'PASSWORD_FIELDS = %w[password password_confirmation].freeze', rule = "hardcoded-secret", verdict = "none", why = "names of fields" },
+  { at = "'Report::Pass' => '1.302162',", rule = "hardcoded-secret", verdict = "none", why = "the version of a library" },
+  { at = "'Report::Password' => '2.000154',", rule = "hardcoded-secret", verdict = "none", why = "the version of a library" },
+]
+
+[[file]]
+path = "csharp/appsettings.json"
+labels = [
+  { at = '"Default": "Server=db.example.com', rule = "secret-in-config", verdict = "problem", why = "password inside a connection string" },
+  { at = '"Reports": "Server=replica.example.com', rule = "secret-in-config", verdict = "none", why = "no password: the identity of the process" },
+  { at = '"Pass": "', rule = "secret-in-config", verdict = "problem", why = "password of the mail server" },
+  { at = '"PasswordPolicy": {', rule = "secret-in-config", verdict = "none", why = "a section of settings" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/com/example/backoffice/Clients.kt"
+labels = [
+  { at = 'setUrl("jdbc:postgresql://replica.example.com:5432/backoffice?user=reports&password=', rule = "hardcoded-secret", verdict = "problem", why = "password in the address of the database" },
+  { at = 'setPassword("', rule = "hardcoded-secret", verdict = "problem", why = "password given to the data source" },
+  { at = 'setPassword(System.getenv("ARCHIVE_PASSWORD"))', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'fun partnerHeader(): String = Credentials.basic("backoffice", "', rule = "hardcoded-secret", verdict = "problem", why = "password of the partner, in the call that builds the header" },
+  { at = 'fun passwordIsLongEnough(password: String) = password.length >= 12', rule = "hardcoded-secret", verdict = "none", why = "a check of length" },
+]
+
+[[file]]
+path = "go/store.go"
+labels = [
+  { at = 'const ordersDSN = "app:', rule = "hardcoded-secret", verdict = "problem", why = "password in the address of the database" },
+  { at = 'return sql.Open("postgres", "host=replica.example.com user=reports password=', rule = "hardcoded-secret", verdict = "problem", why = "password in a string of settings" },
+  { at = 'return sql.Open("postgres", os.Getenv("ARCHIVE_DSN"))', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'return sql.Open("postgres", "host=/var/run/postgresql dbname=audit sslmode=disable")', rule = "hardcoded-secret", verdict = "none", why = "no password in the address" },
+]
+
+[[file]]
+path = "go/tokens.go"
+labels = [
+  { at = 'return token.SignedString([]byte("', rule = "hardcoded-secret", verdict = "problem", why = "the secret that signs the tokens" },
+  { at = 'return token.SignedString(key)', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+  { at = 'mac := hmac.New(sha256.New, []byte("', rule = "hardcoded-secret", verdict = "problem", why = "the key of the MAC, in the source" },
+  { at = 'mac := hmac.New(sha256.New, key)', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+]
+
+[[file]]
+path = "node/src/partner.js"
+labels = [
+  { at = 'return jwt.sign({ sub: operator.id }, "', rule = "hardcoded-secret", verdict = "problem", why = "the secret that signs the sessions" },
+  { at = 'return jwt.verify(token, process.env.SESSION_SECRET);', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'return crypto.createHmac("sha256", "', rule = "hardcoded-secret", verdict = "problem", why = "the key of the MAC, in the source" },
+  { at = 'return crypto.createHmac("sha256", secret).update(body).digest("hex");', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+  { at = 'headers: { Authorization: "Bearer eyJ', rule = "hardcoded-secret", verdict = "problem", why = "a signed token written in the source" },
+  { at = 'headers: { Authorization: "Basic ', rule = "hardcoded-secret", verdict = "problem", why = "user and password of the partner, in Base64" },
+  { at = '//   Authorization: "Basic ', rule = "hardcoded-secret", verdict = "none", why = "the example of a guide: the words username and password" },
+  { at = 'headers: { Authorization: `Bearer ${token}` },', rule = "hardcoded-secret", verdict = "none", why = "the token of the caller" },
+]
+
+[[file]]
+path = "python/backoffice/jobs.py"
+labels = [
+  { at = 'DB_PASS = "', rule = "hardcoded-secret", verdict = "problem", why = "password of the database, under a short name" },
+  { at = 'PASSWORD_PROMPT = "Password of the operator: "', rule = "hardcoded-secret", verdict = "none", why = "a text for the user" },
+  { at = 'return psycopg2.connect("dbname=backoffice user=reports password=', rule = "hardcoded-secret", verdict = "problem", why = "password in a string of settings" },
+  { at = 'return psycopg2.connect(dbname="backoffice", user="app", password=os.environ["DB_PASSWORD"])', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'return requests.get("https://partner.example.com/orders", auth=("backoffice", "', rule = "hardcoded-secret", verdict = "problem", why = "password of the partner, in the pair of the request" },
+  { at = 'return requests.get("https://partner.example.com/status", auth=(user, password), timeout=30)', rule = "hardcoded-secret", verdict = "none", why = "the credentials of the caller" },
+  { at = 'smtp.login("backoffice", "', rule = "hardcoded-secret", verdict = "problem", why = "password of the mail server, in the call that logs in" },
+  { at = 'return hmac.new(b"', rule = "hardcoded-secret", verdict = "problem", why = "the key of the MAC, in the source" },
+  { at = 'return hmac.new(key, body, hashlib.sha256).hexdigest()', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+]
+
+[[file]]
+path = "python/backoffice/web.py"
+labels = [
+  { at = 'app.config["SECRET_KEY"] = "', rule = "hardcoded-secret", verdict = "problem", why = "the secret of the sessions, in the table of settings" },
+  { at = 'app.config["SESSION_COOKIE_NAME"] = "backoffice_session"', rule = "hardcoded-secret", verdict = "none", why = "the name of a cookie" },
+  { at = 'app.config["PASSWORD_RESET_PATH"] = "/account/reset"', rule = "hardcoded-secret", verdict = "none", why = "a path" },
+  { at = 'return jwt.encode({"sub": operator.id, "role": operator.role}, "', rule = "hardcoded-secret", verdict = "problem", why = "the secret that signs the tokens" },
+  { at = 'return jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'return jwt.encode(claims, key, algorithm="RS256")', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+  { at = 'return jwt.encode(claims, key, algorithm="RS256")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "RSA signatures for the tokens of the partner" },
+]
+
+[[file]]
+path = "python/backoffice/cli.py"
+labels = [
+  { at = '$ backoffice export --user admin --password PASSWORD', rule = "hardcoded-secret", verdict = "none", why = "an example in the help" },
+  { at = '$ backoffice export --user admin --password=<password>', rule = "hardcoded-secret", verdict = "none", why = "an example in the help" },
+  { at = '"dialogs/export/pass": "text/export/01050300.html#bm_id3153768",', rule = "hardcoded-secret", verdict = "none", why = "a page of the help" },
+  { at = '"dialogs/export/token": "text/export/01050400.html#bm_id3153912",', rule = "hardcoded-secret", verdict = "none", why = "a page of the help" },
+  { at = '"proxy_pass": "http://reports1.example.com:8080",', rule = "hardcoded-secret", verdict = "none", why = "an address" },
+  { at = '"first_pass": "tokenize_v2_fast",', rule = "hardcoded-secret", verdict = "none", why = "the name of a step" },
+  { at = 'return hmac.new(b"session-keys", master, hashlib.sha256).digest()', rule = "hardcoded-secret", verdict = "none", why = "a public label of a derivation: the secret is the message" },
+]
+
+[[file]]
+path = "java/src/main/java/com/example/backoffice/Tokens.java"
+labels = [
+  { at = 'signWith(SignatureAlgorithm.HS256, "', rule = "hardcoded-secret", verdict = "problem", why = "the secret that signs the tokens" },
+  { at = 'return Jwts.parser().setSigningKey("', rule = "hardcoded-secret", verdict = "problem", why = "the secret that verifies the tokens" },
+  { at = 'signWith(key, SignatureAlgorithm.HS256)', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+  { at = 'return Jwts.parser().setSigningKey(key)', rule = "hardcoded-secret", verdict = "none", why = "the key of the caller" },
+]
+
+[[file]]
+path = "java/src/main/resources/beans.xml"
+labels = [
+  { at = '<property name="password" value="', rule = "secret-in-config", verdict = "problem", why = "password of the database, in an attribute" },
+  { at = '<property name="secret" value="${ARCHIVE_SECRET}"/>', rule = "secret-in-config", verdict = "none", why = "a reference" },
+  { at = '<property name="passwordEncoder" ref="encoder"/>', rule = "secret-in-config", verdict = "none", why = "a reference to another bean" },
+  { at = '<password>', rule = "secret-in-config", verdict = "problem", why = "password of the mail server, in an element" },
+]
+
+[[file]]
+path = "deploy/Dockerfile"
+labels = [
+  { at = 'ENV DB_PASSWORD=', rule = "hardcoded-secret", verdict = "problem", why = "password kept in the image" },
+  { at = 'ENV PASSWORD_FILE=/run/secrets/archive', rule = "hardcoded-secret", verdict = "none", why = "where the secret is" },
+  { at = 'ARG REPORT_TOKEN=', rule = "hardcoded-secret", verdict = "problem", why = "token kept in the history of the image" },
+]
+
+[[file]]
+path = "deploy/k8s/deployment.yaml"
+labels = [
+  { at = '- name: DB_PASSWORD', rule = "secret-in-config", verdict = "problem", why = "password in the manifest: the value is on the next line" },
+  { at = '- name: REPORT_TOKEN', rule = "secret-in-config", verdict = "none", why = "taken from a secret of the cluster" },
+  { at = '- name: PASSWORD_MIN_LENGTH', rule = "secret-in-config", verdict = "none", why = "a length" },
+]
+
+[[file]]
+path = "deploy/scripts/backup.sh"
+labels = [
+  { at = 'mysqldump -h db.example.com -u backup -p', rule = "hardcoded-secret", verdict = "problem", why = "password on the command line" },
+  { at = 'PGPASSWORD=', rule = "hardcoded-secret", verdict = "problem", why = "password in the environment of the command" },
+  { at = 'curl -sS -u backup:', rule = "hardcoded-secret", verdict = "problem", why = "user and password on the command line" },
+  { at = "sshpass -p '", rule = "hardcoded-secret", verdict = "problem", why = "password on the command line" },
+  { at = 'https://files.example.com/status', rule = "hardcoded-secret", verdict = "problem", why = "token in the header of the request" },
+  { at = 'curl -sS -H "Authorization: Bearer $FILES_TOKEN" https://files.example.com/quota', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'mysqldump -h archive.example.com -u "$ARCHIVE_USER" --password="$ARCHIVE_PASSWORD"', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'curl -sS -u "$FILES_USER:$FILES_PASSWORD"', rule = "hardcoded-secret", verdict = "none", why = "read from the environment" },
+  { at = 'mysql -h db.example.com -u backup -p orders < /dev/null', rule = "hardcoded-secret", verdict = "none", why = "asks for the password" },
+]
+
+[[file]]
+path = "terraform/variables.tf"
+labels = [
+  { at = 'variable "db_password" {', rule = "secret-in-config", verdict = "problem", why = "a default for the password: the value is three lines below" },
+  { at = 'variable "report_token" {', rule = "secret-in-config", verdict = "none", why = "no default" },
+  { at = 'variable "password_length" {', rule = "secret-in-config", verdict = "none", why = "a length" },
+]

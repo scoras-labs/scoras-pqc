@@ -60,7 +60,11 @@ pub struct LineRule {
 
 /// Groups that capture the value of a secret, in the rules that find one
 /// after other text of the line (a default value, a password in a URL).
-const VALUE_GROUPS: &[&str] = &["v1", "v2", "v3", "v4", "v5", "pw"];
+const VALUE_GROUPS: &[&str] = &[
+    "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15",
+    "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28",
+    "v29", "v30", "v31", "pw",
+];
 
 impl LineRule {
     /// Where the secret that the pattern matches is, for redaction: the
@@ -71,14 +75,16 @@ impl LineRule {
         let c = self.re.captures(line)?;
         match VALUE_GROUPS.iter().find_map(|g| c.name(g)) {
             Some(v) => Some((v.start(), v.start())),
-            None => c.get(0).map(|m| (m.start(), m.end())),
+            // `from` leaves out what the pattern reads before the name.
+            None => c.name("from").or(c.get(0)).map(|m| (m.start(), m.end())),
         }
     }
 
-    /// Where the rule fires on a value that starts on `line` and goes on
-    /// over the next lines (`value` is [`Continued::text`]): the start of
-    /// the match, which is on the line itself. A match that starts on a
-    /// later line belongs to that line.
+    /// Where the secret is when the rule fires on a value that starts on
+    /// `line` and goes on over the next lines (`value` is
+    /// [`Continued::text`]): an offset past the end of the line when the
+    /// secret is on a later one. The match itself starts on the line: one
+    /// that starts on a later line belongs to that line.
     pub fn fires_over(&self, line: &str, value: &str) -> Option<usize> {
         if self.gate.as_ref().is_some_and(|g| !g.is_match(value)) {
             return None;
@@ -89,9 +95,17 @@ impl LineRule {
         self.re
             .captures_iter(value)
             .filter(|c| self.accept.is_none_or(|accept| accept(c)))
-            .filter_map(|c| c.get(0))
-            .map(|m| m.start())
-            .find(|start| *start < line.len())
+            .find(|c| c.get(0).is_some_and(|m| m.start() < line.len()))
+            .and_then(|c| {
+                // What to hide starts at the value when the pattern
+                // captures one, which can be on a later line.
+                VALUE_GROUPS
+                    .iter()
+                    .find_map(|g| c.name(g))
+                    .or(c.name("from"))
+                    .or(c.get(0))
+                    .map(|m| m.start())
+            })
     }
 
     /// True when the rule fires on the line.
@@ -99,13 +113,13 @@ impl LineRule {
         if self.gate.as_ref().is_some_and(|g| !g.is_match(line)) {
             return false;
         }
-        if self.unless.as_ref().is_some_and(|u| u.is_match(line)) {
-            return false;
-        }
-        match self.accept {
+        let found = match self.accept {
             None => self.re.is_match(line),
             Some(accept) => self.re.captures_iter(line).any(|c| accept(&c)),
-        }
+        };
+        // The exception is looked for last: the pattern is on few lines,
+        // and the exception would be searched for on every one.
+        found && !self.unless.as_ref().is_some_and(|u| u.is_match(line))
     }
 }
 
@@ -327,7 +341,7 @@ const SENTINEL: &str = concat!(
 );
 
 /// A word for a secret somewhere in a name; [`names_a_secret`] decides.
-const SECRET_WORD: &str = r"(?i:secret|passw|pwd|senha|passphrase|token|key)";
+const SECRET_WORD: &str = r"(?i:secret|pass|pwd|senha|token|key)";
 
 /// A quoted literal of eight characters or more with no interpolation.
 const QUOTED: &str = r#"["'`][^"'`$\{\}<>\n]{8,}["'`]"#;
@@ -396,6 +410,154 @@ fn unquoted_value() -> String {
     )
 }
 
+/// A secret whose name is not next to it, in a configuration file:
+/// the text of an element (`<password>...</password>`), an entry with a
+/// name and a value (`- name: DB_PASSWORD` and `value: ...` on the next
+/// line, `{{"name": "DB_PASSWORD", "value": "..."}}`), the default of a
+/// variable (`variable "db_password" {{ default = "..." }}`). The last two
+/// are read over several lines (see [`continued`]).
+fn named_value() -> String {
+    let name = format!(r"[\w.\-]*{SECRET_WORD}[\w.\-]*");
+    [
+        format!(r#"<(?P<n10>{name})>(?P<v24>[^<>\s]{{8,}})</"#),
+        format!(
+            r#"["']?\bname["']?\s*:\s*["']?(?P<n11>{name})["']?\s*,?\s+["']?value["']?\s*:\s*["']?(?P<v25>[^\s"',}}]{{8,}})"#
+        ),
+        format!(
+            r#"\bvariable\s+"(?P<n12>{name})"\s*\{{[^{{}}]*?\bdefault\s*=\s*"(?P<v26>[^"\n]{{8,}})""#
+        ),
+    ]
+    .join("|")
+}
+
+/// A quoted literal with no white space in it.
+const WORD: &str = r#"["'`][^"'`$\{\}<>\s]{6,}["'`]"#;
+
+/// A password with no quotes around it.
+const BARE: &str = r#"[^\s;&"'`$%{}<>,()]{8,}"#;
+
+/// A secret next to its name, in the forms that are not an assignment with
+/// a quoted value. Each group of forms is a pattern of its own behind a
+/// filter that costs little: one pattern with all of them is slow on every
+/// line that has a word for a secret. For the same reason the names are
+/// read as ASCII here.
+fn named_forms() -> String {
+    // A character of a name, and a name with a word for a secret in it.
+    let c = r"[A-Za-z0-9_.\-]";
+    let name = format!("{c}*{SECRET_WORD}{c}*");
+    [
+        // `'password' => '...'`, `:password => "..."`.
+        format!(r#"(?:["']|(?:^|[^:A-Za-z0-9_]):)(?P<n7>{name})["']?[ \t]*=>[ \t]*(?P<v6>{WORD})"#),
+        // A password under a shorter name: `smtp_pass = "..."`,
+        // `"Pass": "..."`, `DB_PASS: '...'`.
+        format!(
+            r#"(?:^|[^A-Za-z0-9_/\-])(?P<n13>[A-Za-z0-9_]*(?i:pass))["']?[ \t]*(?:[:=]|:[^=\n]{{1,30}}=|[ \t]+[A-Za-z0-9_\[\]]{{1,20}}[ \t]*=)[ \t]*(?P<v27>{WORD})"#
+        ),
+        // The entry of a table of settings: `config["SECRET_KEY"] = "..."`.
+        format!(r#"\[[ \t]*["'](?P<n14>{name})["'][ \t]*\][ \t]*=[ \t]*(?P<v30>{WORD})"#),
+        // `define('DB_PASSWORD', '...')`, `setProperty("db.password", "...")`.
+        format!(
+            r#"(?:define|setProperty|setenv|putenv)\([ \t]*["'](?P<n8>{name})["'][ \t]*,[ \t]*(?P<v7>{WORD})"#
+        ),
+        // No quotes and no space around `=`, as a shell and a Dockerfile
+        // have it: `ENV DB_PASSWORD=...`, `export API_TOKEN=...`,
+        // `PGPASSWORD=... pg_dump`.
+        r#"^[ \t]*(?:(?:export|ENV|ARG|readonly|local|declare(?:[ \t]+-[A-Za-z]+)?)[ \t]+)?(?P<n9>[A-Za-z_][A-Za-z0-9_]*)=(?P<v8>[^\s"'`$(){}<>|;&,\\]{8,})(?:\s|$)"#
+            .to_string(),
+    ]
+    .join("|")
+}
+
+/// What a line has when one of [`named_forms`] can be on it: a word for a
+/// secret and, after the rest of the name, what joins it to its value in
+/// one of those forms.
+fn named_forms_gate() -> String {
+    format!(
+        concat!(
+            r#"{w}(?:[A-Za-z0-9_.\-]*["']?[ \t]*(?:=>|\][ \t]*=)|[A-Za-z0-9_]*=[^\s=])"#,
+            r#"|(?i:pass)["']?[ \t]*(?:[:=]|[ \t][A-Za-z0-9_\[\]]{{1,20}}[ \t]*=)"#,
+            r#"|(?:define|setProperty|setenv|putenv)\("#,
+        ),
+        w = SECRET_WORD,
+    )
+}
+
+/// A password inside a connection string or on a command line.
+fn password_forms() -> String {
+    [
+        // A pair inside a connection string or the query of an address:
+        // `;Password=...`, `&password=...`.
+        format!(r#"[?&;](?i:password|passwd|pwd)=(?P<v9>{BARE})"#),
+        // A pair in a string of pairs separated by spaces:
+        // `"host=db user=app password=..."`.
+        format!(
+            r#"["'`](?:[^"'`\n,()]*?\s)?(?i:password|passwd|pwd)=(?P<v10>{BARE})(?:\s[^"'`\n,()]*)?["'`]"#
+        ),
+        // `user:password@tcp(host)/database`.
+        r#"["'`][\w.\-]{1,64}:(?P<v11>[^@\s"'`/:]{8,})@(?:tcp|unix)\("#.to_string(),
+        // Command lines: `mysql -p...`, `sshpass -p ...`, `--password ...`,
+        // `curl -u user:...`.
+        r#"\bmysql\w*\b[^\n|;&]*?\s-p(?P<v12>[^\s"'`$\-][^\s"'`$]{7,})"#.to_string(),
+        r#"\bsshpass\s+-p\s*["']?(?P<v13>[^\s"'`$]{8,})"#.to_string(),
+        r#"--password(?:=|\s+)["']?(?P<v14>[^\s"'`$<\[{\-][^\s"'`$]{7,})"#.to_string(),
+        r#"\bcurl\b[^\n|;&]*?\s(?:-u|--user)\s+["']?[^\s:"'`$]{1,64}:(?P<v15>[^\s"'`$]{8,})"#
+            .to_string(),
+    ]
+    .join("|")
+}
+
+/// The credentials of a request (RFC 6750, RFC 7617) and a JSON Web Token
+/// (RFC 7519).
+fn request_forms() -> String {
+    // The name of the header, with a quote before it or before its value:
+    // `Authorization: "Bearer ..."`, `"Authorization", "Basic ..."`,
+    // `-H "Authorization: Bearer ..."`. A header with no quotes at all is a
+    // message shown in a text.
+    let header = concat!(
+        r#"(?:["'`](?i:(?:proxy-)?authorization)\s*:\s*"#,
+        r#"|(?i:authorization)["']?\s*[:=,]\s*["'`])"#,
+    );
+    [
+        // Header, claims and signature.
+        r"\b(?P<v16>eyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{16,})".to_string(),
+        format!(r"{header}(?i:bearer)\s+(?P<v17>[A-Za-z0-9+/=_.\-]{{16,}})"),
+        format!(r"{header}(?i:basic)\s+(?P<v28>[A-Za-z0-9+/]{{8,}}={{0,2}})"),
+    ]
+    .join("|")
+}
+
+/// A literal where a function takes a secret.
+fn argument_forms() -> String {
+    // The argument before the secret, where a function signs a token.
+    let claims = r"(?:\{[^{}\n]*\}|[^,(){}\n]+(?:\([^()\n]*\))?)";
+    [
+        // The secret that signs a token.
+        format!(r#"\bjwt\.(?:sign|verify|encode|decode)\(\s*{claims},\s*(?P<v18>{WORD})\s*[,)]"#),
+        format!(r#"\.SignedString\(\s*\[\]byte\(\s*(?P<v29>{WORD})"#),
+        format!(r#"\.(?:signWith\(\s*[\w.]+,|setSigningKey\()\s*(?P<v31>{WORD})"#),
+        // The key of a MAC.
+        format!(r#"\bcreateHmac\(\s*["'][\w\-]+["']\s*,\s*(?P<v19>{WORD})"#),
+        format!(r#"\bhmac\.new\(\s*b?(?P<v20>{WORD})"#),
+        format!(r#"\bhmac\.New\([^,\n]+,\s*\[\]byte\(\s*(?P<v21>{WORD})"#),
+        // The password.
+        format!(r#"(?:\.|\b)(?:set|with)?[Pp]assword\(\s*(?P<v22>{WORD})\s*\)"#),
+        format!(
+            r#"(?:\.login|(?i:basic_?auth)\w*|\bCredentials\.basic|\bPasswordAuthentication|\bauth\s*=\s*)\(\s*[^,()\n]+,\s*(?P<v23>{WORD})"#
+        ),
+    ]
+    .join("|")
+}
+
+/// What a line has when one of [`password_forms`], [`request_forms`] or
+/// [`argument_forms`] can be on it: plain pieces of text, in the cases
+/// that the forms have, so that the search for them is one fast pass.
+const FORMS_GATE: &str = concat!(
+    r"assword=|ASSWORD=|asswd=|ASSWD=|pwd=|PWD=|Pwd=|--password|assword\(|PasswordAuthentication",
+    r"|@tcp\(|@unix\(|mysql|sshpass|curl|eyJ|uthorization|UTHORIZATION",
+    r"|jwt\.|SignedString|signWith|setSigningKey|createHmac|hmac\.",
+    r"|\.login\(|asic_auth|asicAuth|asicauth|BASIC_AUTH|Credentials\.basic|auth=|auth =",
+);
+
 /// Words before `key` that make the name a credential of a service. A key
 /// for a cipher (`encryption_key`) is the matter of
 /// `hardcoded-key-or-nonce`.
@@ -430,6 +592,63 @@ const NOT_A_CREDENTIAL_TOKEN: &[&str] = &[
 /// Last words of a name that holds a password.
 const PASSWORD: &[&str] = &["password", "passwd", "pwd", "passphrase", "senha"];
 
+/// What a password written `pass` is of: `smtp_pass`, `DB_PASS`,
+/// `ansible_become_pass`. After another word `pass` is something else
+/// (`render_pass`, `first_pass`, `low_pass`).
+const PASS_OF: &[&str] = &[
+    "db",
+    "database",
+    "sql",
+    "mysql",
+    "pg",
+    "postgres",
+    "redis",
+    "mongo",
+    "amqp",
+    "ldap",
+    "smtp",
+    "imap",
+    "pop",
+    "mail",
+    "email",
+    "ftp",
+    "sftp",
+    "ssh",
+    "http",
+    "basic",
+    "auth",
+    "login",
+    "user",
+    "admin",
+    "root",
+    "sudo",
+    "become",
+    "api",
+    "app",
+    "keystore",
+    "truststore",
+    "store",
+    "key",
+    "cert",
+    "wifi",
+    "vnc",
+];
+
+/// True when the words of a name end in one for a password: `password`,
+/// `smtp_pass`, `pass` alone, and a word that joins the two
+/// (`PGPASSWORD`, `dbpasswd`, `SSHPASS`).
+fn names_a_password(words: &[String]) -> bool {
+    let Some(last) = words.last().map(String::as_str) else {
+        return false;
+    };
+    let before = words.len().checked_sub(2).map(|i| words[i].as_str());
+    PASSWORD.contains(&last)
+        || (last == "pass" && before.is_none_or(|w| PASS_OF.contains(&w)))
+        || ["password", "passwd", "pwd", "pass"]
+            .iter()
+            .any(|p| last.strip_suffix(p).is_some_and(|of| PASS_OF.contains(&of)))
+}
+
 /// The words of a name, without a version at the end (`JWT_SECRET_V2`)
 /// and without the `base` of `SECRET_KEY_BASE`.
 fn name_words(name: &str) -> Vec<String> {
@@ -460,7 +679,7 @@ fn names_a_secret(name: &str) -> bool {
         "secret" | "apikey" => true,
         "token" => !before.is_some_and(|w| NOT_A_CREDENTIAL_TOKEN.contains(&w)),
         "key" => before.is_some_and(|w| CREDENTIAL_KEY.contains(&w)),
-        _ => PASSWORD.contains(&last),
+        _ => names_a_password(&words),
     }
 }
 
@@ -568,6 +787,71 @@ fn documentation_host(host: &str) -> bool {
     })
 }
 
+/// A secret in one of the forms of [`named_forms`], [`password_forms`],
+/// [`request_forms`] and [`argument_forms`].
+fn secret_in_code(c: &Captures<'_>) -> bool {
+    let unquoted = |v: regex::Match<'_>| v.as_str().trim_matches(['"', '\'', '`']).to_string();
+    let first = |groups: &[&str]| groups.iter().find_map(|g| c.name(g));
+    // A name and a quoted value: the name decides, and the value is not a
+    // word of a language (`'password' => 'Wachtwoord'`) nor a number
+    // (`'Report::Password' => '2.000154'`).
+    if let Some((name, value)) = [("n7", "v6"), ("n8", "v7"), ("n14", "v30")]
+        .iter()
+        .find_map(|(n, v)| c.name(n).zip(c.name(v)))
+    {
+        let value = unquoted(value);
+        return names_a_secret(name.as_str())
+            && value.chars().count() >= 8
+            && value.chars().any(|ch| !ch.is_alphabetic())
+            && !value.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+            && !stands_in(&value)
+            && !is_location(&value);
+    }
+    if let Some((name, value)) = c.name("n9").zip(c.name("v8")) {
+        return unquoted_secret(name.as_str(), value.as_str());
+    }
+    // `pass` says less than `password`: the value has to look like one.
+    if let Some((name, value)) = c.name("n13").zip(c.name("v27")) {
+        let value = unquoted(value);
+        return names_a_password(&name_words(name.as_str())) && password_alone(&value);
+    }
+    // A password with no name of its own, and the key of a MAC, which can
+    // be a label that everyone knows (`hmac.new(b"session-keys", master)`).
+    if let Some(value) = first(&[
+        "v9", "v10", "v11", "v12", "v13", "v14", "v15", "v19", "v20", "v21", "v22", "v23",
+    ]) {
+        return password_alone(&unquoted(value));
+    }
+    // A token: one that was signed, or one that looks generated.
+    if c.name("v16").is_some() {
+        return true;
+    }
+    if let Some(value) = c.name("v17") {
+        let value = value.as_str();
+        return letter_digit_changes(value) >= 4 && !stands_in(value);
+    }
+    // The user and the password of RFC 7617, in Base64.
+    if let Some(value) = c.name("v28") {
+        return data_encoding::BASE64_NOPAD
+            .decode(value.as_str().trim_end_matches('=').as_bytes())
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .and_then(|pair| {
+                pair.split_once(':')
+                    .map(|(user, password)| url_password(user, password))
+            })
+            .unwrap_or(false);
+    }
+    // What signs a token is a secret whatever it looks like.
+    first(&["v18", "v29", "v31"]).is_some_and(|value| !is_location(&unquoted(value)))
+}
+
+/// A password with no name next to it that says so: as in a URL, it has a
+/// digit and is not a word that stands for one, and it is not an address.
+fn password_alone(value: &str) -> bool {
+    url_password("", value) && !is_location(value)
+}
+
 /// The password of a URL found by [`URL_PASSWORD`].
 fn url_secret(c: &Captures<'_>) -> bool {
     let group = |name| c.name(name).map_or("", |m| m.as_str());
@@ -620,15 +904,20 @@ const NOT_A_VALUE: &[&str] = &[
 /// alone are not: for a password the value must have a digit, for a token
 /// or a key it must look generated.
 fn config_secret(c: &Captures<'_>) -> bool {
-    static REFERENCE: LazyLock<Regex> =
-        LazyLock::new(|| re(r"^[A-Za-z_]\w*(?:\.[A-Za-z_][\w\-]*)+$"));
     if c.name("pw").is_some() {
         return url_secret(c);
     }
-    let (Some(name), Some(value)) = (c.name("n6"), c.name("v5")) else {
-        return false;
-    };
-    let (name, value) = (name.as_str(), value.as_str());
+    [("n6", "v5"), ("n10", "v24"), ("n11", "v25"), ("n12", "v26")]
+        .iter()
+        .find_map(|(n, v)| c.name(n).zip(c.name(v)))
+        .is_some_and(|(name, value)| unquoted_secret(name.as_str(), value.as_str()))
+}
+
+/// A value with no quotes that is a secret, by its name and by what it
+/// looks like (see [`config_secret`]).
+fn unquoted_secret(name: &str, value: &str) -> bool {
+    static REFERENCE: LazyLock<Regex> =
+        LazyLock::new(|| re(r"^[A-Za-z_]\w*(?:\.[A-Za-z_][\w\-]*)+$"));
     if !names_a_secret(name)
         || !value.is_ascii()
         || value.contains([
@@ -643,10 +932,7 @@ fn config_secret(c: &Captures<'_>) -> bool {
     {
         return false;
     }
-    let password = name_words(name)
-        .last()
-        .is_some_and(|w| PASSWORD.contains(&w.as_str()));
-    if password {
+    if names_a_password(&name_words(name)) {
         value.bytes().any(|b| b.is_ascii_digit())
     } else {
         value.len() >= 16 && letter_digit_changes(value) >= 4
@@ -764,6 +1050,9 @@ pub(crate) struct Continued {
     keys: bool,
     /// The value is a list of key-exchange groups.
     groups: bool,
+    /// The line names a setting whose value is on the next lines: an entry
+    /// with `name` and `value`, a variable with its default.
+    named: bool,
 }
 
 impl Continued {
@@ -772,10 +1061,28 @@ impl Continued {
         match rule {
             "hardcoded-key-or-nonce" | "hardcoded-key-bytes" => self.keys,
             "pqc-blocked-by-config" => self.groups,
+            "secret-in-config" => self.named,
             _ => false,
         }
     }
 }
+
+/// A line that only names an entry, with a word for a secret in the name:
+/// `- name: DB_PASSWORD`, `"name": "API_TOKEN",`. Its value is on the next
+/// line.
+static NAME_LINE: LazyLock<Regex> = LazyLock::new(|| {
+    re(&format!(
+        r#"^\s*(?:-\s+)?["']?name["']?\s*:\s*["']?[\w.\-]*{SECRET_WORD}[\w.\-]*["']?,?\s*$"#
+    ))
+});
+
+/// The first line of a variable with a word for a secret in its name:
+/// `variable "db_password" {{`.
+static VARIABLE_STARTS: LazyLock<Regex> = LazyLock::new(|| {
+    re(&format!(
+        r#"^\s*variable\s+"[\w.\-]*{SECRET_WORD}[\w.\-]*"\s*\{{\s*$"#
+    ))
+});
 
 /// Opening brackets less closing brackets in `text`, outside its strings.
 fn nesting(text: &str) -> i32 {
@@ -832,6 +1139,21 @@ fn without_comment(line: &str) -> &str {
 /// rule reads such values. `rest` is the text of the file from the end of
 /// the line on.
 pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
+    // An entry named on this line: its value is the next line. The start
+    // of the line says whether to look, which costs less than a search.
+    let start = line.trim_start_matches([' ', '\t', '-', '"', '\'']);
+    if start.starts_with("name") && NAME_LINE.is_match(line) {
+        let next = rest.lines().nth(1).map(without_comment)?;
+        if line.len() + next.len() + 1 > MAX_CONTINUATION_BYTES {
+            return None;
+        }
+        return Some(Continued {
+            text: format!("{line} {next}"),
+            keys: false,
+            groups: false,
+            named: true,
+        });
+    }
     let end = line.trim_end();
     // What is cheap to see first: the line ends inside a value.
     let goes_on = match *end.as_bytes().last()? {
@@ -849,7 +1171,8 @@ pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
     }
     let keys = KEY_WORD.is_match(line) && KEY_VALUE_STARTS.is_match(line);
     let groups = GROUP_LIST_STARTS.is_match(line);
-    if !keys && !groups {
+    let named = line.contains("variable") && VARIABLE_STARTS.is_match(line);
+    if !keys && !groups && !named {
         return None;
     }
     let mut text = String::with_capacity(line.len() + 256);
@@ -868,7 +1191,12 @@ pub(crate) fn continued(line: &str, rest: &str) -> Option<Continued> {
             break;
         }
     }
-    Some(Continued { text, keys, groups })
+    Some(Continued {
+        text,
+        keys,
+        groups,
+        named,
+    })
 }
 
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
@@ -924,12 +1252,27 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(config_secret),
-            gate: Some(re(r"(?i)secret|passw|pwd|senha|token|key|://")),
+            gate: Some(re(r"(?i)secret|pass|pwd|senha|token|key|://")),
+        },
+        LineRule {
+            id: "secret-in-config",
+            re: re(&named_value()),
+            unless: None,
+            scope: Scope::Config,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(config_secret),
+            gate: Some(re(&format!(
+                r#"{SECRET_WORD}[\w.\-]*>|name["']?\s*:\s*["']?[\w.\-]*{SECRET_WORD}|variable\s+""#
+            ))),
         },
         LineRule {
             id: "hardcoded-secret",
             re: re(
-                r#"(?i)(?:api[_-]?key|secret[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token|auth[_-]?token|secret|token|password|passwd|pwd|senha)["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*["'][^"'$\{\}<>\s]{10,}["']"#,
+                // The name is not the last part of a path
+                // (`"dialogs/export/token": "text/export.html#id"`).
+                r#"(?i)(?:^|[^\w.\-/])(?P<from>[\w.\-]*?(?:api[_-]?key|secret[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token|auth[_-]?token|secret|token|password|passwd|pwd|senha)["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*["'][^"'$\{\}<>\s]{10,}["'])"#,
             ),
             unless: Some(re(&format!("(?:{PLACEHOLDER})|(?:{SENTINEL})"))),
             scope: Scope::Any,
@@ -937,7 +1280,7 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: None,
-            gate: None,
+            gate: Some(re(r"(?i)secret|token|passw|pwd|senha|key")),
         },
         // ------------------------------------------------------------ fixed keys
         LineRule {
@@ -949,8 +1292,38 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             names_algorithm: false,
             classify_usage: false,
             accept: Some(default_secret),
-            gate: Some(re(r"(?i)secret|passw|pwd|senha|token|key|://")),
+            gate: Some(re(r"(?i)secret|pass|pwd|senha|token|key|://")),
         },
+        LineRule {
+            id: "hardcoded-secret",
+            re: re(&named_forms()),
+            unless: None,
+            scope: Scope::Any,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(secret_in_code),
+            gate: Some(re(&named_forms_gate())),
+        },
+        // The forms that a few words announce share one filter, so that
+        // a line is read once for the three.
+        LineRule {
+            id: "hardcoded-secret",
+            re: re(&format!(
+                "{}|{}|{}",
+                password_forms(),
+                request_forms(),
+                argument_forms()
+            )),
+            unless: None,
+            scope: Scope::Any,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(secret_in_code),
+            gate: Some(re(FORMS_GATE)),
+        },
+
         LineRule {
             id: "hardcoded-key-or-nonce",
             re: re(&format!(
@@ -1691,6 +2064,206 @@ mod tests {
         assert!(value("let table = [\n    0x01,\n];\n").is_none());
         // A list of groups in Go.
         assert!(value("\tCurvePreferences: []tls.CurveID{\n\t\ttls.X25519,\n\t},\n").is_some());
+    }
+
+    #[test]
+    fn secrets_in_the_forms_of_several_languages() {
+        check(
+            "hardcoded-secret",
+            &[
+                // An array of settings, a symbol, a constant, a property.
+                "    'password' => 'Vb6Nf4Hd3Js5',",
+                r#"  :password => "k7Qm2xWp9LrT","#,
+                "define('DB_PASSWORD', 'k7Qm2xWp9LrT');",
+                r#"System.setProperty("db.password", "k7Qm2xWp9LrT");"#,
+                // A shorter name for a password.
+                r#"DB_PASS = "k7Qm2xWp9LrT""#,
+                "    'smtp_pass' => 'k7Qm2xWp9LrT',",
+                r#"    "Pass": "k7Qm2xWp9LrT""#,
+                r#"ansible_become_pass: "k7Qm2xWp9LrT""#,
+                // The entry of a table of settings.
+                r#"app.config["SECRET_KEY"] = "k7Qm2xWp9LrT4Hd3Js5Kq7Zt""#,
+                "os.environ['API_TOKEN'] = 'q81JmVb20pLx7Rk4TsW9'",
+                // No quotes and no space around `=`.
+                "ENV DB_PASSWORD=k7Qm2xWp9LrT",
+                "ARG REPORT_TOKEN=4Qp2mXv9Lr4Kd8Ts1Zc6Bn3w",
+                "PGPASSWORD=Vb6Nf4Hd3Js5 pg_dump -h db orders",
+                "export SSHPASS=Vb6Nf4Hd3Js5",
+                // Connection strings.
+                r#"const string Orders = "Server=db;User Id=app;Password=k7Qm2xWp9LrT;Encrypt=true";"#,
+                r#"setUrl("jdbc:postgresql://db:5432/app?user=app&password=k7Qm2xWp9LrT")"#,
+                r#"dsn := "host=db user=app password=Vb6Nf4Hd3Js5 dbname=orders""#,
+                r#"const orders = "app:k7Qm2xWp9LrT@tcp(db:3306)/orders""#,
+                // Command lines.
+                "mysqldump -h db -u backup -pk7Qm2xWp9LrT orders > orders.sql",
+                "sshpass -p 'Kq7Zt2Lm9Xc4' scp orders.dump backup@files:/srv/",
+                "backup --user reports --password Zt2Lm9Xc4Vb6",
+                "curl -sS -u backup:Zt2Lm9Xc4Vb6 -T orders.sql https://files.invalid/",
+                // The credentials of a request.
+                r#"headers: { Authorization: "Bearer q81JmVb20pLx7Rk4TsW9a3" },"#,
+                r#"curl -H "Authorization: Bearer q81JmVb20pLx7Rk4TsW9a3" https://api.invalid/v1"#,
+                r#".header("Authorization", "Basic cmVwb3J0czprN1FtMnhXcDlMclQ=")"#,
+                concat!(
+                    r#"const sample = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"#,
+                    r#".eyJzdWIiOiJyZXBvcnRzIiwiaWF0IjoxNzY1MTUyMDAwfQ"#,
+                    r#".BwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSY";"#,
+                ),
+                // A literal where a function takes the secret that signs.
+                r#"jwt.sign({ sub: user.id }, "session-signing-secret", { expiresIn: "8h" })"#,
+                r#"jwt.encode({"sub": s, "role": r}, "tokens-signing-secret", algorithm="HS256")"#,
+                r#"jwt.decode(token, "tokens-signing-secret", algorithms=["HS256"])"#,
+                r#"return token.SignedString([]byte("tokens-signing-secret"))"#,
+                r#".signWith(SignatureAlgorithm.HS256, "tokens-signing-secret")"#,
+                r#"Jwts.parser().setSigningKey("tokens-signing-secret")"#,
+                // A literal where a function takes the key of a MAC.
+                r#"crypto.createHmac("sha256", "k7Qm2xWp9LrT4Hd3").update(body)"#,
+                r#"hmac.new(b"k7Qm2xWp9LrT4Hd3", body, hashlib.sha256)"#,
+                r#"mac := hmac.New(sha256.New, []byte("k7Qm2xWp9LrT4Hd3"))"#,
+                // A literal where a function takes the password.
+                r#"smtp.login("reports", "k7Qm2xWp9LrT")"#,
+                r#"requests.get(url, auth=("reports", "Vb6Nf4Hd3Js5"), timeout=30)"#,
+                r#"    setPassword("k7Qm2xWp9LrT")"#,
+                r#"config.setPassword("k7Qm2xWp9LrT");"#,
+                r#"Credentials.basic("reports", "k7Qm2xWp9LrT")"#,
+                r#"new PasswordAuthentication("reports", "k7Qm2xWp9LrT".toCharArray())"#,
+            ],
+            &[
+                // A reference, a word of a language, a text, a length.
+                "    'password' => DB_PASSWORD,",
+                "    'password' => getenv('DB_PASSWORD'),",
+                r#"  :password => ENV.fetch("SMTP_PASSWORD"),"#,
+                "    'password' => 'Wachtwoord',",
+                "    'password_hint' => 'at least twelve characters',",
+                "define('PASSWORD_MIN_LENGTH', 12);",
+                // A version, under a name with `::`.
+                "  'Report::Pass' => '1.302162',",
+                "  'Report::Password' => '2.000154',",
+                // `pass` that is not a password, an address, a path.
+                r#""first_pass": "tokenize_v2_fast","#,
+                r#"render_pass = "forward_plus_4x""#,
+                r#""proxy_pass": "http://reports1.invalid:8080","#,
+                r#""dialogs/export/pass": "text/export/01050300.html#bm_id3153768","#,
+                r#""dialogs/export/token": "text/export/01050400.html#bm_id3153912","#,
+                r#"app.config["PASSWORD_RESET_PATH"] = "/account/reset""#,
+                r#"app.config["SESSION_COOKIE_NAME"] = "reports_session""#,
+                r#"app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]"#,
+                // Where the secret is, and names that are not of one.
+                "ENV PASSWORD_FILE=/run/secrets/db",
+                "ENV APP_VERSION=2.4.1-build7",
+                "export PATH=/usr/local/bin:/usr/bin",
+                "TOKEN_URL=https://auth.invalid/oauth/token",
+                "ARG REPORT_TOKEN",
+                // No password, or one that is filled in later.
+                r#"const string Reports = "Server=db;Database=orders;Integrated Security=true";"#,
+                r#"const string Template = "Server=db;User Id=app;Password={0}";"#,
+                r#"dsn := "host=db user=app password=" + os.Getenv("DB_PASSWORD")"#,
+                r#"dsn := fmt.Sprintf("host=db user=app password=%s", password)"#,
+                r#"const audit = "host=/var/run/postgresql dbname=audit""#,
+                // Read at runtime, asked for, shown in a help text.
+                r#"mysqldump -h db -u "$DB_USER" --password="$DB_PASSWORD" orders"#,
+                "mysql -h db -u backup -p orders < /dev/null",
+                "mysql --port=33061234 -h db orders",
+                r#"sshpass -p "$SSH_PASSWORD" scp orders.dump backup@files:/srv/"#,
+                "sshpass -f /run/secrets/ssh scp orders.dump backup@files:/srv/",
+                r#"curl -sS -u "$FILES_USER:$FILES_PASSWORD" https://files.invalid/"#,
+                "  $ backup --user admin --password PASSWORD",
+                "  $ backup --user admin --password=<password>",
+                // The token of the caller, an example, a header shown in a text.
+                "headers: { Authorization: `Bearer ${token}` },",
+                r#"headers: { "Authorization": "Bearer " + token },"#,
+                r#"curl -H "Authorization: Bearer $TOKEN" https://api.invalid/v1"#,
+                r#"headers: { Authorization: "Bearer YOUR_ACCESS_TOKEN_HERE" },"#,
+                r#"headers: { Authorization: "Bearer xxxxxxxxxxxxxxxxxxxxxxxx" },"#,
+                r#"//   Authorization: "Basic dXNlcm5hbWU6cGFzc3dvcmQ=""#,
+                "    Authorization: Basic cmVwb3J0czprN1FtMnhXcDlMclQ=",
+                // The secret of the caller, a file, a public label.
+                "jwt.sign({ sub: user.id }, process.env.SESSION_SECRET)",
+                r#"jwt.encode(claims, key, algorithm="RS256")"#,
+                r#"jwt.decode(token, "keys/public.pem", algorithms=["RS256"])"#,
+                "return token.SignedString(key)",
+                ".signWith(key, SignatureAlgorithm.HS256)",
+                r#"crypto.createHmac("sha256", secret).update(body)"#,
+                r#"hmac.new(b"session-keys", master, hashlib.sha256)"#,
+                "hmac.new(key, body, hashlib.sha256)",
+                // The password of the caller, and a word that stands for one.
+                "smtp.login(user, password)",
+                "requests.get(url, auth=(user, password), timeout=30)",
+                r#"setPassword(System.getenv("DB_PASSWORD"))"#,
+                r#"setPassword("changeit")"#,
+                r#"client.login("reports", "password")"#,
+            ],
+        );
+        check(
+            "secret-in-config",
+            &[
+                "  <password>k7Qm2xWp9LrT</password>",
+                r#"{"name": "DB_PASSWORD", "value": "k7Qm2xWp9LrT"},"#,
+            ],
+            &[
+                "  <password>${SMTP_PASSWORD}</password>",
+                "  <password>changeit</password>",
+                "  <passwordMinimumLength>12345678</passwordMinimumLength>",
+                "  <passwordFile>/run/secrets/smtp</passwordFile>",
+                r#"{"name": "LOG_LEVEL", "value": "verbose12"},"#,
+                "      - name: DB_PASSWORD",
+            ],
+        );
+    }
+
+    #[test]
+    fn a_name_and_its_value_on_other_lines() {
+        let value = |text: &str| {
+            let line = text.lines().next().unwrap();
+            continued(line, &text[line.len()..])
+        };
+        // The entry of a list: the value is the next line, and no more.
+        let v = value("- name: DB_PASSWORD\n  value: \"k7Qm2xWp9LrT\"\n- name: OTHER\n").unwrap();
+        assert_eq!(v.text, "- name: DB_PASSWORD value: \"k7Qm2xWp9LrT\"");
+        assert!(v.read_by("secret-in-config") && !v.read_by("hardcoded-key-bytes"));
+        // A variable: up to the brace that closes it.
+        let v = value(
+            "variable \"db_password\" {\n  type = string\n  default = \"k7Qm2xWp9LrT\"\n}\nx\n",
+        )
+        .unwrap();
+        assert_eq!(
+            v.text,
+            "variable \"db_password\" { type = string default = \"k7Qm2xWp9LrT\" }"
+        );
+        assert!(v.read_by("secret-in-config"));
+        // A name that has no word for a secret is not read on.
+        assert!(value("- name: LOG_LEVEL\n  value: \"info\"\n").is_none());
+        assert!(value("variable \"region\" {\n  default = \"sa-east-1\"\n}\n").is_none());
+    }
+
+    #[test]
+    fn names_of_passwords() {
+        for name in [
+            "password",
+            "DB_PASSWORD",
+            "smtp_pass",
+            "DB_PASS",
+            "Pass",
+            "PGPASSWORD",
+            "SSHPASS",
+            "dbpasswd",
+            "ansible_become_pass",
+            "MYSQL_PWD",
+        ] {
+            assert!(names_a_secret(name), "{name}");
+        }
+        for name in [
+            "first_pass",
+            "render_pass",
+            "low_pass",
+            "proxy_pass",
+            "bypass",
+            "compass",
+            "PASSWORD_FILE",
+            "passenger",
+            "nopassword",
+        ] {
+            assert!(!names_a_secret(name), "{name}");
+        }
     }
 
     #[test]

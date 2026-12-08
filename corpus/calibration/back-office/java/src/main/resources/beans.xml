@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans>
+  <bean id="ledger" class="com.example.backoffice.Ledger">
+    <property name="url" value="jdbc:postgresql://db.example.com:5432/backoffice"/>
+    <property name="username" value="app"/>
+    <property name="password" value="yDcCbQDf6fcY"/>
+  </bean>
+  <bean id="archive" class="com.example.backoffice.Archive">
+    <property name="username" value="archive"/>
+    <property name="secret" value="${ARCHIVE_SECRET}"/>
+    <property name="passwordEncoder" ref="encoder"/>
+  </bean>
+  <mail>
+    <host>smtp.example.com</host>
+    <user>backoffice</user>
+    <password>6BRhKTnFzqKu</password>
+  </mail>
+</beans>

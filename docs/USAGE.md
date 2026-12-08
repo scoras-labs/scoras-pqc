@@ -854,6 +854,16 @@ API key written in a file. The value is never shown.
 | A default value | `os.environ.get("JWT_SECRET", "...")`, `process.env.JWT_SECRET \|\| "..."`, `env::var("JWT_SECRET").unwrap_or_else(\|_\| "...".into())`, `${JWT_SECRET:-...}` |
 | A value with no quotes, in a configuration file | `spring.datasource.password=...`, `api_key = ...`, `DB_PASSWORD: ...` |
 | A password inside a URL | `postgres://app:...@db:5432/app` |
+| An array of settings, a constant, the entry of a table | `'password' => '...'`, `:password => "..."`, `define('DB_PASSWORD', '...')`, `app.config["SECRET_KEY"] = "..."` |
+| A password under a shorter name | `DB_PASS = "..."`, `'smtp_pass' => '...'`, `"Pass": "..."`, `PGPASSWORD=...` |
+| A shell or a container file, with no quotes | `ENV DB_PASSWORD=...`, `ARG REPORT_TOKEN=...`, `export API_TOKEN=...` |
+| A connection string | `Server=db;User Id=app;Password=...`, `?user=app&password=...`, `"host=db user=app password=..."`, `app:...@tcp(db:3306)/orders` |
+| A command line | `mysqldump -p...`, `sshpass -p ...`, `--password ...`, `curl -u user:...` |
+| The credentials of a request | `Authorization: "Bearer ..."`, `-H "Authorization: Basic ..."`, a JSON Web Token anywhere |
+| A literal where a function takes the secret | `jwt.sign(claims, "...")`, `jwt.encode(claims, "...")`, `SignedString([]byte("..."))`, `.signWith(alg, "...")`, `createHmac("sha256", "...")`, `hmac.new(b"...")` |
+| A literal where a function takes the password | `setPassword("...")`, `smtp.login(user, "...")`, `auth=(user, "...")`, `Credentials.basic(user, "...")` |
+| An element, in a configuration file | `<password>...</password>` |
+| A name on one line and its value on another, in a configuration file | `- name: DB_PASSWORD` with `value: ...` on the next line; `variable "db_password" {` with `default = "..."` inside. Reported at the name |
 
 A default value is a secret that works wherever the variable is not set,
 so it is reported like any other. The name decides: it must end in a word
@@ -876,6 +886,32 @@ is taken for a text), and a token or a key must look generated
 (`secretKey: admin-password` is the name of an entry). A password in a URL
 must have a digit too. A secret made only of letters is missed in these
 two places.
+
+The same holds wherever no name says what the value is, or the name says
+little:
+
+- a password in a connection string, on a command line or given to a
+  function has eight characters or more when it has no quotes, and a digit
+  in every case (`--password PASSWORD` and `setPassword("changeit")` are
+  not reported);
+- `pass` is a password alone (`"Pass"`) or after what it is of
+  (`smtp_pass`, `DB_PASS`), not after another word (`first_pass`,
+  `render_pass`), and its value has a digit and is not an address;
+- the key of a MAC has a digit: a key made of words can be a public label
+  of a derivation (`hmac.new(b"session-keys", master)`);
+- a `Bearer` token looks generated; `Basic` credentials are decoded and
+  judged as the user and the password of a URL, so the `username:password`
+  of a guide is not reported;
+- the header is in a text of the program, with a quote before the name of
+  the header or before its value. A header with no quotes is a message
+  shown in a comment or a text.
+
+What signs a token is reported whatever it looks like:
+`jwt.sign(claims, "secret")` signs every token with a word that anyone
+can try. It is read as the argument after the claims.
+
+A name that is the last part of a path is not the name of a secret
+(`"dialogs/export/token": "text/export.html#id"`).
 
 ### Encryption with no authentication
 
