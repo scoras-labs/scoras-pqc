@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 140 | 38 | 10 | 93% | 79% | 15 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 140 | 38 | 5 | 97% | 79% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -54,22 +54,22 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `tls-legacy-version` | 11 | 2 | 0 | 100% | 85% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `weak-cipher` | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
-| `weak-hash` | 7 | 2 | 8 | 47% | 78% | 7 | 0 | 1 |
+| `weak-hash` | 7 | 2 | 3 | 70% | 78% | 12 | 0 | 1 |
 | `weak-randomness` | 5 | 5 | 0 | 100% | 50% | 0 | 0 | 0 |
 
 ### By language
 
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
-| C and C++ | 5 | 4 | 1 | 83% | 56% | 1 | 0 | 0 |
-| Configuration | 46 | 13 | 1 | 98% | 78% | 6 | 0 | 1 |
+| C and C++ | 5 | 4 | 0 | 100% | 56% | 2 | 0 | 0 |
+| Configuration | 46 | 13 | 0 | 100% | 78% | 7 | 0 | 1 |
 | Go | 15 | 7 | 2 | 88% | 68% | 1 | 0 | 0 |
-| Java | 15 | 4 | 1 | 94% | 79% | 0 | 0 | 0 |
-| JavaScript and TypeScript | 17 | 3 | 1 | 94% | 85% | 2 | 0 | 0 |
+| Java | 15 | 4 | 0 | 100% | 79% | 1 | 0 | 0 |
+| JavaScript and TypeScript | 17 | 3 | 0 | 100% | 85% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Python | 22 | 4 | 2 | 92% | 85% | 4 | 0 | 0 |
 | Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
-| Shell | 12 | 1 | 1 | 92% | 92% | 0 | 0 | 0 |
+| Shell | 12 | 1 | 0 | 100% | 92% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
@@ -120,7 +120,7 @@ The label says problem and the scanner reports nothing on the line.
 | `weak-randomness` | JavaScript and TypeScript | session identifier from Math.random | [storefront/src/auth/session.ts:7](../corpus/calibration/storefront/src/auth/session.ts#L7) |
 | `weak-randomness` | Python | password reset code from a non-cryptographic generator | [web-service/app/security.py:26](../corpus/calibration/web-service/app/security.py#L26) |
 
-#### Reported as a problem, and not one (10)
+#### Reported as a problem, and not one (5)
 
 The scanner reports the line above `info`; the label says inventory or nothing.
 
@@ -129,12 +129,7 @@ The scanner reports the line above `info`; the label says inventory or nothing.
 | `pqc-blocked-by-config` | Go | the list, on the next lines, starts with a hybrid group | [gateway/internal/tlsconf/tlsconf.go:14](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L14) |
 | `weak-cipher` | Python | error message | [web-service/app/messages.py:12](../corpus/calibration/web-service/app/messages.py#L12) |
 | `weak-hash` | Rust | name of a stored object | [device-agent/agent/src/crypto.rs:33](../corpus/calibration/device-agent/agent/src/crypto.rs#L33) |
-| `weak-hash` | C and C++ | cache tag of a path | [device-agent/src/tls.c:37](../corpus/calibration/device-agent/src/tls.c#L37) |
-| `weak-hash` | Configuration | MD5 selected for checksums | [edge/config/app.ini:11](../corpus/calibration/edge/config/app.ini#L11) |
-| `weak-hash` | Shell | checksum of a download | [edge/scripts/provision.sh:16](../corpus/calibration/edge/scripts/provision.sh#L16) |
 | `weak-hash` | Go | name of a stored object | [gateway/internal/store/store.go:14](../corpus/calibration/gateway/internal/store/store.go#L14) |
-| `weak-hash` | Java | file checksum | [ledger/src/main/java/com/example/ledger/crypto/Hashing.java:22](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Hashing.java#L22) |
-| `weak-hash` | JavaScript and TypeScript | detection of duplicate files | [storefront/src/catalog/images.js:13](../corpus/calibration/storefront/src/catalog/images.js#L13) |
 | `weak-hash` | Python | name of a stored object | [web-service/app/files.py:28](../corpus/calibration/web-service/app/files.py#L28) |
 
 #### Listed, with nothing to list (1)

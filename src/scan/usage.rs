@@ -20,7 +20,9 @@
 //! When the line says nothing, the name of the function it is in can
 //! ([`classify_in`]): a hash computed in `cache_key()` or `fingerprint()` is
 //! a non-security use. A function name never makes a use a security one: a
-//! line without a security word stays unknown.
+//! line without a security word stays unknown. The name comes from the
+//! syntax tree where there is one, and from the layout of the code
+//! everywhere else ([`super::enclosing`]).
 //!
 //! Words are compared after splitting identifiers at `_`, `-`, `.` and
 //! camelCase boundaries, so `fileChecksum` and `file_checksum` both contain
@@ -79,10 +81,16 @@ const NON_SECURITY: &[&str] = &[
     "dedupe",
     "deduplicate",
     "deduplication",
+    "duplicate",
+    "duplicates",
     "contenthash",
     "contentmd5",
     "filehash",
 ];
+
+/// The checksum commands, named after what they print. They count as one
+/// word only: `md5.Sum(data)` in Go is a call, not the command.
+const COMMANDS: &[&str] = &["md5sum", "sha1sum", "shasum", "cksum"];
 
 /// A hash that names something: an identifier, not a protection. These
 /// count on the line of the hash, not in the name of the function around
@@ -159,10 +167,11 @@ pub fn classify(line: &str) -> Usage {
 /// Whether the words say checksum, cache key, fingerprint and the like.
 fn checksum(w: &[String]) -> bool {
     let pairs = w.windows(2).map(|p| format!("{}{}", p[0], p[1]));
-    w.iter()
-        .cloned()
-        .chain(pairs)
-        .any(|x| NON_SECURITY.contains(&x.as_str()))
+    w.iter().any(|x| COMMANDS.contains(&x.as_str()))
+        || w.iter()
+            .cloned()
+            .chain(pairs)
+            .any(|x| NON_SECURITY.contains(&x.as_str()))
 }
 
 /// Classify the use of the primitive on `line`, inside the function named
@@ -209,6 +218,12 @@ mod tests {
             ("headers['Content-MD5'] = b64(md5(body))", NonSecurity),
             ("content_hash := sha1.Sum(data)", NonSecurity),
             ("seen = dedup(md5(row))", NonSecurity),
+            ("if (duplicates.has(md5(row))) return;", NonSecurity),
+            // The checksum commands, and not a call that reads like one.
+            ("md5sum -c release.tar.gz.md5", NonSecurity),
+            ("sha1sum \"$file\" > \"$file.sha1\"", NonSecurity),
+            ("sum := md5.Sum(body)", Unknown),
+            ("echo -n \"$PASSWORD\" | md5sum", Security),
             ("h = hashlib.md5(password.encode()).hexdigest()", Security),
             ("sig = sign(sha1(msg))", Security),
             ("if md5(token) == stored:", Security),
