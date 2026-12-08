@@ -625,6 +625,15 @@ fn config_secret(c: &Captures<'_>) -> bool {
     }
 }
 
+/// A line that gives a TLS suite its number: the definition of the name in
+/// a library, not a suite in use. `TLS_RSA_WITH_RC4_128_SHA uint16 = 0x0005`,
+/// `SUITE => 0x000a,`, `#define ...`, `{ 0x00, 0x0a, "TLS_..." }`.
+const SUITE_DEFINITION: &str = concat!(
+    r"(?:(?:TLS|SSL)_\w+_WITH_\w+\s*(?::?\s*[\w:]+)?\s*(?:=>|=)\s*\d",
+    r"|(?:TLS|SSL)_\w+_WITH_[^\n]*\b0x[0-9A-Fa-f]{2,4}\b|\b0x[0-9A-Fa-f]{2,4}\b[^\n]*(?:TLS|SSL)_\w+_WITH_",
+    r"|#\s*define\s+\w*(?:TLS|SSL)_\w+_WITH_)",
+);
+
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
 const PQ_CONTEXT: &str = r"(?i)(?:mlkem|ml-kem|ml_kem|kyber|sntrup|frodo|hqc)";
 
@@ -740,10 +749,19 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
                 r#"|KeyPairGenerator\.getInstance\(\s*"RSA"|Cipher\.getInstance\(\s*"RSA"#,
                 r"|\bRsa(?:PrivateKey|PublicKey)\b|\bRSA_(?:generate_key(?:_ex)?|public_encrypt|private_decrypt|new)\b",
                 r"|\bEVP_PKEY_RSA\b|\bRSACryptoServiceProvider\b|\bPKCS1_(?:OAEP|v1_5)\b|\bRSA-OAEP\b",
+                // OpenSSL 3: `EVP_RSA_gen(2048)`, `EVP_PKEY_Q_keygen(..., "RSA", ...)`.
+                r#"|\bEVP_RSA_gen\b|\bEVP_PKEY_Q_keygen\([^)\n]*"RSA"|\bEVP_PKEY_CTX_set_rsa_keygen_bits\b"#,
+                // A TLS suite with RSA key transport, by its registered name:
+                // the session key travels under the RSA key of the server.
+                r"|\b(?:TLS|SSL)_RSA_WITH_\w+",
                 r#"|generateKeyPair(?:Sync)?\(\s*["']rsa["']|\bgenrsa\b|-newkey\s+rsa"#,
                 r"|ssh-keygen\b[^\n]*-t\s*rsa\b|\bOPENSSL_KEYTYPE_RSA\b)",
             )),
-            unless: None,
+            // The definition of a suite, and the declaration of a function
+            // of the API in a library, are not uses.
+            unless: Some(re(&format!(
+                r"{SUITE_DEFINITION}|\bfn\s+EVP_|#\s*define\s+EVP_RSA_gen\b|\bEVP_PKEY_CTX_set_rsa_keygen_bits\s*\(\s*EVP_PKEY_CTX\b"
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
@@ -800,10 +818,13 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             id: "weak-cipher",
             re: re(concat!(
                 r"(?:\b3DES\b|\bDES\b|(?:^|[^.\-\w])(?:A?RC4|RC2|ARCFOUR)\b|\bRc4(?:::|<)|\brc4::|\bEVP_(?:rc4|rc2|des)\w*",
+                // The cipher inside the registered name of a TLS suite:
+                // `TLS_RSA_WITH_3DES_EDE_CBC_SHA`, `TLS_ECDHE_RSA_WITH_RC4_128_SHA`.
+                r"|\b(?:TLS|SSL)_\w+_WITH_(?:3DES_EDE|DES|DES40|RC4_(?:40|128)|RC2_CBC_40)_\w+",
                 r"|(?i:\b(?:blowfish|tdea|desede|triple[_-]?des|des[_-]?ede3?|des-(?:cbc|ecb|cfb|ofb|ede3?-cbc))\b)",
                 r"|(?i:(?:cipher|crypt)\w*[^\n]{0,40}\b(?:des|a?rc4|rc2)\b|\b(?:des|a?rc4|rc2)\b[^\n]{0,40}(?:cipher|crypt)))",
             )),
-            unless: None,
+            unless: Some(re(SUITE_DEFINITION)),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
@@ -813,7 +834,12 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         },
         LineRule {
             id: "ecb-mode",
-            re: re(r"(?i)(?:\bECB\b|_ECB\b|\bEcbMode\b|\bECBMode\b)"),
+            // A Java transformation with the cipher alone has the mode of
+            // the provider, which is ECB: `Cipher.getInstance("AES")`.
+            re: re(concat!(
+                r"(?i)(?:\bECB\b|_ECB\b|\bEcbMode\b|\bECBMode\b",
+                r#"|\bCipher\.getInstance\(\s*"(?:AES|DES|DESede|TripleDES|Blowfish)"\s*[,)])"#,
+            )),
             unless: None,
             scope: Scope::Any,
             redact: false,
@@ -824,14 +850,28 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         },
         LineRule {
             id: "weak-hash",
-            re: re(r"(?i)\b(?:md4|md5|sha-?1)\b"),
+            re: re(concat!(
+                r"(?i)(?:\b(?:md4|md5|sha-?1)\b",
+                // OpenSSL: `EVP_sha1()`, `EVP_md5_sha1()`, `SHA1_Init`, `MD5_Update`.
+                r"|\bEVP_(?:md4|md5|sha1)(?:_sha1)?\b|\b(?:md4|md5|sha1)_(?:init|update|final|transform)\b",
+                // Signature names, as a value: `"SHA1withRSA"`, `"MD5withRSA"`,
+                // `sigalg = sha1WithRSAEncryption`.
+                r#"|["'](?:md5|sha-?1)with(?:rsa|dsa|ecdsa)\w*["']|[:=]\s*(?:md5|sha-?1)with(?:rsa|dsa|ecdsa)\w*\s*$"#,
+                // Classes: `SHA1Managed`, `MD5CryptoServiceProvider`, `CC_SHA1`.
+                r"|\b(?:md5|sha1)(?:managed|cryptoserviceprovider|cng)\b|\bCC_(?:md4|md5|sha1)\b)",
+            )),
             // HMAC with MD5 or SHA-1 is not a weak use (RFC 6151); a digest
             // value written down (lock files, manifests) and Git object ids
             // are data, not a use. Checksums, ETags and cache keys are
             // reported as non-security use instead (see `usage`).
-            unless: Some(re(
-                r#"(?i)(?:hmac|\bgit\b|(?:md5|sha-?1)["']?\s*[:=]\s*["']?[0-9a-f]{32,40}\b)"#,
-            )),
+            // The declaration of a function of the API is not a call of it:
+            // `pub fn EVP_sha1() -> *const EVP_MD;`, `EVP_sha1(void)`,
+            // `int SHA1_Init(SHA_CTX *c);`.
+            unless: Some(re(concat!(
+                r#"(?i)(?:hmac|\bgit\b|(?:md5|sha-?1)["']?\s*[:=]\s*["']?[0-9a-f]{32,40}\b"#,
+                r"|\bfn\s+(?:EVP_|MD4_|MD5_|SHA1_)|\bEVP_(?:md4|md5|sha1)\w*\s*\(\s*void\s*\)|#\s*define\s+_?(?:EVP_(?:md4|md5|sha1)|(?:MD4|MD5|SHA1)_)",
+                r"|\b(?:md4|md5|sha1)_(?:init|update|final|transform)\s*\([^)\n]*\b(?:sha_ctx|md5_ctx|md4_ctx)\b)",
+            ))),
             scope: Scope::Any,
             redact: false,
             names_algorithm: true,
@@ -1208,6 +1248,100 @@ mod tests {
                 "url: postgres://app:${DB_PASSWORD}@db:5432/app",
                 "url: postgres://user:password@db:5432/app",
                 "url: postgres://postgres:postgres@db:5432/app",
+            ],
+        );
+    }
+
+    #[test]
+    fn names_of_the_openssl_api_and_of_tls_suites() {
+        check(
+            "weak-hash",
+            &[
+                "EVP_DigestSignInit(md, NULL, EVP_sha1(), NULL, key);",
+                "const EVP_MD *md = EVP_md5();",
+                "SHA1_Init(&ctx);",
+                "MD5_Update(&ctx, data, len);",
+                r#"Signature signature = Signature.getInstance("SHA1withRSA");"#,
+                r#"Signature s = Signature.getInstance("MD5withRSA");"#,
+                "sigalg = sha1WithRSAEncryption",
+                "using var sha = new SHA1Managed();",
+                "var md5 = new MD5CryptoServiceProvider();",
+                "CC_SHA1(data, len, digest);",
+            ],
+            &[
+                "EVP_DigestSignInit(md, NULL, EVP_sha256(), NULL, key);",
+                r#"Signature signature = Signature.getInstance("SHA256withRSA");"#,
+                "SHA256_Init(&ctx);",
+                "int sha1_len = 20;",
+                "char *file_md5 = NULL;",
+                "using var sha = new SHA256Managed();",
+                // Declarations and tables of names in a library.
+                "pub fn EVP_sha1() -> *const EVP_MD;",
+                "const EVP_MD *EVP_sha1(void);",
+                "int SHA1_Init(SHA_CTX *c);",
+                "pub fn MD5_Update(c: *mut MD5_CTX, data: *const c_void, len: usize) -> c_int;",
+                "sha1WithRSAEncryption = univ.ObjectIdentifier('1.2.840.113549.1.1.5')",
+                "rfc3279.sha1WithRSAEncryption: univ.Null(),",
+                r#"pub const SN_sha1WithRSA: &[u8; 12] = b"sha1WithRSA\0";"#,
+                "#define SHA1_Init OPENSSL_PREFIX(SHA1_Init)",
+                "#define _EVP_md4 ADD_PREFIX(PREFIX, EVP_md4)",
+            ],
+        );
+        check(
+            "rsa",
+            &[
+                "return EVP_RSA_gen(2048);",
+                r#"EVP_PKEY *key = EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)3072);"#,
+                "EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 2048);",
+                "tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,",
+                "server.ssl.ciphers=TLS_RSA_WITH_AES_128_CBC_SHA,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+                r#"String[] suites = { "SSL_RSA_WITH_RC4_128_SHA" };"#,
+            ],
+            &[
+                "tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,",
+                "server.ssl.ciphers=TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256",
+                r#"EVP_PKEY *key = EVP_PKEY_Q_keygen(NULL, NULL, "ML-DSA-65");"#,
+                "int tls_rsa_with = 0;",
+                // The definition of the name of a suite, in a library.
+                "TLS_RSA_WITH_RC4_128_SHA                      uint16 = 0x0005",
+                "pub const TLS_RSA_WITH_AES_128_CBC_SHA: u32 = 47;",
+                "TLS_RSA_WITH_AES_128_CBC_SHA = 0x002F",
+                "TLS_RSA_WITH_3DES_EDE_CBC_SHA => 0x000a,",
+                "#define TLS1_CK_RSA_WITH_AES_128_SHA 0x0300002F",
+                "pub fn EVP_PKEY_CTX_set_rsa_keygen_bits(ctx: *mut EVP_PKEY_CTX, bits: c_int) -> c_int;",
+                "int EVP_PKEY_CTX_set_rsa_keygen_bits(EVP_PKEY_CTX *ctx, int bits);",
+                "# define EVP_RSA_gen(bits) EVP_PKEY_Q_keygen(NULL, NULL, \"RSA\", (size_t)(0 + (bits)))",
+                r#"{ 0x00, 0x2f, "TLS_RSA_WITH_AES_128_CBC_SHA" },"#,
+            ],
+        );
+        check(
+            "weak-cipher",
+            &[
+                "tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,",
+                "tls.TLS_ECDHE_RSA_WITH_RC4_128_SHA,",
+                r#"String[] suites = { "SSL_RSA_WITH_DES_CBC_SHA" };"#,
+                "ciphers=TLS_DHE_RSA_WITH_3DES_EDE_CBC_SHA",
+            ],
+            &[
+                "tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,",
+                "tls.TLS_RSA_WITH_AES_128_CBC_SHA,",
+                "ciphers=TLS_AES_256_GCM_SHA384",
+                "TLS_RSA_WITH_3DES_EDE_CBC_SHA                 uint16 = 0x000a",
+                "TLS_ECDHE_RSA_WITH_RC4_128_SHA => 0xc011,",
+            ],
+        );
+        check(
+            "ecb-mode",
+            &[
+                r#"Cipher cipher = Cipher.getInstance("AES");"#,
+                r#"val cipher = Cipher.getInstance("DESede", provider)"#,
+            ],
+            &[
+                r#"Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");"#,
+                r#"Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");"#,
+                r#"Cipher cipher = Cipher.getInstance("RSA");"#,
+                r#"Cipher cipher = Cipher.getInstance("ChaCha20-Poly1305");"#,
+                r#"KeyGenerator generator = KeyGenerator.getInstance("AES");"#,
             ],
         );
     }
