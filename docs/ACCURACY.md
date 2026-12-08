@@ -23,7 +23,7 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 306 | 145 | 33 | 5 | 97% | 81% | 20 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 150 | 28 | 5 | 97% | 84% | 20 | 0 | 1 |
 
 ## The `calibration` set
 
@@ -44,12 +44,12 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 4 | 1 | 0 | 100% | 80% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `hardcoded-secret` | 17 | 2 | 0 | 100% | 89% | 0 | 0 | 0 |
+| `hardcoded-secret` | 19 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
 | `pqc-blocked-by-config` | 8 | 4 | 1 | 89% | 67% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `rsa` | 10 | 5 | 0 | 100% | 67% | 0 | 0 | 0 |
-| `secret-in-config` | 1 | 3 | 0 | 100% | 25% | 0 | 0 | 0 |
+| `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 11 | 2 | 0 | 100% | 85% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -62,12 +62,12 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 6 | 3 | 0 | 100% | 67% | 2 | 0 | 0 |
-| Configuration | 46 | 13 | 0 | 100% | 78% | 7 | 0 | 1 |
+| Configuration | 49 | 10 | 0 | 100% | 83% | 7 | 0 | 1 |
 | Go | 16 | 6 | 2 | 89% | 73% | 1 | 0 | 0 |
 | Java | 16 | 3 | 0 | 100% | 84% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 18 | 2 | 0 | 100% | 90% | 3 | 0 | 0 |
+| JavaScript and TypeScript | 19 | 1 | 0 | 100% | 95% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 23 | 3 | 2 | 92% | 88% | 4 | 0 | 0 |
+| Python | 24 | 2 | 2 | 92% | 92% | 4 | 0 | 0 |
 | Rust | 5 | 2 | 1 | 83% | 71% | 1 | 0 | 0 |
 | Shell | 12 | 1 | 0 | 100% | 92% | 1 | 0 | 0 |
 
@@ -75,7 +75,7 @@ Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more la
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (33)
+#### Problems not reported (28)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -95,8 +95,6 @@ The label says problem and the scanner reports nothing on the line.
 | `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [web-service/deploy/config.yaml:5](../corpus/calibration/web-service/deploy/config.yaml#L5) |
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
 | `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:13](../corpus/calibration/device-agent/src/tls.c#L13) |
-| `hardcoded-secret` | JavaScript and TypeScript | a secret written as the default value | [storefront/src/server.js:9](../corpus/calibration/storefront/src/server.js#L9) |
-| `hardcoded-secret` | Python | a secret written as the default value | [web-service/app/settings.py:10](../corpus/calibration/web-service/app/settings.py#L10) |
 | `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [edge/k8s/ingress.yaml:6](../corpus/calibration/edge/k8s/ingress.yaml#L6) |
 | `pqc-blocked-by-config` | Configuration | groups pinned to a classical curve | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
 | `pqc-blocked-by-config` | Go | TLS 1.3 left out, so no hybrid key exchange | [gateway/internal/tlsconf/tlsconf.go:26](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L26) |
@@ -106,9 +104,6 @@ The label says problem and the scanner reports nothing on the line.
 | `rsa` | Configuration | RSA key generation | [edge/terraform/main.tf:23](../corpus/calibration/edge/terraform/main.tf#L23) |
 | `rsa` | Go | RSA key transport | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
 | `rsa` | Configuration | a suite with RSA key transport | [ledger/src/main/resources/application.properties:7](../corpus/calibration/ledger/src/main/resources/application.properties#L7) |
-| `secret-in-config` | Configuration | password inside a connection string | [edge/compose/docker-compose.yml:5](../corpus/calibration/edge/compose/docker-compose.yml#L5) |
-| `secret-in-config` | Configuration | API key in the file | [edge/config/app.ini:4](../corpus/calibration/edge/config/app.ini#L4) |
-| `secret-in-config` | Configuration | database password in the file | [ledger/src/main/resources/application.properties:4](../corpus/calibration/ledger/src/main/resources/application.properties#L4) |
 | `tls-legacy-version` | Configuration | TLS 1.0 as the minimum | [device-agent/config/agent.toml:4](../corpus/calibration/device-agent/config/agent.toml#L4) |
 | `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:6](../corpus/calibration/edge/terraform/main.tf#L6) |
 | `weak-cipher` | Go | Triple DES cipher suite | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |

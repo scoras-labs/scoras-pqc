@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      DATABASE_URL: postgres://app:pg-4Xc5Vb8Nf4Ht6Zk3@db:5432/app

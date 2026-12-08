@@ -58,7 +58,23 @@ pub struct LineRule {
     pub gate: Option<Regex>,
 }
 
+/// Groups that capture the value of a secret, in the rules that find one
+/// after other text of the line (a default value, a password in a URL).
+const VALUE_GROUPS: &[&str] = &["v1", "v2", "v3", "v4", "v5", "pw"];
+
 impl LineRule {
+    /// Where the secret that the pattern matches is, for redaction: the
+    /// match, or the value alone when the pattern captures it. For a value,
+    /// the range is empty: everything from its start on is hidden, and an
+    /// `=` or a `:` inside the value cannot move the cut into it.
+    pub fn secret_span(&self, line: &str) -> Option<(usize, usize)> {
+        let c = self.re.captures(line)?;
+        match VALUE_GROUPS.iter().find_map(|g| c.name(g)) {
+            Some(v) => Some((v.start(), v.start())),
+            None => c.get(0).map(|m| (m.start(), m.end())),
+        }
+    }
+
     /// True when the rule fires on the line.
     pub fn fires(&self, line: &str) -> bool {
         if self.gate.as_ref().is_some_and(|g| !g.is_match(line)) {
@@ -282,6 +298,333 @@ const SENTINEL: &str = concat!(
     r#"\s*["'][A-Z]+(?:_[A-Z]+)+["']"#,
 );
 
+/// A word for a secret somewhere in a name; [`names_a_secret`] decides.
+const SECRET_WORD: &str = r"(?i:secret|passw|pwd|senha|passphrase|token|key)";
+
+/// A quoted literal of eight characters or more with no interpolation.
+const QUOTED: &str = r#"["'`][^"'`$\{\}<>\n]{8,}["'`]"#;
+
+/// A secret written as the value used when the environment or the
+/// configuration gives none:
+/// `os.environ.get("JWT_SECRET", "...")`, `process.env.JWT_SECRET || "..."`,
+/// `env::var("JWT_SECRET").unwrap_or_else(|_| "...".into())`,
+/// `${JWT_SECRET:-...}`. The program runs with that value wherever the
+/// variable is not set.
+fn default_value() -> String {
+    [
+        // A lookup that takes the default as its second argument.
+        format!(
+            concat!(
+                r#"(?:environ\.get|[gG]et_?[eE]nv\w*|\benv(?:\.\w+)?|\bENV\.fetch|getOrDefault|\bconfig"#,
+                r#"|getProperty|[sS]et_?[dD]efault|\b[eE]nv_?[oO]r\w*|GetValue(?:<\w+>)?)"#,
+                r#"\(\s*["'](?P<n1>[\w.:\-]*{w}[\w.:\-]*)["']\s*,\s*(?:default\s*=\s*)?(?P<v1>{q})"#,
+            ),
+            w = SECRET_WORD,
+            q = QUOTED,
+        ),
+        // The environment or the configuration, then `||`, `??`, `?:`, `or`.
+        format!(
+            concat!(
+                r#"(?:process\.env|import\.meta\.env|\bENV|\$_ENV|\$_SERVER|os\.environ|\b[cC]onfig(?:uration)?)"#,
+                r#"(?:(?P<n2>(?:\.\w+)*?\.\w*{w}\w*)|\[\s*["'](?P<n3>[\w.:\-]*{w}[\w.:\-]*)["']\s*\])"#,
+                r#"\s*(?:\|\||\?\?|\?:|\bor\b)\s*(?P<v2>{q})"#,
+            ),
+            w = SECRET_WORD,
+            q = QUOTED,
+        ),
+        // A lookup by name, then the same operators or a method that gives
+        // the value to use instead.
+        format!(
+            concat!(
+                r#"(?:[gG]et_?[eE]nv\w*|environ\.get|GetEnvironmentVariable|\bvar|\bENV\.fetch|\bconfig\.get|getProperty)"#,
+                r#"\(\s*["'](?P<n4>[\w.:\-]*{w}[\w.:\-]*)["']\s*\)\)?\s*"#,
+                r#"(?:\|\||\?\?|\?:|\bor\b|\{{|\.orElse\(|\.unwrap_or(?:_else)?\(\s*(?:\|[^|\n]*\|\s*)?(?:String::from\(\s*)?)"#,
+                r#"\s*(?P<v3>{q})"#,
+            ),
+            w = SECRET_WORD,
+            q = QUOTED,
+        ),
+        // The default of a parameter expansion or of a property reference.
+        format!(
+            r#"\$\{{(?P<n5>[\w.\-]*{w}[\w.\-]*):[-=]?(?P<v4>[^}}\s"'$?+=:\-][^}}\s"'$]{{7,}})\}}"#,
+            w = SECRET_WORD,
+        ),
+    ]
+    .join("|")
+}
+
+/// A password inside a URL: `scheme://user:password@host`.
+const URL_PASSWORD: &str = concat!(
+    r#"\b[A-Za-z][A-Za-z0-9+.\-]{1,20}://(?P<user>[^\s:/@"'`?#]{0,64})"#,
+    r#":(?P<pw>[^\s@/"'`?#&\\]{6,})@(?P<host>[\w\[][\w.\-]*)"#,
+);
+
+/// A name and a value with no quotes on a line of their own, in a
+/// configuration file: `spring.datasource.password=...`, `api_key = ...`,
+/// `DB_PASSWORD: ...`, `- DB_PASSWORD=...`.
+fn unquoted_value() -> String {
+    format!(
+        r#"^\s*(?:-\s+)?(?:export\s+)?(?P<n6>[\w.\-]*{SECRET_WORD}[\w.\-]*)\s*[=:]\s*(?P<v5>[^\s"'`]{{8,}})(?:\s+[#;].*)?\s*$"#
+    )
+}
+
+/// Words before `key` that make the name a credential of a service. A key
+/// for a cipher (`encryption_key`) is the matter of
+/// `hardcoded-key-or-nonce`.
+const CREDENTIAL_KEY: &[&str] = &["api", "secret", "private", "access", "auth"];
+
+/// Words before `token` that make the name something else: a piece of
+/// text, a page of results, a count.
+const NOT_A_CREDENTIAL_TOKEN: &[&str] = &[
+    "pad",
+    "eos",
+    "bos",
+    "mask",
+    "sep",
+    "unk",
+    "cls",
+    "stop",
+    "start",
+    "end",
+    "special",
+    "next",
+    "prev",
+    "page",
+    "continuation",
+    "max",
+    "min",
+    "num",
+    "input",
+    "output",
+    "total",
+];
+
+/// Last words of a name that holds a password.
+const PASSWORD: &[&str] = &["password", "passwd", "pwd", "passphrase", "senha"];
+
+/// The words of a name, without a version at the end (`JWT_SECRET_V2`)
+/// and without the `base` of `SECRET_KEY_BASE`.
+fn name_words(name: &str) -> Vec<String> {
+    let mut words = usage::words(name);
+    while words.last().is_some_and(|w| {
+        let digits = w.strip_prefix('v').unwrap_or(w);
+        digits.bytes().all(|b| b.is_ascii_digit())
+    }) {
+        words.pop();
+    }
+    if words.ends_with(&["key".to_string(), "base".to_string()]) {
+        words.pop();
+    }
+    words
+}
+
+/// True when a name ends in a word for a secret: `JWT_SECRET`,
+/// `spring.datasource.password`, `apiKey`, `auth-token`. A name that only
+/// has such a word in it is not one: `PASSWORD_FILE`, `token_ttl_seconds`,
+/// `secretName`, `cache_key`, `MAX_TOKENS`, `next_page_token`.
+fn names_a_secret(name: &str) -> bool {
+    let words = name_words(name);
+    let Some(last) = words.last().map(String::as_str) else {
+        return false;
+    };
+    let before = words.len().checked_sub(2).map(|i| words[i].as_str());
+    match last {
+        "secret" | "apikey" => true,
+        "token" => !before.is_some_and(|w| NOT_A_CREDENTIAL_TOKEN.contains(&w)),
+        "key" => before.is_some_and(|w| CREDENTIAL_KEY.contains(&w)),
+        _ => PASSWORD.contains(&last),
+    }
+}
+
+/// Starts of a value that says no secret is set.
+const ABSENT: &[&str] = &[
+    "no-",
+    "no_",
+    "no ",
+    "not",
+    "none",
+    "null",
+    "missing",
+    "unset",
+    "undefined",
+    "empty",
+    "todo",
+    "fixme",
+    "replace",
+    "insert",
+    "anonymous",
+    "n/a",
+];
+
+/// Words in a value that say the same.
+const ABSENT_WITHIN: &[&str] = &[
+    "required", "needed", "unused", "ignored", "not set", "not-set",
+];
+
+/// True for a value that stands for a secret still to be set: a
+/// placeholder, the name of a constant, a note that there is none.
+fn stands_in(value: &str) -> bool {
+    static PLACEHOLDER_VALUE: LazyLock<Regex> = LazyLock::new(|| re(PLACEHOLDER));
+    static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Z]+(?:_[A-Z]+)+$"));
+    let lower = value.to_ascii_lowercase();
+    PLACEHOLDER_VALUE.is_match(value)
+        || CONSTANT_NAME.is_match(value)
+        || ABSENT.iter().any(|w| lower.starts_with(w))
+        || ABSENT_WITHIN.iter().any(|w| lower.contains(w))
+}
+
+/// Endings of a value that is the name of a file.
+const FILE_ENDINGS: &[&str] = &[
+    ".pem",
+    ".key",
+    ".crt",
+    ".cer",
+    ".jks",
+    ".p12",
+    ".pfx",
+    ".txt",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".env",
+    ".properties",
+];
+
+/// True for a value that says where a secret is, not what it is: a path
+/// or an address.
+fn is_location(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    value.starts_with(['/', '~'])
+        || value.starts_with("./")
+        || value.starts_with("../")
+        || value.contains("://")
+        || FILE_ENDINGS.iter().any(|e| lower.ends_with(e))
+}
+
+/// A default value: a secret when the name it is for ends in a word for
+/// one and the value is a literal that works.
+fn default_secret(c: &Captures<'_>) -> bool {
+    if c.name("pw").is_some() {
+        return url_secret(c);
+    }
+    let name = ["n1", "n2", "n3", "n4", "n5"]
+        .iter()
+        .find_map(|g| c.name(g));
+    let value = ["v1", "v2", "v3", "v4"].iter().find_map(|g| c.name(g));
+    let (Some(name), Some(value)) = (name, value) else {
+        return false;
+    };
+    let value = value.as_str().trim_matches(['"', '\'', '`']);
+    names_a_secret(name.as_str())
+        && value.chars().count() >= 8
+        && !stands_in(value)
+        && !is_location(value)
+}
+
+/// Names reserved for documentation and tests (RFC 2606, RFC 6761).
+const DOCUMENTATION_HOSTS: &[&str] = &[
+    "example.com",
+    "example.net",
+    "example.org",
+    "example",
+    "invalid",
+    "test",
+];
+
+/// True for a host under a name reserved for documentation.
+fn documentation_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    DOCUMENTATION_HOSTS.iter().any(|d| {
+        host.strip_suffix(d)
+            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    })
+}
+
+/// The password of a URL found by [`URL_PASSWORD`].
+fn url_secret(c: &Captures<'_>) -> bool {
+    let group = |name| c.name(name).map_or("", |m| m.as_str());
+    url_password(group("user"), group("pw")) && !documentation_host(group("host"))
+}
+
+/// The password of a URL: a literal with a digit in it, not the user name
+/// again, not a word that stands for a password (`user:password@`,
+/// `account_id:application_key@`), not something to be filled in.
+fn url_password(user: &str, password: &str) -> bool {
+    let lower = password.to_ascii_lowercase();
+    !(password.contains(['$', '{', '}', '<', '>', '(', ')', '[', ']', '*', '|', ','])
+        || password.eq_ignore_ascii_case(user)
+        || password.bytes().all(|b| b.is_ascii_digit())
+        || !password.bytes().any(|b| b.is_ascii_digit())
+        || (password.starts_with('%') && password.ends_with('%'))
+        || lower.contains("pass")
+        || ["secret", "token", "apikey", "api_key", "x-oauth-basic"].contains(&lower.as_str())
+        || stands_in(password))
+}
+
+/// Places where a letter is next to a digit: many in a generated value
+/// (`pk-7Hd3Js5Kq7`), few in a name (`app-secret-v2`).
+fn letter_digit_changes(value: &str) -> usize {
+    value
+        .as_bytes()
+        .windows(2)
+        .filter(|w| {
+            (w[0].is_ascii_alphabetic() && w[1].is_ascii_digit())
+                || (w[0].is_ascii_digit() && w[1].is_ascii_alphabetic())
+        })
+        .count()
+}
+
+/// Values with no quotes that are not a secret, of eight characters or more.
+const NOT_A_VALUE: &[&str] = &[
+    "required",
+    "optional",
+    "disabled",
+    "encrypted",
+    "undefined",
+    "changeit",
+    "password",
+    "postgres",
+];
+
+/// A value with no quotes in a configuration file: a secret when its name
+/// ends in a word for one and the value is a literal. A reference
+/// (`${X}`, `var.db_password`, `vault:...`), a path, a list and a word
+/// alone are not: for a password the value must have a digit, for a token
+/// or a key it must look generated.
+fn config_secret(c: &Captures<'_>) -> bool {
+    static REFERENCE: LazyLock<Regex> =
+        LazyLock::new(|| re(r"^[A-Za-z_]\w*(?:\.[A-Za-z_][\w\-]*)+$"));
+    if c.name("pw").is_some() {
+        return url_secret(c);
+    }
+    let (Some(name), Some(value)) = (c.name("n6"), c.name("v5")) else {
+        return false;
+    };
+    let (name, value) = (name.as_str(), value.as_str());
+    if !names_a_secret(name)
+        || !value.is_ascii()
+        || value.contains([
+            '$', '{', '}', '<', '>', '(', ')', '[', ']', '%', '|', ',', ':', '\\',
+        ])
+        || value.starts_with(['!', '&', '*', '@', '-'])
+        || value.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        || NOT_A_VALUE.contains(&value.to_ascii_lowercase().as_str())
+        || REFERENCE.is_match(value)
+        || stands_in(value)
+        || is_location(value)
+    {
+        return false;
+    }
+    let password = name_words(name)
+        .last()
+        .is_some_and(|w| PASSWORD.contains(&w.as_str()));
+    if password {
+        value.bytes().any(|b| b.is_ascii_digit())
+    } else {
+        value.len() >= 16 && letter_digit_changes(value) >= 4
+    }
+}
+
 /// Hybrid or post-quantum identifiers: a line naming one is not "classic only".
 const PQ_CONTEXT: &str = r"(?i)(?:mlkem|ml-kem|ml_kem|kyber|sntrup|frodo|hqc)";
 
@@ -327,6 +670,17 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             gate: None,
         },
         LineRule {
+            id: "secret-in-config",
+            re: re(&format!("{}|{URL_PASSWORD}", unquoted_value())),
+            unless: None,
+            scope: Scope::Config,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(config_secret),
+            gate: Some(re(r"(?i)secret|passw|pwd|senha|token|key|://")),
+        },
+        LineRule {
             id: "hardcoded-secret",
             re: re(
                 r#"(?i)(?:api[_-]?key|secret[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token|auth[_-]?token|secret|token|password|passwd|pwd|senha)["']?\s*(?:[:=]|:[^=\n]{1,30}=|\s+[\w\[\]]{1,20}\s*=)\s*["'][^"'$\{\}<>\s]{10,}["']"#,
@@ -340,6 +694,17 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
             gate: None,
         },
         // ------------------------------------------------------------ fixed keys
+        LineRule {
+            id: "hardcoded-secret",
+            re: re(&format!("{}|{URL_PASSWORD}", default_value())),
+            unless: None,
+            scope: Scope::Any,
+            redact: true,
+            names_algorithm: false,
+            classify_usage: false,
+            accept: Some(default_secret),
+            gate: Some(re(r"(?i)secret|passw|pwd|senha|token|key|://")),
+        },
         LineRule {
             id: "hardcoded-key-or-nonce",
             re: re(&format!(
@@ -650,8 +1015,11 @@ mod tests {
             .unwrap_or_else(|| panic!("no rule {id}"))
     }
 
+    /// True when a pattern of the rule fires on the line; a rule may have
+    /// more than one.
     fn fires(id: &str, line: &str) -> bool {
-        rule(id).fires(line)
+        rule(id);
+        LINE_RULES.iter().any(|r| r.id == id && r.fires(line))
     }
 
     fn check(id: &str, positive: &[&str], negative: &[&str]) {
@@ -715,6 +1083,192 @@ mod tests {
                 r#""token": "short""#,
             ],
         );
+    }
+
+    #[test]
+    fn secret_as_a_default_value() {
+        check(
+            "hardcoded-secret",
+            &[
+                r#"WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "wh-7Qp2mXv9Lr4Kd8Ts1Zc6Bn3")"#,
+                r#"SECRET_KEY = os.getenv("SECRET_KEY", "insecure-q81JmVb20pLx7Rk4TsW")"#,
+                r#"SECRET_KEY = config("SECRET_KEY", default="q81JmVb20pLx7Rk4TsW")"#,
+                r#"const SESSION_SECRET = process.env.SESSION_SECRET || "keyboard cat keyboard cat";"#,
+                r#"const key = process.env["API_KEY"] ?? 'q81JmVb20pLx7Rk4TsW';"#,
+                r#"const secret = config.jwt.secret || "q81JmVb20pLx7Rk4TsW";"#,
+                r#"app.secret_key = os.environ.get("SECRET_KEY") or "q81JmVb20pLx7Rk4TsW""#,
+                r#"$password = getenv('DB_PASSWORD') ?: 'q81JmVb20pLx';"#,
+                r#"secret := getEnv("JWT_SECRET", "q81JmVb20pLx7Rk4TsW")"#,
+                r#"viper.SetDefault("jwt.secret", "q81JmVb20pLx7Rk4TsW")"#,
+                r#"let secret = env::var("JWT_SECRET").unwrap_or_else(|_| "q81JmVb20pLx7Rk4TsW".to_string());"#,
+                r#"let secret = std::env::var("JWT_SECRET").unwrap_or("q81JmVb20pLx7Rk4TsW".into());"#,
+                r#"String pw = System.getenv().getOrDefault("DB_PASSWORD", "q81JmVb20pLx");"#,
+                r#"var key = Environment.GetEnvironmentVariable("API_KEY") ?? "q81JmVb20pLx7Rk4TsW";"#,
+                r#"secret = ENV.fetch("SECRET_KEY_BASE", "q81JmVb20pLx7Rk4TsW")"#,
+                r#"secret = ENV["JWT_SECRET"] || "q81JmVb20pLx7Rk4TsW""#,
+                r#"JWT_SECRET="${JWT_SECRET:-q81JmVb20pLx7Rk4TsW}""#,
+                r#"@Value("${jwt.secret:q81JmVb20pLx7Rk4TsW}")"#,
+                r#"DATABASE_URL = "postgres://app:q81JmVb20pLx@db:5432/app""#,
+                r#"client = redis.from_url("redis://:q81JmVb20pLx@cache:6379/0")"#,
+            ],
+            &[
+                // Read from the environment, with nothing to fall back on.
+                r#"SESSION_SECRET = os.environ["SESSION_SECRET"]"#,
+                r#"token = os.environ.get("API_TOKEN")"#,
+                r#"token = os.environ.get("API_TOKEN", "")"#,
+                r#"const key = process.env.API_KEY || "";"#,
+                // The name is not of a secret.
+                r#"level = os.environ.get("LOG_LEVEL", "debugging")"#,
+                r#"path = os.environ.get("PASSWORD_FILE", "/run/secrets/password")"#,
+                r#"key = os.environ.get("CACHE_KEY", "default-cache")"#,
+                r#"n = os.environ.get("MAX_TOKENS", "4096-tokens")"#,
+                r#"const port = process.env.PORT || "3000-default";"#,
+                r#"const url = process.env.TOKEN_URL || "https://auth.invalid/token";"#,
+                // The value is not one: a path, a placeholder, a note.
+                r#"path = os.environ.get("PRIVATE_KEY", "/etc/keys/private.pem")"#,
+                r#"key = os.getenv("API_KEY", "your-api-key")"#,
+                r#"key = os.getenv("API_KEY", "not-needed")"#,
+                r#"key = os.getenv("API_KEY", "MISSING_API_KEY")"#,
+                r#"const secret = process.env.JWT_SECRET || "<set JWT_SECRET>";"#,
+                // Expansions that are not a default.
+                r#"TOKEN="${TOKEN:?the token is required}""#,
+                r#"TOKEN="${TOKEN:?required}""#,
+                r#"echo "${PASSWORD:0:8}""#,
+                r#"password: ${{ secrets.DOCKER_PASSWORD }}"#,
+                // An address with no password, or with one filled in later.
+                r#"url = f"postgres://{user}:{password}@{host}/app""#,
+                r#"dsn := fmt.Sprintf("postgres://%s:%s@%s/app", user, pass, host)"#,
+                r#"url = "postgres://user:password@localhost/app""#,
+                r#"url = "amqp://guest:guest@localhost:5672/""#,
+                r#"url = "https://x-access-token:${TOKEN}@localhost/repo.git""#,
+                r#"url = "jdbc:postgresql://db.invalid:5432/ledger""#,
+                r#"url = "redis://localhost:6379/0""#,
+                r#"see https://docs.invalid:8443/guide?user=a@b.invalid"#,
+                // A word for a password, and an address of documentation.
+                r#"# Example: b2://account_id:application_key@bucket/"#,
+                r#"registry = "http://ci-user:secret-token@127.0.0.1:8080/""#,
+                r#"/// let url = Url::parse("ftp://rms:secret123@example.com")?;"#,
+                r#"url = "https://app:q81JmVb20pLx@db.example.org:5432/app""#,
+                // Not a lookup.
+                r#"flag.String("password", "", "password of the account")"#,
+                r#"t("password", "Password of the account")"#,
+            ],
+        );
+    }
+
+    #[test]
+    fn secret_with_no_quotes_in_a_configuration_file() {
+        check(
+            "secret-in-config",
+            &[
+                "spring.datasource.password=ld-3Js5Kq7Zt2Lm9Xc4Vb6N",
+                "payment_api_key = pk-7Hd3Js5Kq7Zt2Lm9Xc4Vb6Nf",
+                "DB_PASSWORD=Tr0ub4dor3xyz",
+                "export API_TOKEN=q81JmVb20pLx7Rk4TsW9",
+                "  password: q81JmVb20pLx   # the database",
+                "      - POSTGRES_PASSWORD=q81JmVb20pLx",
+                "client-secret: q81JmVb20pLx7Rk4TsW9",
+                "  password: cGFzc3dvcmQxMjM0NTY=",
+                "      DATABASE_URL: postgres://app:pg-2Xc5Vb8Nf4Ht6Zk3@db:5432/app",
+                "broker_url = amqp://worker:q81JmVb20pLx@mq:5672/",
+            ],
+            &[
+                // The name only has the word in it.
+                "password_min_length = 12345678",
+                "token_ttl_seconds = 360000000",
+                "POSTGRES_PASSWORD_FILE: /run/secrets/postgres",
+                "cache_key = q81JmVb20pLx7Rk4TsW9",
+                "max_tokens = a4096b00c12d5",
+                "secretName: q81JmVb20pLx7Rk4TsW9",
+                // A reference, not a value.
+                "SMTP_PASSWORD: ${SMTP_PASSWORD}",
+                "server.ssl.key-store-password=${KEYSTORE_PASSWORD}",
+                "password = var.db_password",
+                "password = random_password.db1.result",
+                "password: ${{ secrets.DOCKER_PASSWORD }}",
+                "password: !vault |",
+                "db.password=ENC(q81JmVb20pLx7Rk4TsW9)",
+                "api_key = vault:secret/data/app#api_key",
+                "private_key = /etc/ssl/private/server.key",
+                "token_endpoint = https://auth.invalid/oauth/token",
+                // A placeholder, a default known to all, a word alone.
+                "session_secret = your-secret-here",
+                "keystore.password=changeit",
+                "password: Passwort",
+                "password: Mot-de-passe",
+                // The name of an object that holds the secret.
+                "existingSecret: app-admin-credentials",
+                "passwordSecret: db-credentials-2024",
+                "secretKey: admin-password",
+                "tls.secret: my-app-tls-secret-v2",
+                // Addresses.
+                "spring.datasource.url=jdbc:postgresql://db.invalid:5432/ledger",
+                "issuer: https://auth.invalid",
+                "image: registry.invalid/app:1.8",
+                "url: postgres://app:${DB_PASSWORD}@db:5432/app",
+                "url: postgres://user:password@db:5432/app",
+                "url: postgres://postgres:postgres@db:5432/app",
+            ],
+        );
+    }
+
+    #[test]
+    fn hosts_of_documentation() {
+        for host in [
+            "example.com",
+            "db.example.org",
+            "Example.COM",
+            "api.test",
+            "x.invalid",
+        ] {
+            assert!(documentation_host(host), "{host}");
+        }
+        for host in [
+            "db",
+            "localhost",
+            "127.0.0.1",
+            "myexample.com",
+            "contest",
+            "intranet",
+        ] {
+            assert!(!documentation_host(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn names_that_end_in_a_word_for_a_secret() {
+        for name in [
+            "JWT_SECRET",
+            "JWT_SECRET_V2",
+            "spring.datasource.password",
+            "key-store-password",
+            "apiKey",
+            "APIKey",
+            "payment_api_key",
+            "aws_secret_access_key",
+            "auth-token",
+            "DB_PWD",
+            "senha",
+            "SECRET_KEY_BASE",
+        ] {
+            assert!(names_a_secret(name), "{name}");
+        }
+        for name in [
+            "PASSWORD_FILE",
+            "password_min_length",
+            "token_ttl_seconds",
+            "secretName",
+            "cache_key",
+            "encryption_key",
+            "AWS_ACCESS_KEY_ID",
+            "MAX_TOKENS",
+            "next_page_token",
+            "pad_token",
+            "TOKEN_URL",
+            "key",
+        ] {
+            assert!(!names_a_secret(name), "{name}");
+        }
     }
 
     #[test]
