@@ -56,6 +56,7 @@ direção:
 | Criptografia vulnerável ao quântico (`rsa`, `ecdh-dh`, `ecdsa-eddsa-dsa`, `tls-no-hybrid-kex`) | Art. 46 e art. 6º, VII | Mecanismos de criptografia (CMN 4.893, art. 3º, § 2º, II) |
 | Segredo ou chave fixa no código (`hardcoded-*`, `private-key-block`, `aws-access-key-id`, `secret-in-config`) | Art. 46 | Guarda e não compartilhamento de chaves privadas (art. 3º, § 12) |
 | Verificação TLS desligada, versão TLS legada (`tls-verification-disabled`, `curl-insecure`, `tls-legacy-version`) | Art. 46 | Criptografia e gestão de certificados digitais (art. 3º, § 2º, II e XII) |
+| Verificação da chave de host SSH desligada (`ssh-host-key-verification-disabled`) | Art. 46 | Mecanismos de criptografia (art. 3º, § 2º, II) |
 | Certificado perto do vencimento (`tls-certificate-expiring`) | Art. 46 | Gestão de certificados digitais (art. 3º, § 2º, XII) |
 | Algoritmo fraco ou cifra sem autenticação (`weak-cipher`, `ecb-mode`, `weak-hash`, `cbc-ctr-without-mac`) | Art. 46 | Mecanismos de criptografia (art. 3º, § 2º, II) |
 | Aleatoriedade fraca (`weak-randomness`) | Art. 46 | Mecanismos de criptografia (art. 3º, § 2º, II) |

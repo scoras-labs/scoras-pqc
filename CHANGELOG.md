@@ -92,6 +92,9 @@ is removed or its meaning changes.
   One pattern made of all the gates of the rules that apply to the kind of
   file is now searched first, and a line it does not match, which is most
   lines, goes to no gated rule. The findings are the same.
+- The map of Brazilian rules (`docs/pt-BR/BRASIL-LGPD.md`) lists
+  `ssh-host-key-verification-disabled` in its table by category of
+  finding.
 
 ### Fixed
 
