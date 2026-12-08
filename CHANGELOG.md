@@ -86,6 +86,10 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Test code that was taken for production code: a file whose name ends
+  with `_tests` before the extension (`public_key_tests.rs`), and in Rust
+  the item after `#[cfg(all(test, ...))]`. Keys and secrets there are
+  reported at low severity, as in other test code.
 - Keys written in the source are found in the shapes that code has them.
   A new project of the `calibration` set, `key-tools`, has them in eight
   languages; the scanner found 2 of its 22. See "Keys written in the

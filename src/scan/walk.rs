@@ -286,7 +286,8 @@ fn by_name(path: &Path) -> Option<FileKind> {
 }
 
 /// True for test paths: a directory named like `tests/`, or a file named
-/// `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*_spec.*`, `*Test.*`.
+/// `test_*`, `*_test.*`, `*_tests.*`, `*.test.*`, `*.spec.*`, `*_spec.*`,
+/// `*Test.*`.
 pub fn is_test_path(rel: &str) -> bool {
     let mut parts: Vec<&str> = rel.split('/').filter(|p| !p.is_empty()).collect();
     let Some(file) = parts.pop() else {
@@ -304,6 +305,7 @@ pub fn is_test_path(rel: &str) -> bool {
         || lower.contains(".test.")
         || lower.contains(".spec.")
         || stem.to_ascii_lowercase().ends_with("_test")
+        || stem.to_ascii_lowercase().ends_with("_tests")
         || stem.to_ascii_lowercase().ends_with("_spec")
         || stem.ends_with("Test")
         || stem.ends_with("Tests")
@@ -625,6 +627,7 @@ mod tests {
             "pkg/testdata/k.json",
             "test_crypto.py",
             "crypto_test.go",
+            "src/agreement/public_key_tests.rs",
             "button.test.tsx",
             "api.spec.ts",
             "src/CryptoTest.java",
@@ -634,6 +637,7 @@ mod tests {
         }
         for p in [
             "src/crypto.py",
+            "src/contests.rs",
             "latest.py",
             "contest/main.go",
             "src/attestation.rs",
