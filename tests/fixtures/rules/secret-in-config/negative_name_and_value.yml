@@ -1,0 +1,11 @@
+# must not fire: the value comes from a secret of the cluster, and a length
+containers:
+  - name: reports
+    env:
+      - name: DB_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: reports
+            key: db-password
+      - name: PASSWORD_MIN_LENGTH
+        value: "12"

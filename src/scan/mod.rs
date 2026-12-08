@@ -466,11 +466,13 @@ fn scan_line(
         }
         match value.filter(|v| v.read_by(rule.id)) {
             Some(v) => {
-                let Some(start) = rule.fires_over(line, &v.text) else {
+                let Some(secret) = rule.fires_over(line, &v.text) else {
                     continue;
                 };
-                if rule.redact {
-                    hidden_from = Some(hidden_from.map_or(start, |h| h.min(start)));
+                // A secret that starts on this line is hidden from there
+                // on; one on a later line leaves this line as it is.
+                if rule.redact && secret < line.len() {
+                    hidden_from = Some(hidden_from.map_or(secret, |h| h.min(secret)));
                 }
             }
             None => {
@@ -984,6 +986,58 @@ mod tests {
             rules(&f),
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
+    }
+
+    #[test]
+    fn a_secret_named_on_one_line_and_written_on_another() {
+        use crate::model::Detection;
+        // An entry with a name and a value: reported at the name, and the
+        // line of the value is not in the evidence.
+        let yaml = concat!(
+            "env:\n",
+            "  - name: LOG_LEVEL\n",
+            "    value: \"info\"\n",
+            "  - name: DB_PASSWORD\n",
+            "    value: \"k7Qm2xWp9LrT\"\n",
+        );
+        let f = run("deploy/app.yaml", FileKind::Config, yaml);
+        assert_eq!(rules(&f), [("secret-in-config", 4, Detection::Pattern)]);
+        assert_eq!(f[0].evidence, "- name: DB_PASSWORD");
+        // The value comes from somewhere else.
+        let yaml = concat!(
+            "env:\n",
+            "  - name: DB_PASSWORD\n",
+            "    valueFrom:\n",
+            "      secretKeyRef:\n",
+            "        name: app\n",
+            "        key: db-password\n",
+            "  - name: API_TOKEN\n",
+            "    value: $(API_TOKEN_FROM_FILE)\n",
+        );
+        assert!(run("deploy/app.yaml", FileKind::Config, yaml).is_empty());
+        // The default of a variable, some lines below its name.
+        let tf = concat!(
+            "variable \"db_password\" {\n",
+            "  type      = string\n",
+            "  sensitive = true\n",
+            "  default   = \"k7Qm2xWp9LrT\"\n",
+            "}\n",
+        );
+        let f = run("variables.tf", FileKind::Config, tf);
+        assert_eq!(rules(&f), [("secret-in-config", 1, Detection::Pattern)]);
+        assert_eq!(f[0].evidence, "variable \"db_password\" {");
+        // No default, and the default of another variable.
+        let tf = concat!(
+            "variable \"db_password\" {\n",
+            "  type      = string\n",
+            "  sensitive = true\n",
+            "}\n",
+            "\n",
+            "variable \"db_user\" {\n",
+            "  default = \"reports4\"\n",
+            "}\n",
+        );
+        assert!(run("variables.tf", FileKind::Config, tf).is_empty());
     }
 
     #[test]

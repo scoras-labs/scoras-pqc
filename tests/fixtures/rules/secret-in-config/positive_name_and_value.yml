@@ -1,0 +1,6 @@
+# The name of the entry is on one line and its value on the next.
+containers:
+  - name: reports
+    env:
+      - name: DB_PASSWORD
+        value: "k7Qm2xWp9LrT"

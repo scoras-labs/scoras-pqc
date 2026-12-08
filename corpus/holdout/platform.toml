@@ -88,7 +88,8 @@ labels = [
   { at = '-----BEGIN CERTIFICATE-----', rule = "classical-certificate", verdict = "problem", why = "CA certificate with an ECDSA P-256 key, embedded in the ConfigMap" },
   { at = '-----BEGIN PRIVATE KEY-----', rule = "private-key-block", verdict = "problem", why = "private key in the Secret manifest" },
   { at = '- --upstream-tls-verify=false', rule = "tls-verification-disabled", verdict = "problem", why = "upstream certificate is not verified" },
-  { at = 'value: "k3Xr8Zp1Vq6Tn4Ws9Yb2Lm7Hd5Gc0Fj"', rule = "secret-in-config", verdict = "problem", why = "session secret as a literal value" },
+  { at = '- name: SESSION_SECRET', rule = "secret-in-config", verdict = "problem", why = "session secret with a literal value: one env entry written over two lines, labelled on its name line (rule 5)", late = true },
+  { at = 'value: "k3Xr8Zp1Vq6Tn4Ws9Yb2Lm7Hd5Gc0Fj"', rule = "*", verdict = "either", why = "value line of the SESSION_SECRET entry, whose label is on the name line (rule 5)", late = true },
   { at = '- name: DB_PASSWORD', rule = "secret-in-config", verdict = "none", why = "name only; the value comes from a secretKeyRef" },
 ]
 

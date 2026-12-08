@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- must not fire: a reference, and a setting about passwords -->
+<mail>
+  <host>smtp.example.com</host>
+  <password>${SMTP_PASSWORD}</password>
+  <passwordMinimumLength>12</passwordMinimumLength>
+  <passwordFile>/run/secrets/smtp</passwordFile>
+</mail>

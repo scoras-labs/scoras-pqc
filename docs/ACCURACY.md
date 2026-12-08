@@ -23,14 +23,14 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 7 | 60 | 349 | 201 | 1 | 4 | 98% | 100% | 20 | 0 | 1 |
-| `holdout` | 6 | 64 | 390 | 163 | 52 | 13 | 93% | 76% | 24 | 4 | 2 |
+| `calibration` | 8 | 76 | 436 | 240 | 1 | 4 | 98% | 100% | 20 | 0 | 1 |
+| `holdout` | 6 | 64 | 390 | 168 | 47 | 13 | 93% | 78% | 24 | 4 | 2 |
 
 ## The `calibration` set
 
 The rules are corrected against this set: when the scanner is wrong about one of its lines, the rule can be changed until it is right. Its numbers are the best case.
 
-Of the 124 lines labelled as nothing to report, 122 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 172 lines labelled as nothing to report, 170 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -43,16 +43,16 @@ Of the 124 lines labelled as nothing to report, 122 are not reported. 56 more la
 | `curl-insecure` | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecb-mode` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ecdh-dh` | 11 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `ecdsa-eddsa-dsa` | 22 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `ecdsa-eddsa-dsa` | 23 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `fake-pqc` | 0 | 1 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 26 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 7 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `hardcoded-secret` | 19 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `hardcoded-secret` | 51 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 8 | 0 | 0 |
 | `pqc-blocked-by-config` | 12 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `private-key-block` | 1 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `rsa` | 15 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| `secret-in-config` | 4 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| `secret-in-config` | 10 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 5 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 18 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
@@ -66,15 +66,16 @@ Of the 124 lines labelled as nothing to report, 122 are not reported. 56 more la
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 11 | 0 | 0 | 100% | 100% | 2 | 0 | 0 |
 | C# | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Configuration | 59 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
-| Go | 25 | 0 | 1 | 96% | 100% | 1 | 0 | 0 |
-| Java | 22 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
-| JavaScript and TypeScript | 23 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
+| Configuration | 69 | 0 | 0 | 100% | 100% | 7 | 0 | 1 |
+| Go | 29 | 0 | 1 | 97% | 100% | 1 | 0 | 0 |
+| Java | 24 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
+| JavaScript and TypeScript | 27 | 0 | 0 | 100% | 100% | 3 | 0 | 0 |
 | Key files | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Kotlin | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
-| Python | 29 | 1 | 2 | 94% | 97% | 4 | 0 | 0 |
+| Kotlin | 6 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| PHP | 3 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
+| Python | 37 | 1 | 2 | 95% | 97% | 4 | 0 | 0 |
 | Rust | 10 | 0 | 1 | 91% | 100% | 1 | 0 | 0 |
-| Shell | 13 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
+| Shell | 18 | 0 | 0 | 100% | 100% | 1 | 0 | 0 |
 
 ### Where the scanner is wrong
 
@@ -111,9 +112,9 @@ The scanner reports the line at `info`; the label says nothing to report.
 
 This set only measures. Its projects were written and labelled without running the scanner and without reading its source, and no rule is corrected against it. If that ever changes, this document will say so.
 
-Of the 143 lines labelled as nothing to report, 132 are not reported. 55 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 143 lines labelled as nothing to report, 132 are not reported. 56 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
-19 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 75%.
+21 of the labels of this set were written after the scanner was first run on it, for lines that it reported and that had no label (`late = true` in the label files). They say what is true of the line, as the others do. A problem labelled that way is found by construction: counting only the labels written before the first run, the recall of this set is 77%.
 
 ### By rule
 
@@ -130,12 +131,12 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 55 more la
 | `fake-pqc` | 0 | 2 | 0 | n/a | 0% | 0 | 0 | 0 |
 | `hardcoded-key-bytes` | 4 | 3 | 0 | 100% | 57% | 0 | 0 | 0 |
 | `hardcoded-key-or-nonce` | 3 | 4 | 0 | 100% | 43% | 0 | 0 | 0 |
-| `hardcoded-secret` | 6 | 8 | 1 | 86% | 43% | 0 | 0 | 0 |
+| `hardcoded-secret` | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
 | `pqc-adoption` | 0 | 0 | 0 | n/a | n/a | 9 | 0 | 1 |
 | `pqc-blocked-by-config` | 10 | 6 | 0 | 100% | 62% | 0 | 0 | 0 |
 | `private-key-block` | 2 | 0 | 1 | 67% | 100% | 0 | 0 | 0 |
 | `rsa` | 8 | 1 | 0 | 100% | 89% | 0 | 0 | 0 |
-| `secret-in-config` | 20 | 7 | 0 | 100% | 74% | 0 | 0 | 0 |
+| `secret-in-config` | 21 | 6 | 0 | 100% | 78% | 0 | 0 | 0 |
 | `ssh-host-key-verification-disabled` | 9 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | `tls-legacy-version` | 13 | 4 | 0 | 100% | 76% | 0 | 0 | 0 |
 | `tls-verification-disabled` | 17 | 2 | 0 | 100% | 89% | 0 | 0 | 0 |
@@ -148,22 +149,22 @@ Of the 143 lines labelled as nothing to report, 132 are not reported. 55 more la
 | Language | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|
 | C and C++ | 4 | 2 | 1 | 80% | 67% | 0 | 0 | 0 |
-| Configuration | 77 | 17 | 2 | 97% | 82% | 11 | 1 | 0 |
-| Go | 10 | 5 | 2 | 83% | 67% | 1 | 0 | 0 |
+| Configuration | 79 | 15 | 2 | 98% | 84% | 11 | 1 | 0 |
+| Go | 11 | 4 | 2 | 85% | 73% | 1 | 0 | 0 |
 | Java | 10 | 4 | 1 | 91% | 71% | 0 | 0 | 0 |
 | JavaScript and TypeScript | 15 | 5 | 2 | 88% | 75% | 3 | 0 | 0 |
 | Key files | 2 | 0 | 0 | 100% | 100% | 0 | 0 | 0 |
 | Kotlin | 8 | 3 | 0 | 100% | 73% | 2 | 0 | 0 |
 | PHP | 9 | 4 | 1 | 90% | 69% | 0 | 2 | 0 |
-| Python | 14 | 5 | 0 | 100% | 74% | 4 | 0 | 1 |
+| Python | 15 | 4 | 0 | 100% | 79% | 4 | 0 | 1 |
 | Rust | 3 | 3 | 1 | 75% | 50% | 1 | 1 | 1 |
-| Shell | 11 | 4 | 3 | 79% | 73% | 2 | 0 | 0 |
+| Shell | 12 | 3 | 3 | 80% | 80% | 2 | 0 | 0 |
 
 ### Where the scanner is wrong
 
 Every line of this set on which the scanner and the label disagree.
 
-#### Problems not reported (51)
+#### Problems not reported (46)
 
 The label says problem and the scanner reports nothing on the line.
 
@@ -188,12 +189,8 @@ The label says problem and the scanner reports nothing on the line.
 | `hardcoded-key-or-nonce` | Go | HMAC key written as a hex string | [fleet-agent/daemon/transport/client.go:26](../corpus/holdout/fleet-agent/daemon/transport/client.go#L26) |
 | `hardcoded-key-or-nonce` | Shell | fixed all-zero IV | [platform/scripts/provision.sh:34](../corpus/holdout/platform/scripts/provision.sh#L34) |
 | `hardcoded-secret` | JavaScript and TypeScript | sandbox token written in the code, next to the one read from the environment | [billing-api/src/clients/paymentProvider.ts:28](../corpus/holdout/billing-api/src/clients/paymentProvider.ts#L28) |
-| `hardcoded-secret` | Go | password of the recovery account | [fleet-agent/daemon/bastion/tunnel.go:55](../corpus/holdout/fleet-agent/daemon/bastion/tunnel.go#L55) |
 | `hardcoded-secret` | Go | key of a deployed staging service, in a test | [fleet-agent/daemon/transport/client_test.go:15](../corpus/holdout/fleet-agent/daemon/transport/client_test.go#L15) |
-| `hardcoded-secret` | Shell | database password written in the script | [membership-site/deploy/deploy.sh:10](../corpus/holdout/membership-site/deploy/deploy.sh#L10) |
-| `hardcoded-secret` | Configuration | registry password baked into the image | [platform/Dockerfile:23](../corpus/holdout/platform/Dockerfile#L23) |
 | `hardcoded-secret` | Shell | password as the default of the variable | [platform/scripts/provision.sh:8](../corpus/holdout/platform/scripts/provision.sh#L8) |
-| `hardcoded-secret` | Python | cookie signing key written in the source | [records-service/records_service/api.py:14](../corpus/holdout/records-service/records_service/api.py#L14) |
 | `hardcoded-secret` | Python | password of an account on a shared server, in a test | [records-service/tests/test_storage.py:14](../corpus/holdout/records-service/tests/test_storage.py#L14) |
 | `pqc-blocked-by-config` | Kotlin | client protocols limited to TLS 1.2, so TLS 1.3 is off | [claims-portal/build.gradle.kts:37](../corpus/holdout/claims-portal/build.gradle.kts#L37) |
 | `pqc-blocked-by-config` | Java | the protocol list leaves TLS 1.3 out | [claims-portal/src/main/java/com/example/claims/http/PartnerTlsFactory.java:48](../corpus/holdout/claims-portal/src/main/java/com/example/claims/http/PartnerTlsFactory.java#L48) |
@@ -207,7 +204,6 @@ The label says problem and the scanner reports nothing on the line.
 | `secret-in-config` | Configuration | merchant secret | [membership-site/config/services.xml:9](../corpus/holdout/membership-site/config/services.xml#L9) |
 | `secret-in-config` | Configuration | LDAP bind password in the file | [platform/apache/sites-available/intranet.conf:24](../corpus/holdout/platform/apache/sites-available/intranet.conf#L24) |
 | `secret-in-config` | Configuration | password of the statistics page | [platform/haproxy/haproxy.cfg:36](../corpus/holdout/platform/haproxy/haproxy.cfg#L36) |
-| `secret-in-config` | Configuration | session secret as a literal value | [platform/k8s/gateway.yaml:58](../corpus/holdout/platform/k8s/gateway.yaml#L58) |
 | `secret-in-config` | Configuration | password inside a connection URL | [records-service/config/service.toml:6](../corpus/holdout/records-service/config/service.toml#L6) |
 | `tls-legacy-version` | Configuration | TLS 1.0 allowed | [claims-portal/src/main/resources/claims-security.xml:23](../corpus/holdout/claims-portal/src/main/resources/claims-security.xml#L23) |
 | `tls-legacy-version` | Configuration | listener accepts TLS 1.0 | [fleet-agent/config/agent.toml:14](../corpus/holdout/fleet-agent/config/agent.toml#L14) |

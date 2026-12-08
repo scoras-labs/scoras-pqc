@@ -86,6 +86,36 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- Secrets are found in the forms that code, scripts and deployment files
+  give them. A new project of the `calibration` set, `back-office`, has
+  them in PHP, Ruby, C#, Kotlin, Go, JavaScript, Python, Java, XML, shell,
+  a container file, a Kubernetes manifest and Terraform; the scanner found
+  2 of its 38. See "Secrets" in `docs/USAGE.md`.
+  - `hardcoded-secret`: an array of settings and a constant
+    (`'password' => '...'`, `:password => "..."`, `define('DB_PASSWORD',
+    '...')`), the entry of a table (`app.config["SECRET_KEY"] = "..."`), a
+    variable with no quotes in a shell or a container file
+    (`ENV DB_PASSWORD=...`, `PGPASSWORD=... pg_dump`), a password in a
+    connection string (`;Password=...`, `&password=...`,
+    `"host=db user=app password=..."`, `app:...@tcp(db)/orders`) and on a
+    command line (`mysqldump -p...`, `sshpass -p`, `--password`,
+    `curl -u`), the credentials of a request (`Bearer`, `Basic`, a JSON Web
+    Token), and a literal where a function takes the secret (`jwt.sign`,
+    `jwt.encode`, `SignedString`, `signWith`, `createHmac`, `hmac.new`) or
+    the password (`setPassword`, `login`, `auth=(...)`).
+  - A password under a shorter name: `smtp_pass`, `DB_PASS`, `"Pass"`,
+    `PGPASSWORD`, `SSHPASS`. `first_pass` and `render_pass` are not one.
+  - `secret-in-config`: the text of an element
+    (`<password>...</password>`), and a name on one line with its value on
+    another, reported at the name: `- name: DB_PASSWORD` followed by
+    `value: ...`, and `variable "db_password" {` with a `default` inside.
+  - Fewer false alarms: a name that is the last part of a path
+    (`"dialogs/export/token": "text/export.html#id"`) is not the name of a
+    secret.
+  - The exception of a rule (a placeholder, a sentinel) is looked for
+    after its pattern matched, not before on every line, and the new forms
+    are behind filters that cost little. The scan takes 11% to 17% less
+    processor time on the trees measured, with the same findings.
 - Test code that was taken for production code: a file whose name ends
   with `_tests` before the extension (`public_key_tests.rs`), and in Rust
   the item after `#[cfg(all(test, ...))]`. Keys and secrets there are
