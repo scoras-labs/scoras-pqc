@@ -818,11 +818,21 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
                 .join("\n");
             &without_tests
         };
+        let mut has_fake_pqc = false;
         for (id, description) in file_rules::evaluate(&c.rel, body) {
+            if id == "fake-pqc" {
+                has_fake_pqc = true;
+            }
             let mut f = catalog::expect(id).finding(description);
             f.file = Some(c.rel.clone());
             f.context = Some(context);
             out.push(f);
+        }
+        if has_fake_pqc {
+            // A file flagged as a facade does not also count as post-quantum adoption.
+            let mut tail = out.split_off(first);
+            tail.retain(|f| f.rule != "pqc-adoption");
+            out.append(&mut tail);
         }
     }
 }
@@ -2127,5 +2137,24 @@ mod tests {
         );
         sort_findings(&mut f);
         assert_eq!(f[0].rule, "ecdh-dh");
+    }
+
+    #[test]
+    fn fake_pqc_drops_pqc_adoption_in_same_file() {
+        let fake = run(
+            "src/envelope.py",
+            FileKind::Code,
+            "HEADER = {\"alg\": \"ML-KEM-768\"}\nkey = rsa.generate_private_key(public_exponent=65537, key_size=3072)\n",
+        );
+        assert!(fake.iter().any(|f| f.rule == "fake-pqc"));
+        assert!(fake.iter().all(|f| f.rule != "pqc-adoption"));
+
+        let real = run(
+            "src/pq.py",
+            FileKind::Code,
+            "import oqs\nwith oqs.KeyEncapsulation(\"ML-KEM-768\") as kem:\n    kem.encap_secret(pk)\n",
+        );
+        assert!(real.iter().all(|f| f.rule != "fake-pqc"));
+        assert!(real.iter().any(|f| f.rule == "pqc-adoption"));
     }
 }

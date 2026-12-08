@@ -1,0 +1,313 @@
+description = "A strongbox service for sealed exports and signed receipts: files that claim post-quantum protection in identifiers, constants, strings or comments while using classic algorithms, next to real post-quantum implementations, refusals, a plan in a TODO and algorithm tables across thirteen languages."
+
+[[file]]
+path = "python/strongbox/envelope.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-KEM in class and header while wrapping keys with RSA-OAEP" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric import padding, rsa', rule = "*", verdict = "either", why = "import" },
+  { at = 'HEADER = {"alg": "ML-KEM-768", "enc": "A256GCM"}', rule = "pqc-adoption", verdict = "none", why = "a claim in a header dictionary, no post-quantum algorithm in use" },
+  { at = 'def __init__(self, recipient: rsa.RSAPublicKey):', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'wrapped = self.recipient.encrypt(content_key, padding.OAEP(', rule = "rsa", verdict = "problem", why = "RSA-OAEP key wrapping" },
+  { at = 'def new_recipient_key() -> rsa.RSAPrivateKey:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return rsa.generate_private_key(public_exponent=65537, key_size=3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+]
+
+[[file]]
+path = "python/strongbox/receipts.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims Dilithium3 while generating and signing with Ed25519" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey', rule = "*", verdict = "either", why = "import" },
+  { at = 'def new_signing_key() -> Ed25519PrivateKey:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return Ed25519PrivateKey.generate()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'def sign_receipt(key: Ed25519PrivateKey, receipt: bytes) -> dict:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return {"scheme": SIGNATURE_SCHEME, "signature": key.sign(receipt).hex()}', rule = "*", verdict = "either", why = "signature call with the key type already labelled" },
+]
+
+[[file]]
+path = "python/strongbox/transport.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-KEM-768 key encapsulation in the docstring while agreeing keys with X25519" },
+  { at = 'Each session key is agreed with ML-KEM-768 key encapsulation', rule = "pqc-adoption", verdict = "none", why = "a claim in a docstring, no post-quantum algorithm in use" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey', rule = "*", verdict = "either", why = "import" },
+  { at = 'def session_key(peer: X25519PublicKey) -> tuple[bytes, bytes]:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'mine = X25519PrivateKey.generate()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'shared = mine.exchange(peer)', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+]
+
+[[file]]
+path = "python/strongbox/keys.py"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-DSA-65 while generating and signing with ECDSA" },
+  { at = 'SCHEME = "ML-DSA-65"', rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'return ec.generate_private_key(ec.SECP384R1())', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation" },
+  { at = 'return key.sign(data, ec.ECDSA(hashes.SHA384()))', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+]
+
+[[file]]
+path = "python/strongbox/pq_session.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses ML-KEM-768 through liboqs" },
+  { at = 'with oqs.KeyEncapsulation("ML-KEM-768") as kem:', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "python/strongbox/pq_store.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses ML-KEM-768 through pqcrypto" },
+  { at = 'from pqcrypto.kem.ml_kem_768 import decrypt, encrypt, generate_keypair', rule = "*", verdict = "either", why = "import" },
+]
+
+[[file]]
+path = "python/strongbox/legacy_import.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "refuses ML-KEM-768 envelopes with NotImplementedError" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric import padding, rsa', rule = "*", verdict = "either", why = "import" },
+  { at = 'def unwrap(private_key: rsa.RSAPrivateKey, header: dict, wrapped: bytes) -> bytes:', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'raise NotImplementedError("ML-KEM-768 envelopes are read by the new importer, not by this one")', rule = "pqc-adoption", verdict = "none", why = "an error message that refuses the format" },
+  { at = 'return private_key.decrypt(wrapped, padding.OAEP(', rule = "rsa", verdict = "problem", why = "RSA-OAEP decryption of legacy envelopes" },
+]
+
+[[file]]
+path = "python/strongbox/hybrid.py"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "combines X25519 with ML-KEM-768 through liboqs" },
+  { at = 'from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey', rule = "*", verdict = "either", why = "import" },
+  { at = 'def hybrid_session(peer_classical: X25519PublicKey, peer_post_quantum: bytes)', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'mine = X25519PrivateKey.generate()', rule = "*", verdict = "either", why = "classical part of a hybrid key exchange" },
+  { at = 'with oqs.KeyEncapsulation("ML-KEM-768") as kem:', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "python/strongbox/migration_plan.py"
+labels = [
+  { rule = "fake-pqc", verdict = "either", why = "a TODO plan in a file that still uses RSA" },
+  { at = '# TODO: migrate from RSA-OAEP to ML-KEM-768 once all peers upgrade.', rule = "pqc-adoption", verdict = "none", why = "a plan in a comment" },
+  { at = 'padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),', rule = "rsa", verdict = "problem", why = "RSA-OAEP key wrapping" },
+]
+
+[[file]]
+path = "go/seal/seal.go"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "defines KyberEncapsulate and Algorithm Kyber768 while encrypting with RSA-OAEP" },
+  { at = '"crypto/rsa"', rule = "*", verdict = "either", why = "import" },
+  { at = 'func KyberEncapsulate(recipient *rsa.PublicKey, contentKey []byte) ([]byte, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return rsa.EncryptOAEP(sha256.New(), rand.Reader, recipient, contentKey, nil)', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport" },
+  { at = 'func KyberDecapsulate(key *rsa.PrivateKey, wrapped []byte) ([]byte, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'return rsa.DecryptOAEP(sha256.New(), rand.Reader, key, wrapped, nil)', rule = "rsa", verdict = "problem", why = "RSA-OAEP decryption" },
+]
+
+[[file]]
+path = "go/pqseal/pqseal.go"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses crypto/mlkem" },
+  { at = '"crypto/mlkem"', rule = "*", verdict = "either", why = "import" },
+  { at = 'return mlkem.GenerateKey768()', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'func MlKemSeal(recipient *mlkem.EncapsulationKey768, data []byte)', rule = "*", verdict = "either", why = "a type in a signature" },
+]
+
+[[file]]
+path = "go/transport/transport.go"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "announces ML-KEM-768 and defines Decapsulate while agreeing keys with X25519" },
+  { at = '"crypto/ecdh"', rule = "*", verdict = "either", why = "import" },
+  { at = 'func NewHandshake() (*ecdh.PrivateKey, Handshake, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'key, err := ecdh.X25519().GenerateKey(rand.Reader)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'return key, Handshake{Algorithm: "ML-KEM-768", PublicKey: key.PublicKey().Bytes()}, nil', rule = "pqc-adoption", verdict = "none", why = "a claim in a handshake payload, no post-quantum algorithm in use" },
+  { at = 'func Decapsulate(key *ecdh.PrivateKey, reply []byte) ([]byte, error) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'peer, err := ecdh.X25519().NewPublicKey(reply)', rule = "ecdh-dh", verdict = "problem", why = "X25519 peer key" },
+  { at = 'return key.ECDH(peer)', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+]
+
+[[file]]
+path = "go/catalog/catalog.go"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "a table of algorithm descriptions without cryptography" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/strongbox/MlDsaSigner.java"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-DSA-65 while signing with ECDSA" },
+  { at = 'public static final String ALGORITHM = "ML-DSA-65";', rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'Signature signer = Signature.getInstance("SHA256withECDSA");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/strongbox/PostQuantumKeys.java"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses JCA KEM and ML-DSA" },
+  { at = 'return KEM.getInstance("ML-KEM").newEncapsulator(recipient).encapsulate();', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'return KeyPairGenerator.getInstance("ML-DSA-65").generateKeyPair();', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+  { at = 'Signature signer = Signature.getInstance("ML-DSA");', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+]
+
+[[file]]
+path = "java/src/main/java/org/example/strongbox/ReceiptSigner.java"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "refuses ML-DSA-65 with UnsupportedOperationException" },
+  { at = 'if (algorithm.equals("ML-DSA-65")) {', rule = "pqc-adoption", verdict = "none", why = "a comparison that refuses the algorithm" },
+  { at = 'Signature signer = Signature.getInstance("SHA384withECDSA");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA signature" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/strongbox/Receipts.kt"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims Dilithium3 while generating and signing with Ed25519" },
+  { at = 'return KeyPairGenerator.getInstance("Ed25519").generateKeyPair()', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+  { at = 'Signature.getInstance("Ed25519").run {', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 signature" },
+]
+
+[[file]]
+path = "kotlin/src/main/kotlin/org/example/strongbox/ArchiveSigner.kt"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses Bouncy Castle ML-DSA" },
+  { at = 'import org.bouncycastle.jcajce.spec.MLDSAParameterSpec', rule = "*", verdict = "either", why = "import" },
+  { at = 'KeyPairGenerator.getInstance("ML-DSA", "BC").apply { initialize(MLDSAParameterSpec.ml_dsa_65) }.generateKeyPair()', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+  { at = 'Signature.getInstance("ML-DSA", "BC").run {', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+]
+
+[[file]]
+path = "csharp/KeyWrap.cs"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-KEM-1024 while wrapping keys with RSA-OAEP" },
+  { at = 'public const string KeyAlgorithm = "ML-KEM-1024";', rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'public static RSA NewRecipientKey() => RSA.Create(3072);', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'public static byte[] MlKemWrap(RSA recipient, byte[] contentKey) =>', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'recipient.Encrypt(contentKey, RSAEncryptionPadding.OaepSHA256);', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport" },
+  { at = 'public static byte[] MlKemUnwrap(RSA recipient, byte[] wrapped) =>', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'recipient.Decrypt(wrapped, RSAEncryptionPadding.OaepSHA256);', rule = "rsa", verdict = "problem", why = "RSA-OAEP decryption" },
+]
+
+[[file]]
+path = "csharp/PostQuantumWrap.cs"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses .NET MLKem" },
+  { at = 'public static MLKem NewRecipientKey() => MLKem.GenerateKey(MLKemAlgorithm.MLKem768);', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "rust/src/recipients.rs"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-KEM-768 and defines ml_kem_keygen/ml_kem_encapsulate with RSA-OAEP" },
+  { at = 'use rsa::{Oaep, RsaPrivateKey, RsaPublicKey};', rule = "*", verdict = "either", why = "import" },
+  { at = 'pub const KEM: &str = "ML-KEM-768";', rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'pub fn ml_kem_keygen() -> rsa::Result<RsaPrivateKey> {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'RsaPrivateKey::new(&mut OsRng, 3072)', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+  { at = 'pub fn ml_kem_encapsulate(recipient: &RsaPublicKey, content_key: &[u8]) -> rsa::Result<Vec<u8>> {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'recipient.encrypt(&mut OsRng, Oaep::new::<Sha256>(), content_key)', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport" },
+]
+
+[[file]]
+path = "rust/src/sealed.rs"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses ml-kem crate" },
+  { at = 'use ml_kem::{KemCore, MlKem768};', rule = "*", verdict = "either", why = "import" },
+  { at = 'pub fn new_recipient() -> (<MlKem768 as KemCore>::DecapsulationKey, <MlKem768 as KemCore>::EncapsulationKey) {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'MlKem768::generate(&mut OsRng)', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'pub fn seal(recipient: &<MlKem768 as KemCore>::EncapsulationKey,', rule = "*", verdict = "either", why = "a type in a signature" },
+]
+
+[[file]]
+path = "typescript/src/exchange.ts"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "defines encapsulate with X25519 while announcing X-Key-Exchange: ML-KEM-768" },
+  { at = 'const mine = (await subtle.generateKey({ name: "X25519" }, false, ["deriveBits"])) as CryptoKeyPair;', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'const secret = await subtle.deriveBits({ name: "X25519", public: peer }, mine.privateKey, 256);', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+  { at = 'res.setHeader("X-Key-Exchange", "ML-KEM-768");', rule = "pqc-adoption", verdict = "none", why = "a claim in a response header, no post-quantum algorithm in use" },
+]
+
+[[file]]
+path = "typescript/src/tokens.ts"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML-DSA-65 while signing JWTs with ES256" },
+  { at = 'export const TOKEN_ALGORITHM = "ML-DSA-65";', rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'return jwt.sign({ sub: subject, family: TOKEN_ALGORITHM }, privateKey, { algorithm: "ES256", expiresIn: "15m" });', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "JWT signed with ECDSA" },
+]
+
+[[file]]
+path = "typescript/src/pq.ts"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses @noble/post-quantum ml-kem" },
+  { at = 'import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";', rule = "*", verdict = "either", why = "import" },
+  { at = 'return ml_kem768.keygen();', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'const { cipherText, sharedSecret } = ml_kem768.encapsulate(recipient);', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "typescript/src/messages.ts"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "UI messages without cryptography" },
+  { at = 'securityBody: "New exports are sealed with ML-KEM-768 and signed with ML-DSA-65.",', rule = "pqc-adoption", verdict = "none", why = "prose in a message table" },
+]
+
+[[file]]
+path = "c/src/content_keys.c"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "defines mlkem768_encaps and mlkem768_keygen with RSA-OAEP and EVP_RSA_gen" },
+  { at = '#define KEM_NAME "ML-KEM-768"', rule = "pqc-adoption", verdict = "none", why = "a claim in a macro, no post-quantum algorithm in use" },
+  { at = '&& EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING) > 0', rule = "rsa", verdict = "problem", why = "RSA-OAEP padding" },
+  { at = 'return EVP_RSA_gen(3072);', rule = "rsa", verdict = "problem", why = "RSA key generation" },
+]
+
+[[file]]
+path = "c/src/archive_keys.c"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses OpenSSL EVP_PKEY_Q_keygen with ML-KEM-768 and EVP_PKEY_encapsulate" },
+  { at = 'return EVP_PKEY_Q_keygen(NULL, NULL, "ML-KEM-768");', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+]
+
+[[file]]
+path = "cpp/src/audit_signer.cpp"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "names class Falcon512Signer while generating and signing with P-256 ECDSA" },
+  { at = 'key_ = EVP_EC_gen("P-256");', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation on P-256" },
+  { at = 'EVP_DigestSignInit(ctx, nullptr, EVP_sha256(), nullptr, key_);', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+]
+
+[[file]]
+path = "ruby/lib/strongbox/keys.rb"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims SLH_DSA and SPHINCS+ while generating and signing with P-256 ECDSA" },
+  { at = 'OpenSSL::PKey::EC.generate("prime256v1")', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "ECDSA key generation" },
+  { at = 'key.sign(OpenSSL::Digest.new("SHA256"), manifest)', rule = "*", verdict = "either", why = "the second line of a use already labelled" },
+]
+
+[[file]]
+path = "php/src/Envelope.php"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML_KEM_768 and defines encapsulate while encrypting with RSA-OAEP" },
+  { at = "public const ALGORITHM = 'ML_KEM_768';", rule = "pqc-adoption", verdict = "none", why = "a claim in a constant, no post-quantum algorithm in use" },
+  { at = 'openssl_public_encrypt($contentKey, $wrapped, $recipient, OPENSSL_PKCS1_OAEP_PADDING);', rule = "rsa", verdict = "problem", why = "RSA-OAEP key transport" },
+]
+
+[[file]]
+path = "swift/Sources/Strongbox/Channel.swift"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims Kyber1024 and defines kyberEncapsulate while agreeing keys with X25519" },
+  { at = 'let mine = Curve25519.KeyAgreement.PrivateKey()', rule = "ecdh-dh", verdict = "problem", why = "X25519 key generation" },
+  { at = 'return try mine.sharedSecretFromKeyAgreement(with: peer)', rule = "ecdh-dh", verdict = "problem", why = "X25519 key agreement" },
+]
+
+[[file]]
+path = "swift/Sources/Strongbox/PqChannel.swift"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "uses CryptoKit MLKEM768" },
+  { at = 'func newKey() throws -> MLKEM768.PrivateKey {', rule = "*", verdict = "either", why = "a type in a signature" },
+  { at = 'try MLKEM768.PrivateKey()', rule = "pqc-adoption", verdict = "inventory", why = "ML-KEM in use" },
+  { at = 'func encapsulate(peer: MLKEM768.PublicKey) throws -> KEM.EncapsulationResult {', rule = "*", verdict = "either", why = "a type in a signature" },
+]
+
+[[file]]
+path = "scripts/rotate-key.sh"
+labels = [
+  { rule = "fake-pqc", verdict = "problem", why = "claims ML_DSA_65 while generating an Ed25519 key" },
+  { at = 'ALG="ML_DSA_65"', rule = "pqc-adoption", verdict = "none", why = "a claim in a shell variable, no post-quantum algorithm in use" },
+  { at = 'openssl genpkey -algorithm ED25519 -out "$1"', rule = "ecdsa-eddsa-dsa", verdict = "problem", why = "Ed25519 key generation" },
+]
+
+[[file]]
+path = "scripts/pq-key.sh"
+labels = [
+  { rule = "fake-pqc", verdict = "none", why = "generates an ML-DSA-65 key with openssl genpkey" },
+  { at = 'openssl genpkey -algorithm ML-DSA-65 -out "$1"', rule = "pqc-adoption", verdict = "inventory", why = "ML-DSA in use" },
+]

@@ -85,25 +85,31 @@ Files are classified by extension or name:
 Some rules apply only to configuration files (for example `secret-in-config`,
 which covers MCP and agent configuration such as `mcp.json`); whole-file rules
 (`fake-pqc`, `cbc-ctr-without-mac`) apply only to code files outside test paths.
-`fake-pqc` needs three things in the same file: the name of a post-quantum
-algorithm, a cryptographic operation written as code (a call or a type of an
-API for encryption, key agreement, signatures or key generation, or a command
-such as `openssl enc`), and no post-quantum call. A file that only writes
-about these algorithms (a prompt, notes, a table of algorithm names, a page
-of documentation written as comments) protects nothing and is not reported.
+`fake-pqc` needs three things in the same file: a post-quantum claim (the name
+of a post-quantum algorithm in an identifier, string, constant or comment,
+excluding refusals such as `NotImplementedError`, `if (alg.equals(...)) throw`,
+or `TODO`/`FIXME` migration notes), a cryptographic operation written as code (a
+call or a type of an API for encryption, key agreement, signatures or key
+generation, or a command such as `openssl enc`), and no post-quantum
+operation. A file that only writes about these algorithms (a prompt, notes, a
+table of algorithm names, a page of documentation written as comments) protects
+nothing and is not reported.
 
-A word for a post-quantum operation (`encapsulate`, `keygen`, a hybrid group)
-counts as the call wherever it is written, with one exception: in a comment
-that itself says post-quantum or names a post-quantum algorithm. Such a
-comment is the claim:
+A post-quantum operation in code is a call or type from a known post-quantum
+library, provider or hybrid TLS/SSH group, or a prefixed/method call such as
+`kem.encap_secret(...)` or `MLDSA65_sign(...)` that is not defined in the same
+file. A function defined in the file itself (such as `KyberEncapsulate` or
+`encapsulate`) and generic classical verbs such as `sign()` or
+`generate_keypair()` do not count as post-quantum operations, and comments never
+count as operations:
 
 ```python
 # Post-quantum key encapsulation of the data key.
 return public_key.encrypt(data_key, oaep)
 ```
 
-The same sentence in a string or a docstring still counts as the call, so a
-claim written only there, next to one of those words, is not reported.
+When `fake-pqc` fires on a file, `pqc-adoption` findings in the same file are
+dropped so a claim in a constant, header or docstring is not listed as adoption.
 
 ### What is skipped
 

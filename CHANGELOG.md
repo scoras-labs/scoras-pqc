@@ -98,6 +98,27 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- `fake-pqc` missed facades whose post-quantum name is in an identifier
+  (`MlKemEnvelope`, `KyberEncapsulate`, `Falcon512Signer`), in a string or
+  header, or next to a function defined in the same file (`encapsulate`,
+  `ml_kem_keygen`, `mlkem768_encaps`), or whose classical implementation calls
+  `sign()`, `GenerateKey()` or `generateKeyPair()`. A new project of the
+  `calibration` set, `strongbox`, tests these claims alongside real
+  post-quantum code, refusals, `TODO` notes and algorithm tables across
+  thirteen languages; 15 of its 18 facades were missed and 2 negative files
+  were false alarms. Now:
+  - `fake-pqc` checks post-quantum algorithm names across identifiers (camelCase
+    and parameter suffixes) and strings as well as comments, while ignoring
+    refusals (`NotImplementedError`, `UnsupportedOperationException`,
+    comparison-and-throw checks, `"not supported"` notes) and `TODO`/`FIXME`
+    migration comments;
+  - post-quantum operations require a known post-quantum library, provider or
+    hybrid group, or a post-quantum call not defined in the same file, outside
+    comments; generic classical verbs (`sign`, `keygen`, `generateKeyPair`) no
+    longer hide a facade, and prose such as `"to encrypt (also ...)"` no longer
+    counts as a cryptographic call;
+  - when `fake-pqc` fires on a file, `pqc-adoption` findings in the same file
+    are dropped so the claim is not listed as adoption.
 - `tls-legacy-version`, `tls-verification-disabled` and
   `pqc-blocked-by-config` missed the settings of TLS where a library names
   them in its own way. A new project of the `calibration` set, `uplink`,

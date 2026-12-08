@@ -251,6 +251,26 @@ pub(crate) fn function_of<'a>(rel: &str, lines: &[&'a str], n: usize) -> Option<
     function(lines, n, &headers)
 }
 
+/// Every function or method header in `content`, as `(1-based line, name)`.
+pub(crate) fn defined_functions<'a>(rel: &str, content: &'a str) -> Vec<(usize, &'a str)> {
+    let Some((headers, sections)) = headers(rel) else {
+        return Vec::new();
+    };
+    if sections {
+        return Vec::new();
+    }
+    content
+        .lines()
+        .enumerate()
+        .filter_map(|(i, line)| {
+            headers
+                .name(line)
+                .or_else(|| Headers(&EXPRESSION).name(line))
+                .map(|name| (i + 1, name))
+        })
+        .collect()
+}
+
 /// The section that line `n` (1-based) of an INI file is in.
 fn section<'a>(lines: &[&'a str], n: usize, headers: &Headers) -> Option<&'a str> {
     lines[..n.checked_sub(1)?]
@@ -407,5 +427,70 @@ mod tests {
         assert_eq!((f.name, f.first, f.last), ("seal", 1, 4));
         let f = function_around("a.c", &lines, 8).unwrap();
         assert_eq!((f.name, f.first, f.last), ("other", 7, 8));
+    }
+
+    #[test]
+    fn defined_functions_lists_headers() {
+        assert_eq!(
+            defined_functions("a.py", "def encapsulate(x):\n    return x\n"),
+            vec![(1, "encapsulate")]
+        );
+        assert_eq!(
+            defined_functions(
+                "a.go",
+                "func KyberEncapsulate(k []byte) error {\n\treturn nil\n}\n"
+            ),
+            vec![(1, "KyberEncapsulate")]
+        );
+        assert_eq!(
+            defined_functions(
+                "a.rs",
+                "pub fn ml_kem_encapsulate(x: &[u8]) -> Vec<u8> {\n    vec![]\n}\n"
+            ),
+            vec![(1, "ml_kem_encapsulate")]
+        );
+        assert_eq!(
+            defined_functions(
+                "a.ts",
+                "export async function encapsulate(peer: CryptoKey) {\n}\n"
+            ),
+            vec![(1, "encapsulate")]
+        );
+        assert_eq!(
+            defined_functions(
+                "a.c",
+                "int mlkem768_encaps(int x,\n                    int y)\n{\n    return x + y;\n}\nint ok = MLDSA65_sign(sig);\n",
+            ),
+            vec![(1, "mlkem768_encaps")]
+        );
+        assert_eq!(
+            defined_functions(
+                "a.kt",
+                "fun dilithiumKeyPair(): KeyPair {\n    return k\n}\n"
+            ),
+            vec![(1, "dilithiumKeyPair")]
+        );
+        assert_eq!(
+            defined_functions(
+                "A.cs",
+                "public static byte[] MlKemWrap(RSA r) => Array.Empty<byte>();\n"
+            ),
+            vec![(1, "MlKemWrap")]
+        );
+        assert_eq!(
+            defined_functions("a.rb", "  def self.sign_manifest(key, data)\n  end\n"),
+            vec![(1, "sign_manifest")]
+        );
+        assert_eq!(
+            defined_functions("A.php", "    public function encapsulate($k) {\n    }\n"),
+            vec![(1, "encapsulate")]
+        );
+        assert_eq!(
+            defined_functions(
+                "A.swift",
+                "func kyberEncapsulate(peer: Key) throws -> Secret {\n}\n"
+            ),
+            vec![(1, "kyberEncapsulate")]
+        );
     }
 }
