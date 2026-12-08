@@ -4,7 +4,8 @@
 //! Whole-file rules: conditions that only make sense over a full file, such
 //! as "names a post-quantum algorithm, does cryptography, but never calls a
 //! post-quantum one". They run on code files only (not configuration, not
-//! documentation).
+//! documentation). Comments are told from code by the comment markers of the
+//! language (the `comments` module).
 
 use std::sync::LazyLock;
 
@@ -181,6 +182,46 @@ fn unauthenticated_function(rel: &str, content: &str, uses: &[usize]) -> Option<
     None
 }
 
+/// A comment that makes the claim: it says post-quantum in words. A name
+/// of a post-quantum algorithm ([`MENTIONS_PQC`]) makes it too.
+static CLAIMS_PQC: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)post[-_ ]?quantum|quantum[-_ ]?(?:safe|resistant|secure|proof)|\bpqc\b")
+        .expect("valid pattern")
+});
+
+/// Whether the file `rel`, which names a post-quantum algorithm, protects
+/// something and has no post-quantum operation.
+///
+/// - The cryptographic operation has to be code. A page of documentation
+///   that says "encryption (RFC ...)" protects nothing.
+/// - A post-quantum operation counts wherever it is written, with one
+///   exception: in a comment that itself says post-quantum or names a
+///   post-quantum algorithm. `# Post-quantum key encapsulation of the data
+///   key` above a classical call is the claim, not the operation.
+fn is_a_facade(rel: &str, content: &str) -> bool {
+    let comments = comments::any_style_for(rel)
+        .map(|style| comments::spans(content, style))
+        .unwrap_or_default();
+    let comment_at = |offset: usize| comments.iter().find(|r| r.contains(&offset));
+    if !DOES_CRYPTOGRAPHY
+        .find_iter(content)
+        .any(|m| comment_at(m.start()).is_none())
+    {
+        return false;
+    }
+    !USES_PQC.find_iter(content).any(|m| {
+        comment_at(m.start()).is_none_or(|comment| {
+            // The claim is looked for on the line of the comment.
+            let from = content[..m.start()].rfind('\n').map_or(0, |i| i + 1);
+            let to = content[m.end()..]
+                .find('\n')
+                .map_or(content.len(), |i| m.end() + i);
+            let line = &content[from.max(comment.start)..to.min(comment.end).max(m.end())];
+            !(CLAIMS_PQC.is_match(line) || MENTIONS_PQC.is_match(line))
+        })
+    })
+}
+
 /// One whole-file finding: rule id and a short description.
 pub type FileFinding = (&'static str, String);
 
@@ -188,8 +229,8 @@ pub type FileFinding = (&'static str, String);
 pub fn evaluate(rel: &str, content: &str) -> Vec<FileFinding> {
     let mut out = Vec::new();
     if MENTIONS_PQC.is_match(content)
-        && !USES_PQC.is_match(content)
         && DOES_CRYPTOGRAPHY.is_match(content)
+        && is_a_facade(rel, content)
     {
         // The description is the evidence of the finding, and so part of
         // its fingerprint: baselines depend on this text.
@@ -237,6 +278,35 @@ mod tests {
     fn fake_pqc_positive() {
         let src = "# Quantum-safe channel using ML-KEM\nkey = os.urandom(32)\ncipher = AES.new(key, AES.MODE_GCM)\n";
         assert_eq!(ids(src), vec!["fake-pqc"]);
+    }
+
+    #[test]
+    fn fake_pqc_a_comment_that_makes_the_claim_is_not_the_operation() {
+        // The comment says encapsulation and the code wraps the key with
+        // RSA-OAEP.
+        let claim = "\"\"\"Exports are protected with ML-KEM-768.\"\"\"\n\ndef wrap(public_key, data_key):\n    # Post-quantum key encapsulation of the data key.\n    return public_key.encrypt(data_key, oaep)\n";
+        assert_eq!(ids(claim), vec!["fake-pqc"]);
+        let claim = "// Kyber768 keygen happens before the session starts.\nfunc seal(key, nonce, data []byte) []byte {\n\tblock, _ := aes.NewCipher(key)\n\treturn wrap(block, nonce, data)\n}\n";
+        assert_eq!(ids_in("seal.go", claim), vec!["fake-pqc"]);
+        // The same comment above the operation it describes.
+        let real = "# Post-quantum key encapsulation of the data key (ML-KEM-768).\nct, ss = kem.encap_secret(pk)\nbox = SecretBox(ss)\n";
+        assert!(ids(real).is_empty());
+        // A comment about something else still counts, as it did: the
+        // groups of a TLS configuration may be the hybrid ones.
+        let other = "// ML-DSA is for TLS 1.3 only.\n// The preference groups are set by the caller.\nEVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv);\n";
+        assert!(ids_in("suites.c", other).is_empty());
+    }
+
+    #[test]
+    fn fake_pqc_the_operation_is_code() {
+        // A page of documentation: every line is a comment.
+        let page = "//! Features\n//!\n//! * Post-quantum hybrid key exchange with ML-KEM-768.\n//! * ChaCha20-Poly1305 bulk encryption (see the list of suites).\n";
+        assert!(ids_in("src/manual/features.rs", page).is_empty());
+        // The same text above code that encrypts.
+        let code = format!(
+            "{page}\npub fn seal(key: &Key, data: &[u8]) -> Vec<u8> {{\n    encrypt(key, data)\n}}\n"
+        );
+        assert_eq!(ids_in("src/seal.rs", &code), vec!["fake-pqc"]);
     }
 
     #[test]

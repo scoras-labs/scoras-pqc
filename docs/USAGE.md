@@ -89,8 +89,21 @@ which covers MCP and agent configuration such as `mcp.json`); whole-file rules
 algorithm, a cryptographic operation written as code (a call or a type of an
 API for encryption, key agreement, signatures or key generation, or a command
 such as `openssl enc`), and no post-quantum call. A file that only writes
-about these algorithms (a prompt, notes, a table of algorithm names) protects
-nothing and is not reported.
+about these algorithms (a prompt, notes, a table of algorithm names, a page
+of documentation written as comments) protects nothing and is not reported.
+
+A word for a post-quantum operation (`encapsulate`, `keygen`, a hybrid group)
+counts as the call wherever it is written, with one exception: in a comment
+that itself says post-quantum or names a post-quantum algorithm. Such a
+comment is the claim:
+
+```python
+# Post-quantum key encapsulation of the data key.
+return public_key.encrypt(data_key, oaep)
+```
+
+The same sentence in a string or a docstring still counts as the call, so a
+claim written only there, next to one of those words, is not reported.
 
 ### What is skipped
 
