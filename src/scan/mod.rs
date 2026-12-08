@@ -9,6 +9,7 @@ pub mod ast;
 pub mod cfg_test;
 mod comments;
 pub mod conf;
+mod enclosing;
 pub mod file_rules;
 pub mod keyfile;
 pub mod redact;
@@ -321,6 +322,9 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
         conf::merge(c, text, context, &mut found);
         out.append(&mut found);
     }
+    // A weak hash on a line that does not say what it is for: the function
+    // it is in may (the section, in an INI file).
+    enclosing::classify(&c.rel, text, &mut out[first..]);
     // Whole-file heuristics are about claims in application code; test code
     // routinely names algorithms without calling them, so it is left out.
     if c.kind == FileKind::Code && context != Context::Test {
@@ -682,6 +686,49 @@ mod tests {
         assert_eq!(
             rules(&run("src/B.java", FileKind::Code, url)),
             [("weak-hash", 1, Pattern)]
+        );
+    }
+
+    #[test]
+    fn the_function_says_what_a_weak_hash_is_for_without_a_syntax_tree() {
+        let usage = |rel: &str, kind, text: &str| -> Vec<(usize, Usage, Severity)> {
+            run(rel, kind, text)
+                .iter()
+                .filter(|f| f.rule == "weak-hash")
+                .map(|f| (f.line.unwrap(), f.usage.unwrap(), f.severity))
+                .collect()
+        };
+        let java = "class H {\n    static byte[] fileChecksum(byte[] b) throws Exception {\n        return MessageDigest.getInstance(\"SHA-1\").digest(b);\n    }\n    static byte[] digestOf(byte[] b) throws Exception {\n        return MessageDigest.getInstance(\"SHA-1\").digest(b);\n    }\n}\n";
+        assert_eq!(
+            usage("src/H.java", FileKind::Code, java),
+            [
+                (3, Usage::NonSecurity, Severity::Info),
+                (6, Usage::Unknown, Severity::Medium)
+            ]
+        );
+        let c = "void cache_tag(const char *path, unsigned char *out) {\n    MD5((const unsigned char *)path, strlen(path), out);\n}\n";
+        assert_eq!(
+            usage("src/a.c", FileKind::Code, c),
+            [(2, Usage::NonSecurity, Severity::Info)]
+        );
+        // A security word in the name of the function leaves the use open,
+        // and one on the line decides.
+        let rust = "fn sign_cache(body: &[u8]) -> String {\n    hex::encode(Md5::digest(body))\n}\nfn etag(password: &[u8]) -> String {\n    hex::encode(Md5::digest(password))\n}\n";
+        assert_eq!(
+            usage("src/a.rs", FileKind::Code, rust),
+            [
+                (2, Usage::Unknown, Severity::Medium),
+                (5, Usage::Security, Severity::Medium)
+            ]
+        );
+        // The section of an INI file.
+        let ini = "[checksums]\nalgorithm = md5\n\n[passwords]\nalgorithm = md5\n";
+        assert_eq!(
+            usage("app.ini", FileKind::Config, ini),
+            [
+                (2, Usage::NonSecurity, Severity::Info),
+                (5, Usage::Unknown, Severity::Medium)
+            ]
         );
     }
 

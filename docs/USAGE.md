@@ -794,19 +794,29 @@ cache keys, deduplication. For `weak-hash`, the words on the line decide:
    `verify`, `auth`, `credential`, `session`, `salt`, `nonce`, `csrf`, `cert`
    and variants): `security`, even if a non-security word is also there;
 3. a non-security word (`checksum`, `etag`, `cache`, `fingerprint`, `dedup`,
-   `content_hash`, `Content-MD5` and variants), or a word that says the hash
-   names something (`id`, `uuid`, `slug`): `non-security`;
+   `duplicate`, `content_hash`, `Content-MD5` and variants), a checksum
+   command (`md5sum`, `sha1sum`, `shasum`, `cksum`), or a word that says the
+   hash names something (`id`, `uuid`, `slug`): `non-security`;
 4. a digest cut to 16 characters or fewer (`.hexdigest()[:12]`,
    `.digest('hex').slice(0, 12)`) or reduced to a bucket
    (`int(..., 16) % 10`): `non-security`, because what is left identifies or
    distributes and protects nothing;
 5. otherwise `unknown`.
 
-In Python, JavaScript, TypeScript and Go, when the line of a hash call says
-nothing, the name of the function it is in can: a hash computed in
-`cache_key()`, `etag_for()` or `fingerprint()` is a `non-security` use. A
-function name never makes a use a `security` one, and never undoes a
-security word on the line.
+When the line says nothing, the name of the function it is in can: a hash
+computed in `cache_key()`, `etag_for()`, `fileChecksum()` or `fingerprint()`
+is a `non-security` use. A function name never makes a use a `security` one,
+and never undoes a security word on the line.
+
+- In Python, JavaScript, TypeScript and Go the syntax tree gives the function
+  of a call it resolves.
+- Everywhere else (Rust, Java, C, C++, C#, Kotlin, Swift, PHP, Ruby, Perl,
+  shell, and the lines the tree does not resolve) the layout of the code
+  does: the nearest line above that is indented less and reads as the header
+  of a function. Code that is not indented gives no name, and the use stays
+  `unknown`.
+- In an INI file the section plays the part of the function: `algorithm =
+  md5` under `[checksums]` is a `non-security` use.
 
 Identifiers are split at `_`, `-`, `.` and camelCase, so `fileChecksum`
 contains `checksum` but `assignee` does not contain `sign`. A `non-security`
