@@ -5,6 +5,8 @@ use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
 use sha1::Sha1;
 use x25519_dalek::{EphemeralSecret, PublicKey};
 
+// TODO: drop the SHA-1 digest of the password once every agent is on 3.x.
+// ECDSA P-256 was the signature until 2.4.
 const PAIRING_KEY: [u8; 32] = [0x42; 32];
 const API_TOKEN: &str = "agt-2Lm9Xc4Vb6Nf8Hd3Js5K";
 

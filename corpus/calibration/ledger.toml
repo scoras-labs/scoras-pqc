@@ -3,6 +3,7 @@ description = "A Java ledger: digests, ciphers, keys, TLS client, application pr
 [[file]]
 path = "src/main/java/com/example/ledger/crypto/Hashing.java"
 labels = [
+  { at = '* Digests of the ledger. New code uses SHA-256; MD5 and SHA-1 are kept for', rule = "weak-hash", verdict = "none", why = "a comment" },
   { at = 'MessageDigest.getInstance("MD5")', rule = "weak-hash", verdict = "problem", why = "MD5 of a password" },
   { at = 'MessageDigest.getInstance("SHA-1")', rule = "weak-hash", verdict = "inventory", why = "file checksum" },
 ]
@@ -47,6 +48,7 @@ labels = [
 [[file]]
 path = "src/main/resources/application.properties"
 labels = [
+  { at = '# RC4 and 3DES suites were removed in 4.2.', rule = "weak-cipher", verdict = "none", why = "a comment" },
   { at = 'spring.datasource.password=', rule = "secret-in-config", verdict = "problem", why = "database password in the file" },
   { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "tls-legacy-version", verdict = "problem", why = "TLS 1.1 enabled" },
   { at = 'server.ssl.enabled-protocols=TLSv1.1,TLSv1.2', rule = "pqc-blocked-by-config", verdict = "problem", why = "TLS 1.3 left out, so no hybrid key exchange" },

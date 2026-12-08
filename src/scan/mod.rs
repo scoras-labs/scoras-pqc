@@ -7,6 +7,7 @@
 
 pub mod ast;
 pub mod cfg_test;
+mod comments;
 pub mod conf;
 pub mod file_rules;
 pub mod keyfile;
@@ -283,6 +284,22 @@ pub fn scan_text(c: &Candidate, text: &str, out: &mut Vec<Finding>) {
             let mut found = out.split_off(first);
             let analysis = ast::Analysis {
                 literals,
+                ..ast::Analysis::default()
+            };
+            ast::merge(text, &mut found, analysis);
+            out.append(&mut found);
+        }
+    }
+    // A language with no syntax tree here: its comment markers still say
+    // what is a comment, and a name in a comment is not a use.
+    if let Some(style) = comments::style_for(&c.rel)
+        && !ast::pattern_offsets(text, &out[first..]).all.is_empty()
+    {
+        let non_code = comments::spans(text, style);
+        if !non_code.is_empty() {
+            let mut found = out.split_off(first);
+            let analysis = ast::Analysis {
+                non_code,
                 ..ast::Analysis::default()
             };
             ast::merge(text, &mut found, analysis);
@@ -626,6 +643,59 @@ mod tests {
             [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
         );
         assert!(!f[0].evidence.contains("q81JmVb20pLx7Rk4TsW"));
+    }
+
+    #[test]
+    fn comments_are_not_uses_without_a_syntax_tree() {
+        use crate::model::Detection::Pattern;
+        // Rust: line, documentation and block comments.
+        let rust = "// SHA-1 was the digest until 2.0.\n/// Notably, MD5 is not supported.\n/* ECDSA P-256\n   was dropped */\nlet h = Sha1::digest(data); // the legacy digest\n";
+        assert_eq!(
+            rules(&run("src/lib.rs", FileKind::Code, rust)),
+            [("weak-hash", 5, Pattern)]
+        );
+        // Java: the lines of a documentation comment.
+        let java = "/**\n * MD5 is not supported by this class.\n */\nclass A {\n    MessageDigest md = MessageDigest.getInstance(\"MD5\");\n}\n";
+        assert_eq!(
+            rules(&run("src/A.java", FileKind::Code, java)),
+            [("weak-hash", 5, Pattern)]
+        );
+        // C: a comment after the code, closed on the next line.
+        let c = "int n; /* the RC4 state of the\n   old protocol */\nMD5(data, len, out);\n";
+        assert_eq!(
+            rules(&run("src/a.c", FileKind::Code, c)),
+            [("weak-hash", 3, Pattern)]
+        );
+        // Shell and configuration: `#`, and `;` first on the line.
+        let sh = "# The DSA host key and MD5 fingerprints are gone.\nmd5sum -c list.md5 # checks the download\n";
+        assert_eq!(
+            rules(&run("deploy.sh", FileKind::Code, sh)),
+            [("weak-hash", 2, Pattern)]
+        );
+        let ini = "; sha1 was the default\n[digest]\nalgorithm = sha1\n";
+        assert_eq!(
+            rules(&run("app.ini", FileKind::Config, ini)),
+            [("weak-hash", 3, Pattern)]
+        );
+        // A marker inside a string does not start a comment.
+        let url = "String u = \"https://example.com/\" + md5(name);\n";
+        assert_eq!(
+            rules(&run("src/B.java", FileKind::Code, url)),
+            [("weak-hash", 1, Pattern)]
+        );
+    }
+
+    #[test]
+    fn secrets_in_comments_are_kept_without_a_syntax_tree() {
+        let f = run(
+            "src/A.java",
+            FileKind::Code,
+            "class A {\n    // String apiKey = \"q81JmVb20pLx7Rk4TsW\";\n}\n",
+        );
+        assert_eq!(
+            rules(&f),
+            [("hardcoded-secret", 2, crate::model::Detection::Pattern)]
+        );
     }
 
     #[test]

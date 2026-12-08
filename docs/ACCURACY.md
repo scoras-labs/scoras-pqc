@@ -2,7 +2,7 @@
 
 <!-- Generated from `corpus/` by `tests/corpus.rs`; do not edit by hand. After changing detection or the corpus run `SCORAS_PQC_BLESS=1 cargo test --test corpus`. -->
 
-How often `scoras-pqc scan` is right on the [labelled corpus](../corpus/README.md): synthetic projects in which every line that the scanner reports, or should report, has a label written by hand. Measured with Scoras PQC 0.2.0 on 2026-12-07.
+How often `scoras-pqc scan` is right on the [labelled corpus](../corpus/README.md): synthetic projects in which every line that the scanner reports, or should report, has a label written by hand. Measured with Scoras PQC 0.2.0 on 2026-12-08.
 
 Detection is pattern-based. It reports things that are not problems and it misses problems; the numbers below say how many on this corpus, and [where](#where-the-scanner-is-wrong). They are not a certification or an audit, and they are not the rate of error on other code (see [Limits](#limits)).
 
@@ -23,11 +23,11 @@ Detection is pattern-based. It reports things that are not problems and it misse
 
 | Set | Projects | Files | Labels scored | Found | Missed | False alarms | Precision | Recall | Listed | Not listed | False entries |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `calibration` | 6 | 50 | 296 | 140 | 38 | 10 | 93% | 79% | 15 | 0 | 1 |
+| `calibration` | 6 | 50 | 306 | 140 | 38 | 10 | 93% | 79% | 15 | 0 | 1 |
 
 ## The `calibration` set
 
-Of the 95 lines labelled as nothing to report, 92 are not reported. 54 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
+Of the 105 lines labelled as nothing to report, 102 are not reported. 54 more labels are matters of convention (an import, a type in a signature) and are left out of the score.
 
 ### By rule
 
@@ -86,35 +86,35 @@ The label says problem and the scanner reports nothing on the line.
 | `cbc-ctr-without-mac` | JavaScript and TypeScript | Triple DES in CBC mode with no authentication of the ciphertext | [storefront/src/payments/gateway.ts](../corpus/calibration/storefront/src/payments/gateway.ts) |
 | `cbc-ctr-without-mac` | Python | CBC encryption with no authentication of the ciphertext | [web-service/app/archive.py](../corpus/calibration/web-service/app/archive.py) |
 | `ecb-mode` | Java | AES with no mode, which the default provider runs in ECB | [ledger/src/main/java/com/example/ledger/crypto/Ciphers.java:29](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Ciphers.java#L29) |
-| `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:27](../corpus/calibration/device-agent/agent/src/crypto.rs#L27) |
+| `ecdh-dh` | Rust | X25519 key agreement | [device-agent/agent/src/crypto.rs:29](../corpus/calibration/device-agent/agent/src/crypto.rs#L29) |
 | `ecdh-dh` | Configuration | classical group only | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
-| `ecdh-dh` | Shell | finite-field Diffie-Hellman parameters | [edge/scripts/provision.sh:8](../corpus/calibration/edge/scripts/provision.sh#L8) |
+| `ecdh-dh` | Shell | finite-field Diffie-Hellman parameters | [edge/scripts/provision.sh:9](../corpus/calibration/edge/scripts/provision.sh#L9) |
 | `ecdh-dh` | Go | ECDH groups for the key exchange | [gateway/internal/tlsconf/tlsconf.go:27](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L27) |
 | `ecdsa-eddsa-dsa` | Go | host keys limited to Ed25519 signatures | [gateway/internal/sshx/sshx.go:31](../corpus/calibration/gateway/internal/sshx/sshx.go#L31) |
-| `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [ledger/src/main/resources/application.properties:8](../corpus/calibration/ledger/src/main/resources/application.properties#L8) |
+| `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [ledger/src/main/resources/application.properties:9](../corpus/calibration/ledger/src/main/resources/application.properties#L9) |
 | `ecdsa-eddsa-dsa` | Configuration | the setting that selects RSA signatures | [web-service/deploy/config.yaml:5](../corpus/calibration/web-service/deploy/config.yaml#L5) |
 | `fake-pqc` | Python | claims ML-KEM and wraps the key with RSA-OAEP | [web-service/app/quantum_safe.py](../corpus/calibration/web-service/app/quantum_safe.py) |
-| `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:9](../corpus/calibration/device-agent/src/tls.c#L9) |
+| `hardcoded-key-bytes` | C and C++ | key written in the source, over several lines | [device-agent/src/tls.c:13](../corpus/calibration/device-agent/src/tls.c#L13) |
 | `hardcoded-secret` | JavaScript and TypeScript | a secret written as the default value | [storefront/src/server.js:9](../corpus/calibration/storefront/src/server.js#L9) |
 | `hardcoded-secret` | Python | a secret written as the default value | [web-service/app/settings.py:10](../corpus/calibration/web-service/app/settings.py#L10) |
 | `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [edge/k8s/ingress.yaml:6](../corpus/calibration/edge/k8s/ingress.yaml#L6) |
 | `pqc-blocked-by-config` | Configuration | groups pinned to a classical curve | [edge/k8s/ingress.yaml:8](../corpus/calibration/edge/k8s/ingress.yaml#L8) |
 | `pqc-blocked-by-config` | Go | TLS 1.3 left out, so no hybrid key exchange | [gateway/internal/tlsconf/tlsconf.go:26](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L26) |
-| `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [ledger/src/main/resources/application.properties:5](../corpus/calibration/ledger/src/main/resources/application.properties#L5) |
-| `rsa` | Rust | RSA PKCS #1 v1.5 encryption | [device-agent/agent/src/crypto.rs:17](../corpus/calibration/device-agent/agent/src/crypto.rs#L17) |
-| `rsa` | C and C++ | RSA key generation | [device-agent/src/tls.c:43](../corpus/calibration/device-agent/src/tls.c#L43) |
-| `rsa` | Configuration | RSA key generation | [edge/terraform/main.tf:22](../corpus/calibration/edge/terraform/main.tf#L22) |
+| `pqc-blocked-by-config` | Configuration | TLS 1.3 left out, so no hybrid key exchange | [ledger/src/main/resources/application.properties:6](../corpus/calibration/ledger/src/main/resources/application.properties#L6) |
+| `rsa` | Rust | RSA PKCS #1 v1.5 encryption | [device-agent/agent/src/crypto.rs:19](../corpus/calibration/device-agent/agent/src/crypto.rs#L19) |
+| `rsa` | C and C++ | RSA key generation | [device-agent/src/tls.c:47](../corpus/calibration/device-agent/src/tls.c#L47) |
+| `rsa` | Configuration | RSA key generation | [edge/terraform/main.tf:23](../corpus/calibration/edge/terraform/main.tf#L23) |
 | `rsa` | Go | RSA key transport | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
-| `rsa` | Configuration | a suite with RSA key transport | [ledger/src/main/resources/application.properties:6](../corpus/calibration/ledger/src/main/resources/application.properties#L6) |
+| `rsa` | Configuration | a suite with RSA key transport | [ledger/src/main/resources/application.properties:7](../corpus/calibration/ledger/src/main/resources/application.properties#L7) |
 | `secret-in-config` | Configuration | password inside a connection string | [edge/compose/docker-compose.yml:5](../corpus/calibration/edge/compose/docker-compose.yml#L5) |
 | `secret-in-config` | Configuration | API key in the file | [edge/config/app.ini:4](../corpus/calibration/edge/config/app.ini#L4) |
 | `secret-in-config` | Configuration | database password in the file | [ledger/src/main/resources/application.properties:4](../corpus/calibration/ledger/src/main/resources/application.properties#L4) |
 | `tls-legacy-version` | Configuration | TLS 1.0 as the minimum | [device-agent/config/agent.toml:4](../corpus/calibration/device-agent/config/agent.toml#L4) |
-| `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:5](../corpus/calibration/edge/terraform/main.tf#L5) |
+| `tls-legacy-version` | Configuration | a policy that accepts TLS 1.0 | [edge/terraform/main.tf:6](../corpus/calibration/edge/terraform/main.tf#L6) |
 | `weak-cipher` | Go | Triple DES cipher suite | [gateway/internal/tlsconf/tlsconf.go:29](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L29) |
-| `weak-hash` | C and C++ | SHA-1 in a signature | [device-agent/src/tls.c:38](../corpus/calibration/device-agent/src/tls.c#L38) |
+| `weak-hash` | C and C++ | SHA-1 in a signature | [device-agent/src/tls.c:42](../corpus/calibration/device-agent/src/tls.c#L42) |
 | `weak-hash` | Java | SHA-1 in a signature | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:28](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L28) |
-| `weak-randomness` | C and C++ | nonce from rand() | [device-agent/src/tls.c:48](../corpus/calibration/device-agent/src/tls.c#L48) |
+| `weak-randomness` | C and C++ | nonce from rand() | [device-agent/src/tls.c:52](../corpus/calibration/device-agent/src/tls.c#L52) |
 | `weak-randomness` | Go | invitation code from math/rand | [gateway/internal/store/store.go:34](../corpus/calibration/gateway/internal/store/store.go#L34) |
 | `weak-randomness` | Java | password reset code from java.util.Random | [ledger/src/main/java/com/example/ledger/crypto/Keys.java:49](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Keys.java#L49) |
 | `weak-randomness` | JavaScript and TypeScript | session identifier from Math.random | [storefront/src/auth/session.ts:7](../corpus/calibration/storefront/src/auth/session.ts#L7) |
@@ -128,12 +128,12 @@ The scanner reports the line above `info`; the label says inventory or nothing.
 |---|---|---|---|
 | `pqc-blocked-by-config` | Go | the list, on the next lines, starts with a hybrid group | [gateway/internal/tlsconf/tlsconf.go:14](../corpus/calibration/gateway/internal/tlsconf/tlsconf.go#L14) |
 | `weak-cipher` | Python | error message | [web-service/app/messages.py:12](../corpus/calibration/web-service/app/messages.py#L12) |
-| `weak-hash` | Rust | name of a stored object | [device-agent/agent/src/crypto.rs:31](../corpus/calibration/device-agent/agent/src/crypto.rs#L31) |
-| `weak-hash` | C and C++ | cache tag of a path | [device-agent/src/tls.c:33](../corpus/calibration/device-agent/src/tls.c#L33) |
-| `weak-hash` | Configuration | MD5 selected for checksums | [edge/config/app.ini:10](../corpus/calibration/edge/config/app.ini#L10) |
-| `weak-hash` | Shell | checksum of a download | [edge/scripts/provision.sh:15](../corpus/calibration/edge/scripts/provision.sh#L15) |
+| `weak-hash` | Rust | name of a stored object | [device-agent/agent/src/crypto.rs:33](../corpus/calibration/device-agent/agent/src/crypto.rs#L33) |
+| `weak-hash` | C and C++ | cache tag of a path | [device-agent/src/tls.c:37](../corpus/calibration/device-agent/src/tls.c#L37) |
+| `weak-hash` | Configuration | MD5 selected for checksums | [edge/config/app.ini:11](../corpus/calibration/edge/config/app.ini#L11) |
+| `weak-hash` | Shell | checksum of a download | [edge/scripts/provision.sh:16](../corpus/calibration/edge/scripts/provision.sh#L16) |
 | `weak-hash` | Go | name of a stored object | [gateway/internal/store/store.go:14](../corpus/calibration/gateway/internal/store/store.go#L14) |
-| `weak-hash` | Java | file checksum | [ledger/src/main/java/com/example/ledger/crypto/Hashing.java:18](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Hashing.java#L18) |
+| `weak-hash` | Java | file checksum | [ledger/src/main/java/com/example/ledger/crypto/Hashing.java:22](../corpus/calibration/ledger/src/main/java/com/example/ledger/crypto/Hashing.java#L22) |
 | `weak-hash` | JavaScript and TypeScript | detection of duplicate files | [storefront/src/catalog/images.js:13](../corpus/calibration/storefront/src/catalog/images.js#L13) |
 | `weak-hash` | Python | name of a stored object | [web-service/app/files.py:28](../corpus/calibration/web-service/app/files.py#L28) |
 

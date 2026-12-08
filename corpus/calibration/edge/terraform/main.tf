@@ -1,3 +1,4 @@
+# TLS 1.0 is needed by one client until the end of the year.
 resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.main.arn
   port              = 443

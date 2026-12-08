@@ -91,6 +91,8 @@ labels = [
 [[file]]
 path = "scripts/provision.sh"
 labels = [
+  { at = '# The DSA host key is no longer generated, and MD5 fingerprints are not printed.', rule = "weak-hash", verdict = "none", why = "a comment" },
+  { at = '# The DSA host key is no longer generated, and MD5 fingerprints are not printed.', rule = "ecdsa-eddsa-dsa", verdict = "none", why = "a comment" },
   { rule = "cbc-ctr-without-mac", verdict = "problem", why = "backups encrypted in CBC and CTR mode with no authentication" },
   { at = 'openssl genrsa', rule = "rsa", verdict = "problem", why = "RSA key generation" },
   { at = '-sha1 -days 365', rule = "weak-hash", verdict = "problem", why = "certificate signed with SHA-1" },
@@ -127,6 +129,7 @@ labels = [
 [[file]]
 path = "config/app.ini"
 labels = [
+  { at = '; sha1 was the default until 3.0', rule = "weak-hash", verdict = "none", why = "a comment" },
   { at = 'session_secret = your-secret-here', rule = "secret-in-config", verdict = "none", why = "placeholder" },
   { at = 'payment_api_key = pk-', rule = "secret-in-config", verdict = "problem", why = "API key in the file" },
   { at = 'encryption_key = 3f9a', rule = "hardcoded-key-or-nonce", verdict = "problem", why = "encryption key in the file" },
@@ -153,6 +156,7 @@ labels = [
 [[file]]
 path = "terraform/main.tf"
 labels = [
+  { at = '# TLS 1.0 is needed by one client until the end of the year.', rule = "tls-legacy-version", verdict = "none", why = "a comment; the policy below is the setting" },
   { at = 'ssl_policy        = "ELBSecurityPolicy-TLS-1-0-2015-04"', rule = "tls-legacy-version", verdict = "problem", why = "a policy that accepts TLS 1.0" },
   { at = 'password = "tf-', rule = "hardcoded-secret", verdict = "problem", why = "database password in the file" },
   { at = 'password = var.db_password', rule = "secret-in-config", verdict = "none", why = "reference to a variable" },
