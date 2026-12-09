@@ -422,3 +422,74 @@ fn cbom_matches_the_official_schemas() {
         assert!(validator.iter_errors(&broken).next().is_some());
     }
 }
+
+fn property<'a>(c: &'a Value, name: &str) -> &'a str {
+    c["properties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == format!("scoras-pqc:{name}"))
+        .unwrap_or_else(|| panic!("no property `{name}` in {c:#}"))["value"]
+        .as_str()
+        .unwrap()
+}
+
+#[test]
+fn every_component_says_how_it_was_found() {
+    let t = Tree::new("evidence");
+    let o = t.scan(&[]);
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let (_, bom) = t.read("cbom.cdx.json");
+    for c in components(&bom) {
+        let confidence = property(c, "confidence");
+        let expected = match confidence {
+            "high" => 0.9,
+            "medium" => 0.6,
+            "low" => 0.3,
+            other => panic!("confidence `{other}` in {c:#}"),
+        };
+        for d in property(c, "detection").split(',') {
+            assert!(
+                ["pattern", "ast", "parsed", "network"].contains(&d),
+                "{c:#}"
+            );
+        }
+        let contexts: Vec<&str> = property(c, "context").split(',').collect();
+        for x in &contexts {
+            assert!(
+                [
+                    "production",
+                    "test",
+                    "vendor",
+                    "generated",
+                    "docs",
+                    "example"
+                ]
+                .contains(x),
+                "{c:#}"
+            );
+        }
+        let identity = c["evidence"]["identity"].as_array().unwrap();
+        assert_eq!(identity.len(), 1, "{c:#}");
+        assert_eq!(identity[0]["field"], "name");
+        assert_eq!(identity[0]["confidence"].as_f64(), Some(expected), "{c:#}");
+        let methods = identity[0]["methods"].as_array().unwrap();
+        assert_eq!(
+            methods.len(),
+            property(c, "detection").split(',').count(),
+            "{c:#}"
+        );
+        for m in methods {
+            let t = m["technique"].as_str().unwrap();
+            assert!(["source-code-analysis", "other"].contains(&t), "{c:#}");
+            let mc = m["confidence"].as_f64().unwrap();
+            assert!(mc <= expected, "{c:#}");
+            assert!(!m["value"].as_str().unwrap().is_empty());
+        }
+    }
+}
