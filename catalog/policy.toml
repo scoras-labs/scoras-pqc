@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Scoras Tecnologia Digital LTDA
+#
+# Policy profiles of Scoras PQC. Compiled into the binary; read by
+# src/policy.rs. docs/POLICY.md is generated from this file by
+# tests/docs_sync.rs (SCORAS_PQC_BLESS=1 cargo test --test docs_sync).
+#
+# A profile names a framework. A [[rule]] says, for one profile, from which
+# date the listed catalog algorithms are deprecated and from which date they
+# are disallowed. `scan`, `tls` and `cert` with --policy PROFILE then add to
+# each finding that names one of those algorithms:
+#
+#   policy: [{ profile, status, date, source }]
+#
+# status is allowed, deprecated or disallowed on the day of the report; date
+# is the date that decides it (when an allowed algorithm becomes deprecated,
+# when a deprecated one became so, when a disallowed one became so).
+#
+# Fields:
+#
+#   [sources.ID]   name (short, printed in reports), title, url, consulted
+#                  (YYYY-MM-DD, the day the document was read)
+#   [profiles.ID]  title, sources (ids in [sources]), note { en, pt }
+#   [[rule]]       profile, algorithms (canonical names in the algorithm
+#                  catalog), deprecated_from and disallowed_from (YYYY-MM-DD,
+#                  the first day of each status), source (id in [sources]),
+#                  note { en, pt } (how the source text was mapped to dates)
+#
+# A profile with no [[rule]] is valid: it means the official sources consulted
+# publish no dates for it, and every finding is reported as not evaluated.
+# Never fill a date from anything but an official document, and update
+# `consulted` when you re-check one.
+#
+# Reports say "does not meet profile X as of DATE according to SOURCE". They
+# never claim certification or compliance.
+
+schema = 1
+
+# ---------------------------------------------------------------- sources
+
+[sources.ir8547]
+name = "NIST IR 8547"
+title = "NIST IR 8547, Transition to Post-Quantum Cryptography Standards (final, October 2026), Tables 2 and 4"
+url = "https://csrc.nist.gov/pubs/ir/8547/final"
+consulted = "2026-12-09"
+
+[sources.cnsa2-faq]
+name = "NSA CNSA 2.0 FAQ"
+title = "NSA, Commercial National Security Algorithm Suite 2.0 and Quantum Computing Frequently Asked Questions (October 2026, Ver. 2.2), Timeframe"
+url = "https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF"
+consulted = "2026-12-09"
+
+[sources.cnsa2-algorithms]
+name = "NSA CNSA 2.0 advisory"
+title = "NSA, Announcing the Commercial National Security Algorithm Suite 2.0 (September 2022, Ver. 1.0), Tables I to III"
+url = "https://media.defense.gov/2025/May/30/2003728741/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS.PDF"
+consulted = "2026-12-09"
+
+[sources.iti-in35]
+name = "IN ITI 35/2026"
+title = "Instrução Normativa ITI nº 35, de 30 de janeiro de 2026 (DOC-ICP-01.01, versão 6.0)"
+url = "https://repositorio.iti.gov.br/instrucoes-normativas/IN2026_35_DOC_ICP_01.01_PQC.htm"
+consulted = "2026-12-09"
+
+# ---------------------------------------------------------------- profiles
+
+[profiles.nist-ir-8547]
+title = "NIST IR 8547, transition to post-quantum cryptography standards"
+sources = ["ir8547"]
+note = { en = "Covers the quantum-vulnerable public-key algorithms in Tables 2 and 4. Symmetric algorithms and hash functions are not evaluated.", pt = "Cobre os algoritmos de chave pública vulneráveis ao quântico das Tabelas 2 e 4. Algoritmos simétricos e funções de hash não são avaliados." }
+
+[profiles."cnsa-2.0"]
+title = "NSA CNSA 2.0, Commercial National Security Algorithm Suite 2.0"
+sources = ["cnsa2-faq", "cnsa2-algorithms"]
+note = { en = "Covers the quantum-vulnerable public-key algorithms, none of which is in the CNSA 2.0 algorithm tables. AES-128, SHA-256 and the other algorithms outside the suite are not evaluated, because the documents consulted give no dates for them.", pt = "Cobre os algoritmos de chave pública vulneráveis ao quântico, nenhum dos quais está nas tabelas de algoritmos do CNSA 2.0. AES-128, SHA-256 e os demais algoritmos fora da suíte não são avaliados, porque os documentos consultados não dão datas para eles." }
+
+[profiles.br-gov]
+title = "Brazilian government: ICP-Brasil (DOC-ICP-01.01) and the mapping in docs/pt-BR/BRASIL-LGPD.md"
+sources = ["iti-in35"]
+note = { en = "No dates yet: IN ITI 35/2026 adds ML-DSA and ML-KEM to ICP-Brasil and sets no deprecation or prohibition date for any algorithm, and no other official Brazilian document consulted does. Every finding is reported as not evaluated until an official source gives dates.", pt = "Sem datas por enquanto: a IN ITI 35/2026 acrescenta ML-DSA e ML-KEM à ICP-Brasil e não fixa data de depreciação ou proibição para nenhum algoritmo, e nenhum outro documento oficial brasileiro consultado fixa. Todo achado é relatado como não avaliado até que uma fonte oficial traga datas." }
+
+# ---------------------------------------------------------------- rules
+
+# Tables 2 and 4: every quantum-vulnerable signature and key-establishment
+# scheme is "Deprecated after 2030" and "Disallowed after 2035".
+[[rule]]
+profile = "nist-ir-8547"
+algorithms = ["RSA", "ECDH", "X25519", "X448", "DH", "ECDSA", "EdDSA"]
+deprecated_from = "2031-01-01"
+disallowed_from = "2036-01-01"
+source = "ir8547"
+note = { en = "\"Deprecated after 2030\" is read as from 2031-01-01 and \"disallowed after 2035\" as from 2036-01-01.", pt = "\"Deprecated after 2030\" é lido como a partir de 2031-01-01 e \"disallowed after 2035\" como a partir de 2036-01-01." }
+
+# FAQ, Timeframe: from 2027-01-01 CNSA 2.0 algorithms are required in new
+# acquisitions; by 2031-12-31 they are mandated for use. The algorithm tables
+# list only ML-KEM, ML-DSA, LMS, XMSS, AES-256 and SHA-384 or SHA-512 (the
+# first two as Kyber and Dilithium in the 2022 advisory).
+[[rule]]
+profile = "cnsa-2.0"
+algorithms = ["RSA", "ECDH", "X25519", "X448", "DH", "ECDSA", "EdDSA"]
+deprecated_from = "2027-01-01"
+disallowed_from = "2031-12-31"
+source = "cnsa2-faq"
+note = { en = "Deprecated from the date CNSA 2.0 is required in new acquisitions; disallowed from the date CNSA 2.0 algorithms are mandated for use, \"unless otherwise noted\". The mapping to these two statuses is Scoras PQC's, not the document's.", pt = "Deprecado a partir da data em que o CNSA 2.0 passa a ser exigido em novas aquisições; proibido a partir da data em que os algoritmos do CNSA 2.0 passam a ser obrigatórios, \"unless otherwise noted\". A correspondência com esses dois estados é do Scoras PQC, não do documento." }

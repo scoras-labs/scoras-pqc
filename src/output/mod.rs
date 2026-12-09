@@ -123,6 +123,8 @@ pub struct ScanReport<'a> {
     /// Baseline in effect: the file as given, and what it did.
     pub baseline: Option<(&'a str, crate::baseline::Applied)>,
     pub duration_secs: f64,
+    /// What each `--policy` profile made of the findings; empty without it.
+    pub policy: &'a [crate::policy::ProfileSummary],
     pub findings: &'a [Finding],
 }
 

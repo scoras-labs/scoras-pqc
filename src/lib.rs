@@ -28,6 +28,7 @@ pub mod ignore;
 pub mod keys;
 pub mod model;
 pub mod output;
+pub mod policy;
 pub mod scan;
 pub mod tls;
 

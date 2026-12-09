@@ -427,6 +427,13 @@
         "deadline": {
           "$ref": "#/$defs/deadline"
         },
+        "policy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy_result"
+          },
+          "description": "Present only with `--policy`: one entry per profile that has a rule for the algorithm."
+        },
         "fingerprint": {
           "$ref": "#/$defs/fingerprint"
         },
@@ -651,6 +658,49 @@
         "cert_issuer",
         "latency_ms",
         "measured_at"
+      ]
+    },
+    "policy_result": {
+      "type": "object",
+      "description": "What one policy profile (`--policy`) sets for the algorithm a finding names, on the day of the report. Never a statement of conformance.",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/policy_profile"
+        },
+        "status": {
+          "$ref": "#/$defs/policy_status"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The date that decides the status: when an allowed algorithm becomes deprecated, or when a deprecated or disallowed one became so."
+        },
+        "source": {
+          "type": "string",
+          "description": "Short name of the document that sets the date."
+        }
+      },
+      "required": [
+        "profile",
+        "status",
+        "date",
+        "source"
+      ]
+    },
+    "policy_status": {
+      "type": "string",
+      "enum": [
+        "allowed",
+        "deprecated",
+        "disallowed"
+      ]
+    },
+    "policy_profile": {
+      "type": "string",
+      "enum": [
+        "nist-ir-8547",
+        "cnsa-2.0",
+        "br-gov"
       ]
     }
   }

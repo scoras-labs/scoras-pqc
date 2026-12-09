@@ -365,3 +365,103 @@ fn render_algorithms(lang: Lang, w: &AlgWords) -> String {
     }
     s
 }
+
+struct PolicyWords {
+    title: &'static str,
+    generated: &'static str,
+    intro: &'static str,
+    sources: &'static str,
+    document: &'static str,
+    consulted: &'static str,
+    algorithms: &'static str,
+    deprecated_from: &'static str,
+    disallowed_from: &'static str,
+    source: &'static str,
+    reading: &'static str,
+    no_rules: &'static str,
+}
+
+const POL_EN: PolicyWords = PolicyWords {
+    title: "Policy profiles",
+    generated: "Generated from `catalog/policy.toml` by `tests/docs_sync.rs`; do not edit by hand. After changing the policy run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
+    intro: "`scan` and `cert` take `--policy PROFILE[,PROFILE]` (and `--policy-date YYYY-MM-DD`, to evaluate as of another day). Each finding that names an algorithm a profile has dates for gets `policy: [{ profile, status, date, source }]`, and the report gets a summary per profile. `status` is `allowed`, `deprecated` or `disallowed` on the day evaluated; `date` is the date that decides it. Reports say \"does not meet profile X as of DATE according to SOURCE\". A result states what an official document sets for an algorithm; it is not a certification, a conformance claim or an audit. Findings whose algorithm a profile has no rule for are counted as not evaluated. Every date comes from an official document, read on the day shown; where none publishes a date, the profile has none.",
+    sources: "Sources",
+    document: "Document",
+    consulted: "Consulted",
+    algorithms: "Algorithms",
+    deprecated_from: "Deprecated from",
+    disallowed_from: "Disallowed from",
+    source: "Source",
+    reading: "How the source was read",
+    no_rules: "No dates are defined for this profile; every finding is reported as not evaluated.",
+};
+
+const POL_PT: PolicyWords = PolicyWords {
+    title: "Perfis de política",
+    generated: "Gerado a partir de `catalog/policy.toml` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar a política, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`.",
+    intro: "`scan` e `cert` aceitam `--policy PERFIL[,PERFIL]` (e `--policy-date AAAA-MM-DD`, para avaliar em outro dia). Cada achado que cita um algoritmo para o qual o perfil tem datas recebe `policy: [{ profile, status, date, source }]`, e o relatório recebe um resumo por perfil. `status` é `allowed`, `deprecated` ou `disallowed` no dia avaliado; `date` é a data que o decide. Os relatórios dizem \"não atende ao perfil X em DATA, segundo FONTE\". Um resultado indica o que um documento oficial fixa para um algoritmo; não é certificação, declaração de conformidade nem auditoria. Achados cujo algoritmo o perfil não tem regra para são contados como não avaliados. Toda data vem de um documento oficial, lido no dia indicado; onde nenhum publica data, o perfil não tem.",
+    sources: "Fontes",
+    document: "Documento",
+    consulted: "Consultado em",
+    algorithms: "Algoritmos",
+    deprecated_from: "Depreciado a partir de",
+    disallowed_from: "Proibido a partir de",
+    source: "Fonte",
+    reading: "Como a fonte foi lida",
+    no_rules: "Nenhuma data está definida para este perfil; todo achado é relatado como não avaliado.",
+};
+
+fn render_policy(lang: Lang, w: &PolicyWords) -> String {
+    let p = scoras_pqc::policy::policy();
+    let mut s = String::new();
+    let _ = writeln!(s, "# {}\n", w.title);
+    let _ = writeln!(s, "<!-- {} -->\n", w.generated);
+    let _ = writeln!(s, "{}\n", w.intro);
+    for (id, def) in &p.profiles {
+        let _ = writeln!(s, "## `{id}`\n\n{}\n\n{}\n", def.title, def.note.get(lang));
+        let _ = writeln!(
+            s,
+            "{}\n\n| {} | {} |\n|---|---|",
+            w.sources, w.document, w.consulted
+        );
+        for sid in &def.sources {
+            let src = &p.sources[sid];
+            let _ = writeln!(s, "| [{}]({}) | {} |", src.title, src.url, src.consulted);
+        }
+        let rules: Vec<_> = p.rules.iter().filter(|r| &r.profile == id).collect();
+        if rules.is_empty() {
+            let _ = writeln!(s, "\n{}\n", w.no_rules);
+            continue;
+        }
+        let _ = writeln!(
+            s,
+            "\n| {} | {} | {} | {} |\n|---|---|---|---|",
+            w.algorithms, w.deprecated_from, w.disallowed_from, w.source
+        );
+        for r in &rules {
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} | {} |",
+                r.algorithms.join(", "),
+                r.deprecated_from,
+                r.disallowed_from,
+                p.sources[&r.source].name
+            );
+        }
+        let _ = writeln!(s);
+        for r in &rules {
+            let _ = writeln!(s, "{}: {}\n", w.reading, r.note.get(lang));
+        }
+    }
+    s
+}
+
+#[test]
+fn policy_reference_is_up_to_date() {
+    check("docs/POLICY.md", &render_policy(Lang::En, &POL_EN));
+}
+
+#[test]
+fn portuguese_policy_reference_is_up_to_date() {
+    check("docs/pt-BR/POLITICAS.md", &render_policy(Lang::Pt, &POL_PT));
+}
