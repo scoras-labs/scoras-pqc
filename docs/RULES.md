@@ -2,7 +2,7 @@
 
 <!-- Generated from `src/catalog.rs` by `tests/docs_sync.rs`; do not edit by hand. After changing the catalog run `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-Scoras PQC ships **26 rules**: 22 for `scan` (static, offline) and 4 for `tls` (live probe).
+Scoras PQC ships **29 rules**: 22 for `scan` (static, offline), 4 for `tls` and 3 for `ssh` (live probes).
 
 Severity is migration priority, not exploitability. Within each level, key establishment exposed to harvest-now-decrypt-later is listed first. Confidence reflects the detection method (high: measured handshake, call resolved from a syntax tree, or key or certificate parsed from its file; medium: specific pattern; low: heuristic) and never changes the severity that `--fail-on` uses. The family groups rules as `domain.topic`. Quantum and classical status are given when they hold for everything the rule matches; the deadline is the published transition date. A finding whose matched text names an algorithm in the [algorithm catalog](ALGORITHMS.md) carries that algorithm's classification instead. Detection is pattern-based and reports false positives; findings can be suppressed with a `.pqcignore` file (see [USAGE.md](USAGE.md#ignoring-findings-pqcignore)). Secrets and fixed keys found in test paths (`tests/`, `test_*`, `*.spec.*` and similar) keep their rule id but are reported in the category `secret-in-test` with low severity.
 
@@ -16,6 +16,7 @@ Severity is migration priority, not exploitability. Within each level, key estab
 | [`classical-certificate`](#classical-certificate) | Quantum-vulnerable cryptography | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`classical-public-key`](#classical-public-key) | Quantum-vulnerable cryptography | Medium | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`tls-no-hybrid-kex`](#tls-no-hybrid-kex) | Quantum-vulnerable cryptography | High | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `tls` |
+| [`ssh-no-hybrid-kex`](#ssh-no-hybrid-kex) | Quantum-vulnerable cryptography | High | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `ssh` |
 | [`private-key-block`](#private-key-block) | Secrets | High | [CWE-321](https://cwe.mitre.org/data/definitions/321.html) | `scan` |
 | [`aws-access-key-id`](#aws-access-key-id) | Secrets | High | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
 | [`secret-in-config`](#secret-in-config) | Secrets | High | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
@@ -34,8 +35,10 @@ Severity is migration priority, not exploitability. Within each level, key estab
 | [`weak-randomness`](#weak-randomness) | Weak randomness | Medium | [CWE-338](https://cwe.mitre.org/data/definitions/338.html) | `scan` |
 | [`tls-certificate-expiring`](#tls-certificate-expiring) | TLS endpoint operations | Medium | none | `tls` |
 | [`tls-unreachable`](#tls-unreachable) | TLS endpoint operations | Info | none | `tls` |
+| [`ssh-unreachable`](#ssh-unreachable) | TLS endpoint operations | Info | none | `ssh` |
 | [`pqc-adoption`](#pqc-adoption) | Post-quantum signals | Info | none | `scan` |
 | [`tls-hybrid-kex`](#tls-hybrid-kex) | Post-quantum signals | Info | none | `tls` |
+| [`ssh-hybrid-kex`](#ssh-hybrid-kex) | Post-quantum signals | Info | none | `ssh` |
 
 ## Rules by category
 
@@ -101,6 +104,15 @@ RSA, elliptic-curve and Diffie-Hellman cryptography that a cryptographically rel
 - Family: `pqc.key-establishment` · Confidence: High · Quantum status: vulnerable · Replace with: X25519MLKEM768 in TLS 1.3 (mlkem768x25519-sha256 in SSH) · Deadline: deprecated after 2030, disallowed after 2035 (NIST IR 8547)
 - Remediation: The client offered X25519MLKEM768 first and the server chose a classic group, so recorded traffic is exposed to harvest-now-decrypt-later. Enable X25519MLKEM768 on the server or on its TLS terminator (CDN, load balancer, reverse proxy) and keep a classic group as fallback for older clients. This is a readiness gap, not an exploitable vulnerability today.
 - References: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)
+
+#### `ssh-no-hybrid-kex`
+
+**SSH server offers no hybrid post-quantum key exchange**
+
+- Severity: High · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Command: `ssh`
+- Family: `pqc.key-establishment` · Confidence: High · Quantum status: vulnerable · Replace with: mlkem768x25519-sha256 (RFC 10042) or sntrup761x25519-sha512 (RFC 9941) in SSH · Deadline: deprecated after 2030, disallowed after 2035 (NIST IR 8547)
+- Remediation: The server's key exchange list holds only classic methods (curve25519-sha256, ecdh-sha2-*, diffie-hellman-*), so SSH sessions recorded today are exposed to harvest-now-decrypt-later. Enable a hybrid method and list it first: mlkem768x25519-sha256 (RFC 10042; ML-KEM-768 from FIPS 203 with X25519) or sntrup761x25519-sha512 (RFC 9941; also announced as sntrup761x25519-sha512@openssh.com by earlier implementations). In OpenSSH, upgrade to a release that offers one and keep a classic method after it as fallback for older clients. The probe reads what the server offers, not what a given client negotiates. This is a readiness gap, not an exploitable vulnerability today.
+- References: [RFC 10042 (SSH hybrid key exchange with ML-KEM)](https://www.rfc-editor.org/rfc/rfc10042.html) · [RFC 9941 (SSH key exchange sntrup761x25519-sha512)](https://www.rfc-editor.org/rfc/rfc9941.html) · [RFC 4253 (SSH transport layer protocol)](https://www.rfc-editor.org/rfc/rfc4253.html) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)
 
 
 ### Secrets
@@ -319,6 +331,15 @@ Certificate expiry and reachability of probed endpoints.
 - Family: `transport.reachability` · Confidence: High
 - Remediation: Check the host name, port, firewall and certificate chain. The recorded error has the detail; a browser would fail the same way. For endpoints signed by an internal CA, pass its certificate with --ca.
 
+#### `ssh-unreachable`
+
+**SSH endpoint unreachable or no key exchange list received**
+
+- Severity: Info · CWE: none · Command: `ssh`
+- Family: `transport.reachability` · Confidence: High
+- Remediation: Check the host name, port and firewall, and that the port speaks SSH. The recorded error has the detail: no identification string, an unsupported protocol version, a timeout or a malformed first packet.
+- References: [RFC 4253 (SSH transport layer protocol)](https://www.rfc-editor.org/rfc/rfc4253.html)
+
 
 ### Post-quantum signals
 
@@ -342,3 +363,12 @@ Evidence that standardized post-quantum or hybrid cryptography is already in use
 - Family: `pqc.adoption` · Confidence: High · Quantum status: hybrid · Classical status: acceptable
 - Remediation: Informational: every successful round negotiated X25519MLKEM768. The certificate signature is still classic; post-quantum certificates (ML-DSA) are not yet deployed in the public Web PKI.
 - References: [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)
+
+#### `ssh-hybrid-kex`
+
+**SSH server offers a hybrid post-quantum key exchange**
+
+- Severity: Info · CWE: none · Command: `ssh`
+- Family: `pqc.adoption` · Confidence: High · Quantum status: hybrid · Classical status: acceptable
+- Remediation: Informational: the server's key exchange list holds a hybrid method (mlkem768x25519-sha256 or sntrup761x25519-sha512). Whether a session uses it depends on the client, which must offer the same method; check that the hybrid method is listed before the classic ones. Host keys are still classic signatures; there is no standard post-quantum SSH host key algorithm yet.
+- References: [RFC 10042 (SSH hybrid key exchange with ML-KEM)](https://www.rfc-editor.org/rfc/rfc10042.html) · [RFC 9941 (SSH key exchange sntrup761x25519-sha512)](https://www.rfc-editor.org/rfc/rfc9941.html) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)

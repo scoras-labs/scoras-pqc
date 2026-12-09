@@ -6,6 +6,7 @@
 //! code and must not execute when the report is opened (CSV injection).
 
 use crate::model::Finding;
+use crate::ssh::{Observation, Offered};
 use crate::tls::{Measurement, Status};
 
 /// Neutralize spreadsheet formulas in a text cell.
@@ -136,6 +137,61 @@ pub fn measurements(ms: &[Measurement]) -> std::io::Result<String> {
             safe_cell(&m.cert_issuer),
             m.latency_ms.to_string(),
             m.measured_at.clone(),
+        ])?;
+    }
+    finish(w)
+}
+
+fn names(items: &[Offered]) -> String {
+    items
+        .iter()
+        .map(|i| i.name.as_str())
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// `ssh-endpoints.csv`: one row per endpoint. Algorithm lists are joined
+/// with `;`, in the server's order of preference.
+pub fn ssh_endpoints(observations: &[Observation]) -> std::io::Result<String> {
+    let mut w = csv::Writer::from_writer(Vec::new());
+    w.write_record([
+        "category",
+        "host",
+        "port",
+        "status",
+        "error",
+        "protocol_version",
+        "software",
+        "preferred_kex",
+        "hybrid",
+        "hybrid_kex",
+        "kex_algorithms",
+        "host_key_algorithms",
+        "encryption_algorithms",
+        "latency_ms",
+        "measured_at",
+    ])?;
+    for o in observations {
+        let hybrid: Vec<&str> = o.hybrid_kex().map(|k| k.name.as_str()).collect();
+        w.write_record([
+            safe_cell(&o.category),
+            safe_cell(&o.host),
+            o.port.to_string(),
+            match o.status {
+                Status::Ok => "ok".into(),
+                Status::Error => "error".into(),
+            },
+            safe_cell(o.error.as_deref().unwrap_or("")),
+            o.protocol_version.clone(),
+            safe_cell(&o.software),
+            o.preferred_kex.clone(),
+            o.hybrid.to_string(),
+            hybrid.join(";"),
+            names(&o.kex),
+            names(&o.host_key),
+            names(&o.encryption),
+            o.latency_ms.to_string(),
+            o.measured_at.clone(),
         ])?;
     }
     finish(w)

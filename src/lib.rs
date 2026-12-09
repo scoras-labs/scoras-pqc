@@ -9,7 +9,8 @@
 //! The library behind the `scoras-pqc` binary. It inventories source trees for
 //! quantum-vulnerable and weak cryptography (read-only, offline) and probes TLS
 //! endpoints for the hybrid post-quantum key exchange `X25519MLKEM768`
-//! (handshake only). It never implements cryptography: TLS runs on rustls with
+//! (handshake only), and reads the algorithms SSH servers offer in their key
+//! exchange initialisation. It never implements cryptography: TLS runs on rustls with
 //! the aws-lc-rs provider.
 //!
 //! Detection is pattern-based and has false positives. Results are not a
@@ -29,6 +30,7 @@ pub mod keys;
 pub mod model;
 pub mod output;
 pub mod scan;
+pub mod ssh;
 pub mod tls;
 
 /// Product name, used in every report.

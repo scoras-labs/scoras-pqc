@@ -25,6 +25,9 @@ const LIVE_RULES: &[&str] = &[
     "tls-hybrid-kex",
     "tls-certificate-expiring",
     "tls-unreachable",
+    "ssh-no-hybrid-kex",
+    "ssh-hybrid-kex",
+    "ssh-unreachable",
 ];
 
 struct Words {
@@ -63,6 +66,17 @@ const PT: Words = Words {
     by_category: "Regras por categoria",
 };
 
+/// The command that produces a rule's findings.
+fn command_of(id: &str) -> &'static str {
+    if id.starts_with("ssh-") {
+        "ssh"
+    } else if LIVE_RULES.contains(&id) {
+        "tls"
+    } else {
+        "scan"
+    }
+}
+
 fn anchor(id: &str) -> String {
     id.to_string()
 }
@@ -81,6 +95,11 @@ fn render(lang: Lang, w: &Words, fixtures_prefix: &str) -> String {
     let m = messages(lang);
     let mut s = String::new();
     let statics = RULES.iter().filter(|r| !LIVE_RULES.contains(&r.id)).count();
+    let ssh = LIVE_RULES
+        .iter()
+        .filter(|id| id.starts_with("ssh-"))
+        .count();
+    let tls = LIVE_RULES.len() - ssh;
     let _ = writeln!(s, "# {}\n", w.title);
     let _ = writeln!(s, "<!-- {} -->\n", w.generated);
     let _ = writeln!(
@@ -88,14 +107,12 @@ fn render(lang: Lang, w: &Words, fixtures_prefix: &str) -> String {
         "{}\n",
         match lang {
             Lang::En => format!(
-                "Scoras PQC ships **{} rules**: {statics} for `scan` (static, offline) and {} for `tls` (live probe).",
-                RULES.len(),
-                LIVE_RULES.len()
+                "Scoras PQC ships **{} rules**: {statics} for `scan` (static, offline), {tls} for `tls` and {ssh} for `ssh` (live probes).",
+                RULES.len()
             ),
             Lang::Pt => format!(
-                "O Scoras PQC traz **{} regras**: {statics} para `scan` (estática, offline) e {} para `tls` (sonda ao vivo).",
-                RULES.len(),
-                LIVE_RULES.len()
+                "O Scoras PQC traz **{} regras**: {statics} para `scan` (estática, offline), {tls} para `tls` e {ssh} para `ssh` (sondas ao vivo).",
+                RULES.len()
             ),
         }
     );
@@ -109,11 +126,7 @@ fn render(lang: Lang, w: &Words, fixtures_prefix: &str) -> String {
     );
     for c in Category::ALL {
         for r in RULES.iter().filter(|r| r.category == c) {
-            let cmd = if LIVE_RULES.contains(&r.id) {
-                "tls"
-            } else {
-                "scan"
-            };
+            let cmd = command_of(r.id);
             let _ = writeln!(
                 s,
                 "| [`{}`](#{}) | {} | {} | {} | `{cmd}` |",
@@ -138,11 +151,7 @@ fn render(lang: Lang, w: &Words, fixtures_prefix: &str) -> String {
         for r in rules {
             let _ = writeln!(s, "#### `{}`\n", r.id);
             let _ = writeln!(s, "**{}**\n", r.title.get(lang));
-            let cmd = if LIVE_RULES.contains(&r.id) {
-                "tls"
-            } else {
-                "scan"
-            };
+            let cmd = command_of(r.id);
             let _ = writeln!(
                 s,
                 "- {}: {} · {}: {} · {}: `{cmd}`",

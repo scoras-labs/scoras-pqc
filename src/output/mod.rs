@@ -7,6 +7,9 @@
 //! |---------|----------------|-----------------|------------------------|----------------|
 //! | `scan`  | `report.md`    | `findings.json` | `findings.csv`         | (not offered)  |
 //! | `tls`   | `tls-report.md`| `tls.json`      | `tls-measurements.csv` | `readiness.svg`|
+//! | `ssh`   | `ssh-report.md`| `ssh.json`      | `ssh-endpoints.csv`    | (not offered)  |
+//!
+//! `ssh` also writes `ssh.cdx.json` (CBOM) with `--format cbom`.
 
 pub mod cbom;
 pub mod csv;
@@ -23,6 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::model::{Finding, Primitive, QuantumStatus, Severity};
+use crate::ssh::Observation;
 use crate::tls::{CategoryRow, HostSummary, Measurement};
 
 /// Output format selectable with `--format`.
@@ -38,7 +42,7 @@ pub enum Format {
     Svg,
     /// SARIF 2.1.0 for code scanning (scan only).
     Sarif,
-    /// CycloneDX cryptography bill of materials (scan only).
+    /// CycloneDX cryptography bill of materials (scan, cert and ssh).
     Cbom,
 }
 
@@ -85,6 +89,10 @@ pub mod files {
     pub const TLS_JSON: &str = "tls.json";
     pub const TLS_CSV: &str = "tls-measurements.csv";
     pub const TLS_SVG: &str = "readiness.svg";
+    pub const SSH_MD: &str = "ssh-report.md";
+    pub const SSH_JSON: &str = "ssh.json";
+    pub const SSH_CSV: &str = "ssh-endpoints.csv";
+    pub const SSH_CBOM: &str = "ssh.cdx.json";
 }
 
 /// Version of the JSON layout. Bumped only on breaking changes.
@@ -135,6 +143,17 @@ pub struct TlsReport<'a> {
     pub summaries: &'a [HostSummary],
     pub categories: Vec<CategoryRow>,
     pub measurements: &'a [Measurement],
+    pub findings: &'a [Finding],
+    pub duration_secs: f64,
+}
+
+/// Everything an SSH report needs.
+#[derive(Debug)]
+pub struct SshReport<'a> {
+    pub generated_at: String,
+    /// CycloneDX version of the CBOM.
+    pub cbom_spec: CbomSpec,
+    pub observations: &'a [Observation],
     pub findings: &'a [Finding],
     pub duration_secs: f64,
 }
@@ -300,6 +319,32 @@ pub fn write_tls(
             )?,
             Format::Svg => write(out, files::TLS_SVG, &svg::readiness(r, lang), &mut written)?,
             Format::Sarif | Format::Cbom => {}
+        }
+    }
+    Ok(written)
+}
+
+/// Write the SSH report in the requested formats. Returns the files written.
+pub fn write_ssh(
+    r: &SshReport<'_>,
+    formats: &[Format],
+    out: &Path,
+    lang: Lang,
+) -> std::io::Result<Vec<PathBuf>> {
+    std::fs::create_dir_all(out)?;
+    let mut written = Vec::new();
+    for f in dedup(formats) {
+        match f {
+            Format::Md => write(out, files::SSH_MD, &md::ssh(r, lang), &mut written)?,
+            Format::Json => write(out, files::SSH_JSON, &json::ssh(r), &mut written)?,
+            Format::Csv => write(
+                out,
+                files::SSH_CSV,
+                &csv::ssh_endpoints(r.observations)?,
+                &mut written,
+            )?,
+            Format::Cbom => write(out, files::SSH_CBOM, &cbom::ssh(r), &mut written)?,
+            Format::Svg | Format::Sarif => {}
         }
     }
     Ok(written)

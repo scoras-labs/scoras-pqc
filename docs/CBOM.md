@@ -159,3 +159,20 @@ and writes the curve as `ellipticCurve`, because `curve` is deprecated in
 1.7. For certificates, 1.7 adds the serial number and the link to the key's
 algorithm, and writes the file extension as `certificateFileExtension`,
 because `certificateExtension` is deprecated in 1.7. 1.6 is the default because more tools read it.
+
+## `ssh`
+
+`scoras-pqc ssh --format cbom` writes `ssh.cdx.json` with the same document
+structure. For each reachable endpoint there is one component of
+`assetType` `protocol` with `protocolProperties.type` `ssh` and `version` the
+protocol version of the identification string (`2.0`). Its
+`protocolProperties.cryptoRefArray` lists the `bom-ref` of every algorithm
+component the server offers in its key exchange, host key and cipher lists.
+Those algorithm components are the same as for `scan` (catalog name, quantum
+and classical status, replacement, `nistQuantumSecurityLevel`), with the
+endpoint and the name as the server sent it in `evidence.occurrences`.
+Names the catalog does not know are left out of the BOM and stay in
+`ssh.json`. The protocol component carries `scoras-pqc:endpoint`,
+`scoras-pqc:hybrid-kex-offered` (what the server offers, not what a client
+negotiates), `scoras-pqc:preferred-kex`, `scoras-pqc:software` and
+`scoras-pqc:rules`. Unreachable endpoints have no component.

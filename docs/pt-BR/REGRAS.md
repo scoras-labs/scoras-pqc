@@ -2,7 +2,7 @@
 
 <!-- Gerado a partir de `src/catalog.rs` por `tests/docs_sync.rs`; não edite à mão. Depois de mudar o catálogo, rode `SCORAS_PQC_BLESS=1 cargo test --test docs_sync`. -->
 
-O Scoras PQC traz **26 regras**: 22 para `scan` (estática, offline) e 4 para `tls` (sonda ao vivo).
+O Scoras PQC traz **29 regras**: 22 para `scan` (estática, offline), 4 para `tls` e 3 para `ssh` (sondas ao vivo).
 
 Severidade indica prioridade de migração, não explorabilidade. Em cada nível, o estabelecimento de chaves exposto a coletar-agora-decifrar-depois aparece primeiro. A confiança reflete o método de detecção (alta: handshake medido, chamada resolvida pela árvore sintática, ou chave ou certificado lido do próprio arquivo; média: padrão específico; baixa: heurística) e nunca muda a severidade usada pelo `--fail-on`. A família agrupa as regras como `domínio.tema`. As situações quântica e clássica aparecem quando valem para tudo o que a regra encontra; o prazo é a data de transição publicada. Um achado cujo trecho encontrado cita um algoritmo do [catálogo de algoritmos](ALGORITMOS.md) recebe a classificação desse algoritmo. A detecção é por padrões de texto e tem falsos positivos; achados podem ser suprimidos com um arquivo `.pqcignore` (veja [USAGE.md](../USAGE.md#ignoring-findings-pqcignore)). Segredos e chaves fixas em caminhos de teste (`tests/`, `test_*`, `*.spec.*` e semelhantes) mantêm o id da regra, mas aparecem na categoria `secret-in-test` com severidade baixa.
 
@@ -16,6 +16,7 @@ Severidade indica prioridade de migração, não explorabilidade. Em cada nível
 | [`classical-certificate`](#classical-certificate) | Criptografia vulnerável ao quântico | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`classical-public-key`](#classical-public-key) | Criptografia vulnerável ao quântico | Média | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `scan` |
 | [`tls-no-hybrid-kex`](#tls-no-hybrid-kex) | Criptografia vulnerável ao quântico | Alta | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `tls` |
+| [`ssh-no-hybrid-kex`](#ssh-no-hybrid-kex) | Criptografia vulnerável ao quântico | Alta | [CWE-327](https://cwe.mitre.org/data/definitions/327.html) | `ssh` |
 | [`private-key-block`](#private-key-block) | Segredos | Alta | [CWE-321](https://cwe.mitre.org/data/definitions/321.html) | `scan` |
 | [`aws-access-key-id`](#aws-access-key-id) | Segredos | Alta | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
 | [`secret-in-config`](#secret-in-config) | Segredos | Alta | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | `scan` |
@@ -34,8 +35,10 @@ Severidade indica prioridade de migração, não explorabilidade. Em cada nível
 | [`weak-randomness`](#weak-randomness) | Aleatoriedade fraca | Média | [CWE-338](https://cwe.mitre.org/data/definitions/338.html) | `scan` |
 | [`tls-certificate-expiring`](#tls-certificate-expiring) | Operação de endpoints TLS | Média | nenhum | `tls` |
 | [`tls-unreachable`](#tls-unreachable) | Operação de endpoints TLS | Info | nenhum | `tls` |
+| [`ssh-unreachable`](#ssh-unreachable) | Operação de endpoints TLS | Info | nenhum | `ssh` |
 | [`pqc-adoption`](#pqc-adoption) | Sinais pós-quânticos | Info | nenhum | `scan` |
 | [`tls-hybrid-kex`](#tls-hybrid-kex) | Sinais pós-quânticos | Info | nenhum | `tls` |
+| [`ssh-hybrid-kex`](#ssh-hybrid-kex) | Sinais pós-quânticos | Info | nenhum | `ssh` |
 
 ## Regras por categoria
 
@@ -101,6 +104,15 @@ Criptografia RSA, de curvas elípticas e Diffie-Hellman que um computador quânt
 - Família: `pqc.key-establishment` · Confiança: Alta · Situação quântica: vulnerável · Substituir por: X25519MLKEM768 no TLS 1.3 (mlkem768x25519-sha256 no SSH) · Prazo: deprecated após 2030, proibido após 2035 (NIST IR 8547)
 - Correção: O cliente ofereceu X25519MLKEM768 primeiro e o servidor escolheu um grupo clássico, então o tráfego gravado fica exposto a coletar agora, decifrar depois. Habilite X25519MLKEM768 no servidor ou no terminador TLS (CDN, balanceador, proxy reverso) e mantenha um grupo clássico como alternativa para clientes antigos. É uma lacuna de prontidão, não uma vulnerabilidade explorável hoje.
 - Referências: [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST SP 800-52 Rev. 2 (TLS)](https://csrc.nist.gov/pubs/sp/800/52/r2/final)
+
+#### `ssh-no-hybrid-kex`
+
+**Servidor SSH não oferece troca de chaves híbrida pós-quântica**
+
+- Severidade: Alta · CWE: [CWE-327](https://cwe.mitre.org/data/definitions/327.html) · Comando: `ssh`
+- Família: `pqc.key-establishment` · Confiança: Alta · Situação quântica: vulnerável · Substituir por: mlkem768x25519-sha256 (RFC 10042) ou sntrup761x25519-sha512 (RFC 9941) no SSH · Prazo: deprecated após 2030, proibido após 2035 (NIST IR 8547)
+- Correção: A lista de troca de chaves do servidor tem só métodos clássicos (curve25519-sha256, ecdh-sha2-*, diffie-hellman-*), então sessões SSH gravadas hoje ficam expostas a coletar agora, decifrar depois. Habilite um método híbrido e coloque-o primeiro: mlkem768x25519-sha256 (RFC 10042; ML-KEM-768 do FIPS 203 com X25519) ou sntrup761x25519-sha512 (RFC 9941; implementações anteriores o anunciam também como sntrup761x25519-sha512@openssh.com). No OpenSSH, atualize para uma versão que ofereça um deles e mantenha um método clássico depois dele como alternativa para clientes antigos. A sonda lê o que o servidor oferece, não o que um cliente específico negocia. É uma lacuna de prontidão, não uma vulnerabilidade explorável hoje.
+- Referências: [RFC 10042 (SSH hybrid key exchange with ML-KEM)](https://www.rfc-editor.org/rfc/rfc10042.html) · [RFC 9941 (SSH key exchange sntrup761x25519-sha512)](https://www.rfc-editor.org/rfc/rfc9941.html) · [RFC 4253 (SSH transport layer protocol)](https://www.rfc-editor.org/rfc/rfc4253.html) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final)
 
 
 ### Segredos
@@ -319,6 +331,15 @@ Validade de certificados e acessibilidade dos endpoints testados.
 - Família: `transport.reachability` · Confiança: Alta
 - Correção: Confira o nome do host, a porta, o firewall e a cadeia de certificados. O erro registrado tem o detalhe; um navegador falharia da mesma forma. Para endpoints assinados por uma CA interna, passe o certificado dela com --ca.
 
+#### `ssh-unreachable`
+
+**Endpoint SSH inacessível ou lista de troca de chaves não recebida**
+
+- Severidade: Info · CWE: nenhum · Comando: `ssh`
+- Família: `transport.reachability` · Confiança: Alta
+- Correção: Confira o nome do host, a porta e o firewall, e se a porta fala SSH. O erro registrado tem o detalhe: sem string de identificação, versão de protocolo não suportada, tempo esgotado ou primeiro pacote malformado.
+- Referências: [RFC 4253 (SSH transport layer protocol)](https://www.rfc-editor.org/rfc/rfc4253.html)
+
 
 ### Sinais pós-quânticos
 
@@ -342,3 +363,12 @@ Evidência de que criptografia pós-quântica ou híbrida padronizada já está 
 - Família: `pqc.adoption` · Confiança: Alta · Situação quântica: híbrido · Situação clássica: aceitável
 - Correção: Informativo: todas as rodadas com sucesso negociaram X25519MLKEM768. A assinatura do certificado ainda é clássica; certificados pós-quânticos (ML-DSA) ainda não estão implantados na Web PKI pública.
 - Referências: [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)
+
+#### `ssh-hybrid-kex`
+
+**Servidor SSH oferece troca de chaves híbrida pós-quântica**
+
+- Severidade: Info · CWE: nenhum · Comando: `ssh`
+- Família: `pqc.adoption` · Confiança: Alta · Situação quântica: híbrido · Situação clássica: aceitável
+- Correção: Informativo: a lista de troca de chaves do servidor tem um método híbrido (mlkem768x25519-sha256 ou sntrup761x25519-sha512). Se uma sessão o usa depende do cliente, que precisa oferecer o mesmo método; confira se o método híbrido vem antes dos clássicos. As chaves de host ainda são assinaturas clássicas; ainda não há algoritmo de chave de host SSH pós-quântico padronizado.
+- Referências: [RFC 10042 (SSH hybrid key exchange with ML-KEM)](https://www.rfc-editor.org/rfc/rfc10042.html) · [RFC 9941 (SSH key exchange sntrup761x25519-sha512)](https://www.rfc-editor.org/rfc/rfc9941.html) · [NIST FIPS 203 (ML-KEM)](https://csrc.nist.gov/pubs/fips/203/final) · [NIST IR 8547 (transition to PQC standards)](https://csrc.nist.gov/pubs/ir/8547/final)

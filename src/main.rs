@@ -13,15 +13,16 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use cli::{CertArgs, Cli, Command, FailOn, ScanArgs, TlsArgs};
+use cli::{CertArgs, Cli, Command, FailOn, ScanArgs, SshArgs, TlsArgs};
 use scoras_pqc::baseline::Baseline;
 use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
 use scoras_pqc::keys::Form;
 use scoras_pqc::model::{Context, Finding, Severity};
-use scoras_pqc::output::{self, Format, ScanReport, TlsReport};
+use scoras_pqc::output::{self, Format, ScanReport, SshReport, TlsReport};
 use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::scan::{self, ScanOptions};
+use scoras_pqc::ssh;
 use scoras_pqc::tls::{self, probe, targets};
 use scoras_pqc::{REPO_URL, TOOL_NAME, VENDOR, VERSION, catalog, cert, clock};
 
@@ -76,6 +77,7 @@ fn main() -> ExitCode {
         }
         Command::Scan(args) => run_scan(&args),
         Command::Tls(args) => run_tls(&args),
+        Command::Ssh(args) => run_ssh(&args),
         Command::Cert(args) => run_cert(&args),
     }
 }
@@ -465,6 +467,120 @@ fn run_tls(args: &TlsArgs) -> ExitCode {
         err!(
             "scoras-pqc: {}",
             fill(m.console_tls_all_failed, &[("n", &summaries.len())])
+        );
+        return ExitCode::from(EXIT_FAILURE);
+    }
+    exit_for(&findings, args.fail_on, true, m)
+}
+
+fn run_ssh(args: &SshArgs) -> ExitCode {
+    if let Some(f) = args
+        .format
+        .iter()
+        .find(|f| matches!(f, Format::Sarif | Format::Svg))
+    {
+        return usage(format!(
+            "the {} format is not available for `ssh`; use md, json, csv or cbom",
+            f.as_str()
+        ));
+    }
+    let lang = Lang::resolve(args.lang);
+    let m = messages(lang);
+    let mut list = Vec::new();
+    for t in &args.targets {
+        match targets::parse_target(t, args.port, "") {
+            Ok(t) => list.push(t),
+            Err(e) => return usage(e),
+        }
+    }
+    if let Some(csv) = &args.hosts {
+        match targets::load_csv(csv, args.port) {
+            Ok((ts, warnings)) => {
+                if !args.quiet {
+                    for w in warnings {
+                        err!("scoras-pqc: {}: {w}", csv.display());
+                    }
+                }
+                list.extend(ts);
+            }
+            Err(e) => return fail(e),
+        }
+    }
+    let list = targets::dedupe(list);
+    if list.is_empty() {
+        return usage("no target given (pass HOST arguments or --hosts FILE)");
+    }
+    let opts = ssh::probe::ProbeOptions {
+        concurrency: args.concurrency as usize,
+        timeout: Duration::from_secs(args.timeout),
+    };
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => return fail(format!("cannot start the async runtime: {e}")),
+    };
+    let quiet = args.quiet;
+    if !quiet {
+        out!(
+            "{TOOL_NAME} {VERSION} · ssh · {}",
+            fill(m.console_ssh_start, &[("n", &list.len())])
+        );
+    }
+    let started = Instant::now();
+    let observations = runtime.block_on(ssh::probe::probe_all(&list, &opts, &|x| {
+        if !quiet {
+            let what = match &x.error {
+                Some(e) => format!("error: {e}"),
+                None => format!("{} {} ms", x.preferred_kex, x.latency_ms),
+            };
+            err!("  {}:{}  {what}", x.host, x.port);
+        }
+    }));
+    let elapsed = started.elapsed().as_secs_f64();
+    let findings = ssh::findings(&observations);
+    let report = SshReport {
+        generated_at: clock::now_rfc3339(),
+        cbom_spec: args.cbom_spec.unwrap_or_default(),
+        observations: &observations,
+        findings: &findings,
+        duration_secs: elapsed,
+    };
+    let written = match output::write_ssh(&report, &args.format, &args.out, lang) {
+        Ok(w) => w,
+        Err(e) => {
+            return fail(format!(
+                "cannot write reports to {}: {e}",
+                args.out.display()
+            ));
+        }
+    };
+    if !quiet {
+        print_findings(&findings, m);
+        out!(
+            "{}",
+            fill(
+                m.console_ssh,
+                &[
+                    ("endpoints", &observations.len()),
+                    (
+                        "reachable",
+                        &observations.iter().filter(|s| s.reachable()).count()
+                    ),
+                    ("hybrid", &observations.iter().filter(|s| s.hybrid).count()),
+                    ("secs", &format!("{elapsed:.2}")),
+                ]
+            )
+        );
+        print_written(&written, m);
+    }
+    // Every endpoint failed: the run measured nothing, which is an execution
+    // failure (exit 2) and takes precedence over --fail-on.
+    if observations.iter().all(|s| !s.reachable()) {
+        err!(
+            "scoras-pqc: {}",
+            fill(m.console_ssh_all_failed, &[("n", &observations.len())])
         );
         return ExitCode::from(EXIT_FAILURE);
     }

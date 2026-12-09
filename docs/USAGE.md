@@ -26,6 +26,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 |---|---|---|---|
 | `scoras-pqc scan` | Inventories a directory for quantum-vulnerable and weak cryptography, secrets and risky TLS/SSH configuration | Never | Only the report directory |
 | `scoras-pqc tls` | Performs browser-like TLS handshakes and reports whether each endpoint negotiates hybrid post-quantum key exchange | Handshake only, to the hosts given | Only the report directory |
+| `scoras-pqc ssh` | Reads the key exchange, host key and cipher algorithms SSH servers offer and reports whether each offers a hybrid post-quantum key exchange | Identification string and `SSH_MSG_KEXINIT` only, to the hosts given | Only the report directory |
 | `scoras-pqc cert` | Describes certificate and key files: algorithm, key size or curve, signature, subject, issuer and validity | Never | Only the report directory |
 | `scoras-pqc version` | Prints version, TLS backend and offered groups | Never | Nothing |
 
@@ -213,6 +214,69 @@ Only probe endpoints you own or are authorised to test. The probe is a normal
 TLS handshake, the same a browser performs, but many organisations still expect
 to be asked first.
 
+## `ssh`: read what SSH servers offer
+
+```text
+scoras-pqc ssh [HOST...] [--hosts CSV] [--out DIR] [--format LIST] [--cbom-spec VERSION]
+               [--concurrency N] [--timeout SECS] [--port PORT]
+               [--fail-on LEVEL] [--lang en|pt] [-q]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `HOST...` | | Targets: `example.com`, `example.com:2222`, `[2001:db8::1]:22`, or a bare IPv6 address. |
+| `--hosts CSV` | | File with columns `host,category[,port]`, as for `tls`. |
+| `--out DIR` | `report` | Where reports are written. |
+| `--format LIST` | `md,json` | Comma-separated: `md`, `json`, `csv`, `cbom`. (`sarif` and `svg` are not offered.) |
+| `--cbom-spec VERSION` | `1.6` | CycloneDX version of the CBOM, `1.6` or `1.7`. |
+| `--concurrency N` | `8` | Endpoints probed in parallel (1 to 256). |
+| `--timeout SECS` | `10` | Per-endpoint timeout, including DNS and TCP (1 to 120). |
+| `--port PORT` | `22` | Port for targets that do not name one. |
+| `--fail-on LEVEL` | none | Exit 1 when a finding at or above the level exists (a server that offers no hybrid key exchange is `high`). |
+| `--lang en\|pt` | from locale | Report language. |
+| `-q`, `--quiet` | off | Print nothing on success. |
+
+### What the probe does
+
+1. Opens a TCP connection to the endpoint and reads the server's
+   identification string (RFC 4253, section 4.2). Lines the server sends
+   before it are ignored.
+2. Sends its own identification string, `SSH-2.0-ScorasPQC_<version>`. A
+   server sends its key exchange initialisation only after it has seen the
+   client's identification string. **Nothing else is ever sent.**
+3. Reads the server's first packet, `SSH_MSG_KEXINIT` (RFC 4253, section
+   7.1), which is not encrypted, and takes the name-lists of key exchange
+   algorithms, host key algorithms and ciphers.
+4. Closes the connection. No key exchange starts and nothing is
+   authenticated.
+
+The algorithm names are classified with the [algorithm catalog](ALGORITHMS.md):
+`curve25519-sha256` is X25519, `ecdh-sha2-nistp256` is ECDH with P-256,
+`rsa-sha2-512` is RSA, `aes256-gcm@openssh.com` is AES-256 in GCM mode. A
+name the catalog does not know is listed without a classification. The
+signalling names `ext-info-*` and `kex-strict-*` are not algorithms and are
+left out of the key exchange list.
+
+Rules: `ssh-hybrid-kex` (info) when the list holds a hybrid method,
+`mlkem768x25519-sha256` (RFC 10042) or `sntrup761x25519-sha512` (RFC 9941;
+the earlier name `sntrup761x25519-sha512@openssh.com` is the same method);
+`ssh-no-hybrid-kex` (high) when it holds none; `ssh-unreachable` (info) when
+no list could be read. This reports what the server **offers**: whether a
+session uses a hybrid method depends on the client, which must offer it
+too. The static `sshd_config` rules (`ecdh-dh`, `pqc-blocked-by-config` and
+others) read a configuration file; this command reads what a running server
+announces, and the two can differ.
+
+### Examples
+
+```sh
+scoras-pqc ssh bastion.example.com                         # port 22
+scoras-pqc ssh git.example.org:2222 --format md,json,cbom  # with a CBOM
+scoras-pqc ssh --hosts fleet.csv --fail-on high            # many servers, as a CI gate
+```
+
+Only probe servers you own or are authorised to test.
+
 ## `cert`: describe certificate and key files
 
 ```text
@@ -298,6 +362,10 @@ Pattern-based detection with false positives; not a certification or audit.
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
 | `tls-measurements.csv` | `tls` | One row per handshake. |
 | `readiness.svg` | `tls` | Bar chart: share of reachable endpoints with hybrid key exchange, per category. |
+| `ssh-report.md` | `ssh` | Endpoint table, unreachable endpoints, the key exchange, host key and cipher algorithms each server offers with their classification, findings, remediation. Localized. |
+| `ssh.json` | `ssh` | Every endpoint with the lists it offered, classified, and findings. |
+| `ssh-endpoints.csv` | `ssh` | One row per endpoint; algorithm lists joined with `;`. |
+| `ssh.cdx.json` | `ssh` | CycloneDX CBOM (`--format cbom`): one `protocol` component of type `ssh` per reachable endpoint, referencing the algorithm components the server offers. |
 
 Evidence is always redacted when a line holds a secret: the report keeps the
 variable name (`API_KEY = [REDACTED]`) and drops the value. Markdown cells are
@@ -662,8 +730,8 @@ titles and remediations in JSON are always in English.
 |---|---|
 | `0` | Success. No finding at or above `--fail-on` (in production code, for `scan`), or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level (in production code, for `scan`, unless `--fail-on-all-contexts`). |
-| `2` | Execution failure: missing or unreadable root, ignore file, host list, `--ca` or `cert` file (or one larger than 2 MB); reports could not be written; no TLS endpoint could be reached (the reports are still written); or no key or certificate in the files given to `cert`. |
-| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan` or `cert`, `sarif` or `cbom` with `tls`, `tls` or `cert` without a target, a directory given to `cert`, or `-` given twice. |
+| `2` | Execution failure: missing or unreadable root, ignore file, host list, `--ca` or `cert` file (or one larger than 2 MB); reports could not be written; no TLS or SSH endpoint could be reached (the reports are still written); or no key or certificate in the files given to `cert`. |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan` or `cert`, `sarif` or `cbom` with `tls`, `sarif` or `svg` with `ssh`, `tls`, `ssh` or `cert` without a target, a directory given to `cert`, or `-` given twice. |
 
 A run that both fails to execute and meets `--fail-on` exits with `2`: an
 incomplete run must never look like a clean policy result. `--help` and
@@ -829,6 +897,7 @@ when no configuration file or baseline was used, and the top-level
 |---|---|
 | `findings.json` | [`schemas/findings.schema.json`](../schemas/findings.schema.json) |
 | `tls.json` | [`schemas/tls.schema.json`](../schemas/tls.schema.json) |
+| `ssh.json` | [`schemas/ssh.schema.json`](../schemas/ssh.schema.json) |
 | Baseline (`--write-baseline`) | [`schemas/baseline.schema.json`](../schemas/baseline.schema.json) |
 
 Use the schemas from the release that wrote the file. They allow unknown

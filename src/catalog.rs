@@ -96,6 +96,18 @@ pub mod refs {
         name: "NIST SP 800-52 Rev. 2 (TLS)",
         url: "https://csrc.nist.gov/pubs/sp/800/52/r2/final",
     };
+    pub const RFC_4253: Reference = Reference {
+        name: "RFC 4253 (SSH transport layer protocol)",
+        url: "https://www.rfc-editor.org/rfc/rfc4253.html",
+    };
+    pub const RFC_9941: Reference = Reference {
+        name: "RFC 9941 (SSH key exchange sntrup761x25519-sha512)",
+        url: "https://www.rfc-editor.org/rfc/rfc9941.html",
+    };
+    pub const RFC_10042: Reference = Reference {
+        name: "RFC 10042 (SSH hybrid key exchange with ML-KEM)",
+        url: "https://www.rfc-editor.org/rfc/rfc10042.html",
+    };
     pub const SP_800_232: Reference = Reference {
         name: "NIST SP 800-232 (Ascon)",
         url: "https://csrc.nist.gov/pubs/sp/800/232/final",
@@ -857,6 +869,82 @@ pub static RULES: &[RuleMeta] = &[
         replacement: None,
         deadline: None,
     },
+    // ---------------------------------------------------------------- ssh probe
+    RuleMeta {
+        id: "ssh-no-hybrid-kex",
+        category: Category::QuantumVulnerable,
+        severity: Severity::High,
+        cwe: Some("CWE-327"),
+        title: Text {
+            en: "SSH server offers no hybrid post-quantum key exchange",
+            pt: "Servidor SSH não oferece troca de chaves híbrida pós-quântica",
+        },
+        remediation: Text {
+            en: "The server's key exchange list holds only classic methods (curve25519-sha256, ecdh-sha2-*, diffie-hellman-*), so SSH sessions recorded today are exposed to harvest-now-decrypt-later. Enable a hybrid method and list it first: mlkem768x25519-sha256 (RFC 10042; ML-KEM-768 from FIPS 203 with X25519) or sntrup761x25519-sha512 (RFC 9941; also announced as sntrup761x25519-sha512@openssh.com by earlier implementations). In OpenSSH, upgrade to a release that offers one and keep a classic method after it as fallback for older clients. The probe reads what the server offers, not what a given client negotiates. This is a readiness gap, not an exploitable vulnerability today.",
+            pt: "A lista de troca de chaves do servidor tem só métodos clássicos (curve25519-sha256, ecdh-sha2-*, diffie-hellman-*), então sessões SSH gravadas hoje ficam expostas a coletar agora, decifrar depois. Habilite um método híbrido e coloque-o primeiro: mlkem768x25519-sha256 (RFC 10042; ML-KEM-768 do FIPS 203 com X25519) ou sntrup761x25519-sha512 (RFC 9941; implementações anteriores o anunciam também como sntrup761x25519-sha512@openssh.com). No OpenSSH, atualize para uma versão que ofereça um deles e mantenha um método clássico depois dele como alternativa para clientes antigos. A sonda lê o que o servidor oferece, não o que um cliente específico negocia. É uma lacuna de prontidão, não uma vulnerabilidade explorável hoje.",
+        },
+        references: &[RFC_10042, RFC_9941, RFC_4253, IR_8547, FIPS_203],
+        family: "pqc.key-establishment",
+        confidence: Confidence::High,
+        detection: Detection::Network,
+        primitive: Some(Primitive::KeyEstablishment),
+        algorithm: None,
+        quantum: Some(QuantumStatus::Vulnerable),
+        classical: None,
+        replacement: Some(Text {
+            en: "mlkem768x25519-sha256 (RFC 10042) or sntrup761x25519-sha512 (RFC 9941) in SSH",
+            pt: "mlkem768x25519-sha256 (RFC 10042) ou sntrup761x25519-sha512 (RFC 9941) no SSH",
+        }),
+        deadline: Some(IR_8547_DATES),
+    },
+    RuleMeta {
+        id: "ssh-hybrid-kex",
+        category: Category::PqcSignal,
+        severity: Severity::Info,
+        cwe: None,
+        title: Text {
+            en: "SSH server offers a hybrid post-quantum key exchange",
+            pt: "Servidor SSH oferece troca de chaves híbrida pós-quântica",
+        },
+        remediation: Text {
+            en: "Informational: the server's key exchange list holds a hybrid method (mlkem768x25519-sha256 or sntrup761x25519-sha512). Whether a session uses it depends on the client, which must offer the same method; check that the hybrid method is listed before the classic ones. Host keys are still classic signatures; there is no standard post-quantum SSH host key algorithm yet.",
+            pt: "Informativo: a lista de troca de chaves do servidor tem um método híbrido (mlkem768x25519-sha256 ou sntrup761x25519-sha512). Se uma sessão o usa depende do cliente, que precisa oferecer o mesmo método; confira se o método híbrido vem antes dos clássicos. As chaves de host ainda são assinaturas clássicas; ainda não há algoritmo de chave de host SSH pós-quântico padronizado.",
+        },
+        references: &[RFC_10042, RFC_9941, FIPS_203, IR_8547],
+        family: "pqc.adoption",
+        confidence: Confidence::High,
+        detection: Detection::Network,
+        primitive: Some(Primitive::KeyEstablishment),
+        algorithm: None,
+        quantum: Some(QuantumStatus::Hybrid),
+        classical: Some(ClassicalStatus::Acceptable),
+        replacement: None,
+        deadline: None,
+    },
+    RuleMeta {
+        id: "ssh-unreachable",
+        category: Category::TlsEndpoint,
+        severity: Severity::Info,
+        cwe: None,
+        title: Text {
+            en: "SSH endpoint unreachable or no key exchange list received",
+            pt: "Endpoint SSH inacessível ou lista de troca de chaves não recebida",
+        },
+        remediation: Text {
+            en: "Check the host name, port and firewall, and that the port speaks SSH. The recorded error has the detail: no identification string, an unsupported protocol version, a timeout or a malformed first packet.",
+            pt: "Confira o nome do host, a porta e o firewall, e se a porta fala SSH. O erro registrado tem o detalhe: sem string de identificação, versão de protocolo não suportada, tempo esgotado ou primeiro pacote malformado.",
+        },
+        references: &[RFC_4253],
+        family: "transport.reachability",
+        confidence: Confidence::High,
+        detection: Detection::Network,
+        primitive: None,
+        algorithm: None,
+        quantum: None,
+        classical: None,
+        replacement: None,
+        deadline: None,
+    },
 ];
 
 /// Look up a rule by id.
@@ -1048,7 +1136,8 @@ mod tests {
                 "rsa",
                 "ecdh-dh",
                 "pqc-blocked-by-config",
-                "tls-no-hybrid-kex"
+                "tls-no-hybrid-kex",
+                "ssh-no-hybrid-kex"
             ]
         );
     }
@@ -1059,7 +1148,11 @@ mod tests {
             match r.detection {
                 // A measured handshake is the only high-confidence rule.
                 Detection::Network => {
-                    assert!(r.id.starts_with("tls-"), "{}", r.id);
+                    assert!(
+                        r.id.starts_with("tls-") || r.id.starts_with("ssh-"),
+                        "{}",
+                        r.id
+                    );
                     assert_eq!(r.confidence, Confidence::High, "{}", r.id);
                 }
                 // Text patterns are medium (specific) or low (heuristic).
@@ -1127,10 +1220,16 @@ mod tests {
     }
 
     #[test]
-    fn references_point_to_nist_csrc() {
+    fn references_point_to_nist_csrc_or_the_rfc_editor() {
         for r in RULES {
             for reference in r.references {
-                assert!(reference.url.starts_with("https://csrc.nist.gov/"));
+                assert!(
+                    reference.url.starts_with("https://csrc.nist.gov/")
+                        || reference.url.starts_with("https://www.rfc-editor.org/rfc/"),
+                    "{}: {}",
+                    r.id,
+                    reference.url
+                );
             }
         }
     }

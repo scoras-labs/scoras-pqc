@@ -26,6 +26,9 @@ const LIVE_RULES: &[&str] = &[
     "tls-hybrid-kex",
     "tls-certificate-expiring",
     "tls-unreachable",
+    "ssh-no-hybrid-kex",
+    "ssh-hybrid-kex",
+    "ssh-unreachable",
 ];
 
 fn static_rules() -> Vec<&'static str> {
