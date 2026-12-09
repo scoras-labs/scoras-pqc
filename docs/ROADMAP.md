@@ -22,7 +22,9 @@ what it is not. Dates are not promised; order is.
 - **SARIF 2.1.0** output for GitHub code scanning, validated against the schema.
 - **CBOM** (CycloneDX) cryptography bill of materials, validated against the
   schema; `docs/CBOM.md` describes the mapping first.
-- `scoras-pqc report --in DIR` to merge `scan` and `tls` results.
+- `scoras-pqc report --in DIR` to merge `scan`, `tls` and `cert` results into
+  one CBOM with a protocol, certificate and algorithm graph (done; an optional
+  `--bom FILE` to add findings to an existing BOM is still open).
 - Distribution: GitHub Action, Homebrew tap, Scoop and winget manifests,
   container image, `cargo-binstall` metadata, crates.io.
 - Brazil section (LGPD, Resolução CMN 4.893/5.274) as a secondary report

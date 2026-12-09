@@ -93,6 +93,9 @@ scoras-pqc tls example.com example.org:8443 --out report
 # Describe certificate and key files: algorithm, size, signature, issuer, validity
 scoras-pqc cert server.crt jwks.json
 
+# Merge the JSON of earlier scan, tls and cert runs into one CBOM (read-only, offline)
+scoras-pqc report --in results --out report
+
 # Gate a CI pipeline: exit 1 when a high-priority finding exists
 scoras-pqc scan --root . --fail-on high
 

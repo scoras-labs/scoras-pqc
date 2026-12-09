@@ -8,6 +8,18 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Added
+
+- `scoras-pqc report --in DIR` merges the JSON that `scan`, `tls` and `cert`
+  wrote into one directory into a single CycloneDX CBOM (1.6 or 1.7,
+  `consolidated.cdx.json`), a Markdown report and a JSON report
+  (`consolidated.json`, with a new schema, `schemas/report.schema.json`).
+  The CBOM adds a `dependencies` graph that links each reachable TLS endpoint's
+  protocol to its certificate and key exchange group, and each certificate to
+  the algorithm of its key and of its signature (`signatureAlgorithmRef`).
+  `report` only reads the files the earlier runs wrote, opens no connection and
+  gives the same bytes for the same directory. `schema_version` stays 1.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

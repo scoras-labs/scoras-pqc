@@ -6,6 +6,8 @@ Complete reference for the `scoras-pqc` command line. For installation see
 - [Commands](#commands)
 - [`scan`: inventory a source tree](#scan-inventory-a-source-tree)
 - [`tls`: probe TLS endpoints](#tls-probe-tls-endpoints)
+- [`cert`: describe certificate and key files](#cert-describe-certificate-and-key-files)
+- [`report`: merge earlier results](#report-merge-earlier-results)
 - [`version`](#version)
 - [Output files](#output-files)
 - [Ignoring findings (.pqcignore)](#ignoring-findings-pqcignore)
@@ -27,6 +29,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 | `scoras-pqc scan` | Inventories a directory for quantum-vulnerable and weak cryptography, secrets and risky TLS/SSH configuration | Never | Only the report directory |
 | `scoras-pqc tls` | Performs browser-like TLS handshakes and reports whether each endpoint negotiates hybrid post-quantum key exchange | Handshake only, to the hosts given | Only the report directory |
 | `scoras-pqc cert` | Describes certificate and key files: algorithm, key size or curve, signature, subject, issuer and validity | Never | Only the report directory |
+| `scoras-pqc report` | Merges the JSON that `scan`, `tls` and `cert` wrote into one directory into a single CBOM, Markdown and JSON report | Never | Only the report directory |
 | `scoras-pqc version` | Prints version, TLS backend and offered groups | Never | Nothing |
 
 `scoras-pqc help <command>` or `scoras-pqc <command> --help` prints the built-in
@@ -273,6 +276,51 @@ scoras-pqc cert jwks.json --fail-on medium         # fail on a classical signing
 base64 -d secret.b64 | scoras-pqc cert -           # standard input
 ```
 
+## `report`: merge earlier results
+
+`report` joins what earlier runs of `scan`, `tls` and `cert` found into one
+CBOM, so a certificate is tied to its key and signature algorithm and to the
+protocol that serves it. It only reads files that those runs wrote: it scans
+nothing, probes nothing and opens no connection.
+
+```sh
+scoras-pqc scan --root . --out results --format json
+scoras-pqc tls example.com --out results --format json
+scoras-pqc cert server.crt --out results/cert --format json
+cp results/cert/findings.json results/cert.json    # one directory, distinct names
+scoras-pqc report --in results --out report --format cbom,md,json
+```
+
+| Option | Meaning |
+|---|---|
+| `--in DIR` | Directory with the JSON files (required). Never modified. |
+| `--out DIR` | Where the reports are written [default: `report`]. |
+| `--format LIST` | `cbom`, `md`, `json` [default: `cbom,md,json`]. |
+| `--cbom-spec VERSION` | CycloneDX `1.6` (default) or `1.7`. |
+| `--lang LANG` | `en` or `pt` for the Markdown report. |
+| `-q`, `--quiet` | Print only errors. |
+
+- The files are the `.json` files directly inside `DIR`, read in name order.
+  `scan` and `cert` write the same layout (`findings.json`), so give each run
+  its own file name. A `.json` file that is not a Scoras PQC scan or TLS
+  report (a CBOM, a baseline, a previous `consolidated.json`) is skipped and
+  listed in the report; a file that is not valid JSON, or has another
+  `schema_version`, stops the command with exit code `2`, naming the file.
+- Two scan files with the same `root` describe the same tree: the later one
+  (by `generated_at`) counts. For an endpoint measured in several `tls` files,
+  the latest measurement counts. Paths stay relative to the root of the run
+  that found them.
+- The reports are a function of the files: the time they carry is the latest
+  `generated_at` among the inputs, so the same directory gives the same bytes.
+- Files written: `consolidated.cdx.json`, `consolidated.md`,
+  `consolidated.json` ([schema](../schemas/report.schema.json)). Field mapping
+  for the CBOM, including the `dependencies` graph, is in
+  [CBOM.md](CBOM.md#consolidated-cbom-report).
+- `report` exits `0` on success, `2` when the directory is unreadable, empty
+  of inputs or holds an invalid file, and `3` for a format other than `cbom`,
+  `md` or `json`. It has no `--fail-on`: it reports what the runs found and
+  does not judge it.
+
 ## `version`
 
 ```text
@@ -297,6 +345,9 @@ Pattern-based detection with false positives; not a certification or audit.
 | `tls-report.md` | `tls` | Readiness by category, endpoint table, unreachable endpoints, findings, remediation. Localized. |
 | `tls.json` | `tls` | Offered groups, summaries per category and endpoint, every measurement, findings. |
 | `tls-measurements.csv` | `tls` | One row per handshake. |
+| `consolidated.cdx.json` | `report` | One CycloneDX CBOM of every `scan`, `tls` and `cert` input, with `dependencies` linking protocol, certificate, key and signature algorithm. |
+| `consolidated.md` | `report` | Inputs, summary, endpoints, inventory and findings of the merged set. Localized. |
+| `consolidated.json` | `report` | The merged findings and endpoints, the inputs read and the files skipped. |
 | `readiness.svg` | `tls` | Bar chart: share of reachable endpoints with hybrid key exchange, per category. |
 
 Evidence is always redacted when a line holds a secret: the report keeps the
@@ -662,8 +713,8 @@ titles and remediations in JSON are always in English.
 |---|---|
 | `0` | Success. No finding at or above `--fail-on` (in production code, for `scan`), or `--fail-on` not given. |
 | `1` | At least one finding at or above the `--fail-on` level (in production code, for `scan`, unless `--fail-on-all-contexts`). |
-| `2` | Execution failure: missing or unreadable root, ignore file, host list, `--ca` or `cert` file (or one larger than 2 MB); reports could not be written; no TLS endpoint could be reached (the reports are still written); or no key or certificate in the files given to `cert`. |
-| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan` or `cert`, `sarif` or `cbom` with `tls`, `tls` or `cert` without a target, a directory given to `cert`, or `-` given twice. |
+| `2` | Execution failure: missing or unreadable root, ignore file, host list, `--ca` or `cert` file (or one larger than 2 MB); reports could not be written; no TLS endpoint could be reached (the reports are still written); no key or certificate in the files given to `cert`; or, for `report`, a directory that is missing, has no `scan`, `tls` or `cert` JSON, or holds an invalid one. |
+| `3` | Invalid arguments: unknown flag, subcommand or value, a malformed target, `svg` with `scan` or `cert`, `sarif` or `cbom` with `tls`, `csv`, `sarif` or `svg` with `report`, `tls` or `cert` without a target, a directory given to `cert`, or `-` given twice. |
 
 A run that both fails to execute and meets `--fail-on` exits with `2`: an
 incomplete run must never look like a clean policy result. `--help` and

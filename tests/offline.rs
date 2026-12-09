@@ -72,6 +72,7 @@ fn scan_path_modules_reference_no_network_api() {
         "i18n.rs",
         "clock.rs",
         "cert.rs",
+        "report.rs",
     ] {
         files.push(src.join(name));
     }
@@ -236,6 +237,35 @@ fn scan_opens_no_network_socket() {
     assert!(
         calls.is_empty(),
         "cert made network calls:\n{}",
+        calls.join("\n")
+    );
+
+    // And neither does report, which reads the files the runs above wrote.
+    let report_in = dir.join("report-in");
+    std::fs::create_dir_all(&report_in).expect("create report input");
+    std::fs::copy(out.join("findings.json"), report_in.join("scan.json")).expect("copy scan");
+    std::fs::copy(
+        dir.join("cert-out").join("findings.json"),
+        report_in.join("cert.json"),
+    )
+    .expect("copy cert");
+    let report_log = dir.join("report.trace");
+    let status = Command::new("strace")
+        .args(["-f", "-qq", "-e", "trace=%network", "-o"])
+        .arg(&report_log)
+        .arg(BIN)
+        .arg("report")
+        .arg("--in")
+        .arg(&report_in)
+        .args(["-q", "--format", "cbom,md,json", "--out"])
+        .arg(dir.join("report-out"))
+        .status()
+        .expect("run strace");
+    assert!(status.success(), "report under strace failed: {status}");
+    let calls = inet_calls(&report_log);
+    assert!(
+        calls.is_empty(),
+        "report made network calls:\n{}",
         calls.join("\n")
     );
     let _ = std::fs::remove_dir_all(&dir);

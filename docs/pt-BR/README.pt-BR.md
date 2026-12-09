@@ -93,6 +93,9 @@ scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
 # Descrever arquivos de certificado e de chave: algoritmo, tamanho, assinatura, emissor, validade
 scoras-pqc cert server.crt jwks.json --lang pt
 
+# Reunir o JSON de execuções anteriores de scan, tls e cert num só CBOM (só leitura, offline)
+scoras-pqc report --in resultados --out relatorio --lang pt
+
 # Barrar um pipeline de CI: código de saída 1 se houver achado de prioridade alta
 scoras-pqc scan --root . --fail-on high
 

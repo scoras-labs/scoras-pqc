@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use cli::{CertArgs, Cli, Command, FailOn, ScanArgs, TlsArgs};
+use cli::{CertArgs, Cli, Command, FailOn, ReportArgs, ScanArgs, TlsArgs};
 use scoras_pqc::baseline::Baseline;
 use scoras_pqc::i18n::{Lang, Messages, fill, messages};
 use scoras_pqc::ignore::{self, IgnoreSet};
@@ -77,6 +77,7 @@ fn main() -> ExitCode {
         Command::Scan(args) => run_scan(&args),
         Command::Tls(args) => run_tls(&args),
         Command::Cert(args) => run_cert(&args),
+        Command::Report(args) => run_report(&args),
     }
 }
 
@@ -728,6 +729,59 @@ fn run_cert(args: &CertArgs) -> ExitCode {
     // The files were named one by one: every finding counts, whatever the
     // context of its path.
     exit_for(&result.findings, args.fail_on, true, m)
+}
+
+/// `report`: merge the JSON files of earlier runs. Reads only the files in
+/// the directory; scans nothing and opens no connection.
+fn run_report(args: &ReportArgs) -> ExitCode {
+    if let Some(f) = args
+        .format
+        .iter()
+        .find(|f| !matches!(f, Format::Cbom | Format::Md | Format::Json))
+    {
+        return usage(format!(
+            "the {} format is not available for `report`; use cbom, md or json",
+            f.as_str()
+        ));
+    }
+    let lang = Lang::resolve(args.lang);
+    let m = messages(lang);
+    let merged = match scoras_pqc::report::load(&args.input) {
+        Ok(r) => r,
+        Err(e) => return fail(e),
+    };
+    let written = match output::write_report(
+        &merged,
+        &args.format,
+        &args.out,
+        lang,
+        args.cbom_spec.unwrap_or_default(),
+    ) {
+        Ok(w) => w,
+        Err(e) => {
+            return fail(format!(
+                "cannot write reports to {}: {e}",
+                args.out.display()
+            ));
+        }
+    };
+    if !args.quiet {
+        out!("{TOOL_NAME} {VERSION} · report");
+        out!(
+            "{}",
+            fill(
+                m.console_report,
+                &[
+                    ("inputs", &merged.inputs.len()),
+                    ("skipped", &merged.skipped.len()),
+                    ("findings", &merged.findings.len()),
+                    ("endpoints", &merged.endpoints.len()),
+                ]
+            )
+        );
+        print_written(&written, m);
+    }
+    ExitCode::SUCCESS
 }
 
 /// One key or certificate on the terminal: what it is, never what it holds.

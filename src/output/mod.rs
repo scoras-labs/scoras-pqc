@@ -85,6 +85,9 @@ pub mod files {
     pub const TLS_JSON: &str = "tls.json";
     pub const TLS_CSV: &str = "tls-measurements.csv";
     pub const TLS_SVG: &str = "readiness.svg";
+    pub const REPORT_MD: &str = "consolidated.md";
+    pub const REPORT_JSON: &str = "consolidated.json";
+    pub const REPORT_CBOM: &str = "consolidated.cdx.json";
 }
 
 /// Version of the JSON layout. Bumped only on breaking changes.
@@ -300,6 +303,33 @@ pub fn write_tls(
             )?,
             Format::Svg => write(out, files::TLS_SVG, &svg::readiness(r, lang), &mut written)?,
             Format::Sarif | Format::Cbom => {}
+        }
+    }
+    Ok(written)
+}
+
+/// Write the consolidated report in the requested formats (md, json, cbom).
+/// Returns the files written.
+pub fn write_report(
+    m: &crate::report::Merged,
+    formats: &[Format],
+    out: &Path,
+    lang: Lang,
+    spec: CbomSpec,
+) -> std::io::Result<Vec<PathBuf>> {
+    std::fs::create_dir_all(out)?;
+    let mut written = Vec::new();
+    for f in dedup(formats) {
+        match f {
+            Format::Md => write(out, files::REPORT_MD, &md::report(m, lang), &mut written)?,
+            Format::Json => write(out, files::REPORT_JSON, &json::report(m), &mut written)?,
+            Format::Cbom => write(
+                out,
+                files::REPORT_CBOM,
+                &cbom::report(m, spec),
+                &mut written,
+            )?,
+            Format::Csv | Format::Sarif | Format::Svg => {}
         }
     }
     Ok(written)

@@ -214,6 +214,15 @@ pub struct Messages {
     pub certcmd_nothing: &'static str,
     /// `{files}`, `{items}`, `{findings}`, `{secs}`.
     pub console_cert: &'static str,
+    pub report_title: &'static str,
+    pub report_inputs: &'static str,
+    pub report_file: &'static str,
+    pub report_kind: &'static str,
+    pub report_skipped: &'static str,
+    pub report_reason: &'static str,
+    pub report_note: &'static str,
+    /// `{inputs}`, `{skipped}`, `{findings}`, `{endpoints}`.
+    pub console_report: &'static str,
     pub disclaimer_short: &'static str,
 }
 
@@ -435,6 +444,14 @@ static EN: Messages = Messages {
     certcmd_unclassified: "algorithm not classified",
     certcmd_nothing: "no key or certificate found",
     console_cert: "{files} file(s) read, {items} key(s) and certificate(s), {findings} finding(s) in {secs}s",
+    report_title: "Scoras PQC consolidated report",
+    report_inputs: "Inputs",
+    report_file: "File",
+    report_kind: "Kind",
+    report_skipped: "Skipped",
+    report_reason: "Reason",
+    report_note: "Merged from the JSON files that earlier runs of `scan`, `tls` and `cert` wrote. Nothing was scanned or probed for this report; each finding is as its run reported it, and the generation time is the latest of the inputs.",
+    console_report: "{inputs} input file(s), {skipped} skipped, {findings} finding(s), {endpoints} endpoint(s)",
     disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
 };
 
@@ -588,6 +605,14 @@ static PT: Messages = Messages {
     certcmd_unclassified: "algoritmo não classificado",
     certcmd_nothing: "nenhuma chave ou certificado encontrado",
     console_cert: "{files} arquivo(s) lido(s), {items} chave(s) e certificado(s), {findings} achado(s) em {secs}s",
+    report_title: "Relatório consolidado do Scoras PQC",
+    report_inputs: "Entradas",
+    report_file: "Arquivo",
+    report_kind: "Tipo",
+    report_skipped: "Ignorados",
+    report_reason: "Motivo",
+    report_note: "Reunido a partir dos arquivos JSON que execuções anteriores de `scan`, `tls` e `cert` gravaram. Nada foi varrido nem sondado para este relatório; cada achado está como a sua execução o relatou, e a data de geração é a mais recente das entradas.",
+    console_report: "{inputs} arquivo(s) de entrada, {skipped} ignorado(s), {findings} achado(s), {endpoints} endpoint(s)",
     disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",
 };
 
@@ -622,6 +647,7 @@ mod tests {
             (EN.certcmd_past_deprecated, PT.certcmd_past_deprecated),
             (EN.certcmd_past_disallowed, PT.certcmd_past_disallowed),
             (EN.console_cert, PT.console_cert),
+            (EN.console_report, PT.console_report),
         ] {
             assert_eq!(names(en), names(pt), "{en}");
         }
