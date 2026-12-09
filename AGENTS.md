@@ -14,8 +14,12 @@ scanner by Scoras Digital. Primary language: **Rust**.
    Use only audited libraries (rustls, aws-lc-rs, RustCrypto). This tool analyzes
    and advises; it does not implement crypto.
 2. **`scan` is read-only.** Never modify, move, or delete files in the target.
-3. **`scan` is offline.** No network access. Only `tls` opens a connection, and
-   only to the hosts given, handshake only, sending no data. **Zero telemetry:**
+3. **`scan` is offline.** No network access. Only `tls` and `ssh` open a connection,
+   and only to the hosts given on the command line (never read from a file), with
+   a size limit and a timeout. `tls` does the handshake only and sends no data.
+   `ssh` sends only its identification line and reads the server's banner and
+   `SSH_MSG_KEXINIT`; it never authenticates or completes a key exchange.
+   **Zero telemetry:**
    no command reports usage, checks for updates or contacts any other server.
    `tests/offline.rs` and the `offline` CI job enforce this; keep them green.
 4. **No external runtime dependency.** Nothing that requires Python or OpenSSL
