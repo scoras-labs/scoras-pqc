@@ -182,6 +182,91 @@ fn inventory_section(s: &mut String, findings: &[Finding], m: &Messages) {
     }
 }
 
+/// One row per `--policy` profile, then one statement per algorithm that a
+/// profile deprecates or disallows. Never claims conformance.
+fn policy_section(s: &mut String, r: &ScanReport<'_>, m: &Messages, lang: Lang) {
+    if r.policy.is_empty() {
+        return;
+    }
+    let _ = writeln!(
+        s,
+        "
+## {}
+
+{}
+",
+        m.policy_heading, m.policy_note
+    );
+    let _ = writeln!(
+        s,
+        "| {} | {} | {} | {} | {} | {} | {} |
+|---|---|---:|---:|---:|---:|---:|",
+        m.policy_profile,
+        m.policy_as_of,
+        m.policy_evaluated,
+        m.policy_allowed,
+        m.policy_deprecated,
+        m.policy_disallowed,
+        m.policy_not_evaluated
+    );
+    for p in r.policy {
+        let _ = writeln!(
+            s,
+            "| `{}` | {} | {} | {} | {} | {} | {} |",
+            p.profile, p.as_of, p.evaluated, p.allowed, p.deprecated, p.disallowed, p.not_evaluated
+        );
+    }
+    for p in r.policy {
+        let _ = writeln!(
+            s,
+            "
+### `{}`
+
+{}
+",
+            p.profile,
+            cell(&p.title)
+        );
+        let mut seen: Vec<(String, crate::policy::PolicyResult)> = Vec::new();
+        for f in r.findings {
+            let Some(alg) = f.asset.as_ref().and_then(|a| a.algorithm.as_deref()) else {
+                continue;
+            };
+            for x in f.policy.iter().filter(|x| x.profile == p.profile) {
+                if x.status != crate::policy::PolicyStatus::Allowed
+                    && !seen.iter().any(|(a, y)| a == alg && y == x)
+                {
+                    seen.push((alg.to_string(), x.clone()));
+                }
+            }
+        }
+        for (alg, x) in &seen {
+            let _ = writeln!(s, "- {}", crate::policy::statement(alg, x, &p.as_of, lang));
+        }
+        let _ = writeln!(
+            s,
+            "
+{}: {}",
+            m.policy_sources,
+            source_list(p)
+        );
+        let _ = writeln!(
+            s,
+            "
+{}",
+            cell(&p.note)
+        );
+    }
+}
+
+fn source_list(p: &crate::policy::ProfileSummary) -> String {
+    p.sources
+        .iter()
+        .map(|x| format!("[{}]({}) ({})", cell(&x.name), x.url, x.consulted))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 /// A findings table; outside production code it adds a context column.
 fn findings_table(
     s: &mut String,
@@ -396,6 +481,7 @@ pub fn scan(r: &ScanReport<'_>, lang: Lang) -> String {
     } else {
         let more_in = format!("`{}`, `{}`", files::SCAN_JSON, files::SCAN_CSV);
         inventory_section(&mut s, r.findings, m);
+        policy_section(&mut s, r, m, lang);
         let (inside, outside): (Vec<&Finding>, Vec<&Finding>) =
             r.findings.iter().partition(|f| f.in_production());
         if !inside.is_empty() {

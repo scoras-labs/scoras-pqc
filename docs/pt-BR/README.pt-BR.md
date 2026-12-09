@@ -20,6 +20,7 @@ Alinhado ao NIST FIPS 203, 204, 205 e IR 8547.
 [Uso](../USAGE.md) ·
 [Regras](REGRAS.md) ·
 [Algoritmos](ALGORITMOS.md) ·
+[Perfis de política](POLITICAS.md) ·
 [NIST](../NIST.md) ·
 [Agentes de IA](../AI-AGENTS.md) ·
 [LGPD, CMN e ICP-Brasil](BRASIL-LGPD.md)

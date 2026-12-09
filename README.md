@@ -344,6 +344,7 @@ repository, files that
 | [RULES](docs/RULES.md) | All 30 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [ACCURACY](docs/ACCURACY.md) | Precision and recall on the labelled corpus, by rule and language, and every line the scanner gets wrong there |
+| [POLICY](docs/POLICY.md) | Policy profiles (`--policy`): transition dates per framework, with the official source and the day it was read |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |

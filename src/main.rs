@@ -20,6 +20,7 @@ use scoras_pqc::ignore::{self, IgnoreSet};
 use scoras_pqc::keys::Form;
 use scoras_pqc::model::{Context, Finding, Severity};
 use scoras_pqc::output::{self, Format, ScanReport, SshReport, TlsReport};
+use scoras_pqc::policy;
 use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::scan::{self, ScanOptions};
 use scoras_pqc::ssh;
@@ -240,6 +241,11 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         }
     }
 
+    let policy_summary = policy::apply(
+        &mut result.findings,
+        &args.policy,
+        &args.policy_date.clone().unwrap_or_else(policy::today),
+    );
     let root = args.root.display().to_string();
     let path_in_repository = scoras_pqc::scan::walk::path_in_repository(&args.root);
     let report = ScanReport {
@@ -260,6 +266,7 @@ fn run_scan(args: &ScanArgs) -> ExitCode {
         suppressions: &result.suppressions,
         baseline: applied,
         duration_secs: result.duration.as_secs_f64(),
+        policy: &policy_summary,
         findings: &result.findings,
     };
     let written = match output::write_scan(&report, &format, &out_dir, lang) {
@@ -757,7 +764,7 @@ fn run_cert(args: &CertArgs) -> ExitCode {
     }
     let lang = Lang::resolve(args.lang);
     let m = messages(lang);
-    let result = match cert::inspect(&args.files, &mut std::io::stdin().lock()) {
+    let mut result = match cert::inspect(&args.files, &mut std::io::stdin().lock()) {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
@@ -773,6 +780,12 @@ fn run_cert(args: &CertArgs) -> ExitCode {
             err!("scoras-pqc: {file}: {}", m.certcmd_nothing);
         }
     }
+
+    let policy_summary = policy::apply(
+        &mut result.findings,
+        &args.policy,
+        &args.policy_date.clone().unwrap_or_else(policy::today),
+    );
 
     // Report paths are the files as given; SARIF prefixes them with the
     // current directory's place in its repository when they are relative.
@@ -811,6 +824,7 @@ fn run_cert(args: &CertArgs) -> ExitCode {
         suppressions: &[],
         baseline: None,
         duration_secs: result.duration.as_secs_f64(),
+        policy: &policy_summary,
         findings: &result.findings,
     };
     let written = match output::write_scan(&report, &args.format, &args.out, lang) {
