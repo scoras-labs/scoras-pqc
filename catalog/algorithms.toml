@@ -12,6 +12,17 @@
 #   name         canonical name, as printed in reports
 #   primitive    key-establishment, signature, cipher, cipher-mode, hash or
 #                protocol (the ids of `asset.primitive`)
+#   registry     families of the CycloneDX cryptography registry
+#                (cryptography-defs.json) that name this algorithm; one
+#                family is also emitted as `algorithmFamily` in the CBOM
+#   unregistered { en, pt }: why the registry has no family for it. Exactly one
+#                of `registry` and `unregistered` is set (tests/registry.rs
+#                checks the families against the registry)
+#   oid          object identifier of the algorithm, when one identifier
+#                covers every parameter; omitted otherwise (a mode-specific
+#                identifier, such as AES-CBC versus AES-GCM, is not guessed)
+#   parameter_oids  parameter (as in `variants`) to the object identifier
+#                that fixes it, such as ML-KEM-768
 #   aliases      other spellings that mean this algorithm
 #   variants     spellings that also fix a parameter: { alias, parameter }
 #   quantum      vulnerable, weakened, safe or hybrid; omitted when it does
@@ -167,6 +178,8 @@ source = "NIST IR 8547"
 [[algorithm]]
 name = "RSA"
 primitive = "key-establishment"
+registry = ["RSAES-PKCS1", "RSAES-OAEP"]
+oid = "1.2.840.113549.1.1.1"
 aliases = ["rsaEncryption", "RSAES-OAEP", "RSAES-PKCS1-v1_5", "PKCS1_OAEP", "PKCS1_v1_5", "RSACryptoServiceProvider", "RsaPrivateKey", "RsaPublicKey", "genrsa"]
 variants = [
   { alias = "RSA-OAEP", parameter = "OAEP with SHA-1" },
@@ -182,6 +195,8 @@ note = { en = "Classical strength depends on the key size; NIST requires at leas
 [[algorithm]]
 name = "ECDH"
 primitive = "key-establishment"
+registry = ["ECDH"]
+oid = "1.3.132.1.12"
 aliases = ["ECDHE", "ECDiffieHellman", "ECDiffieHellmanCng", "createECDH", "ECDH_compute_key"]
 variants = [
   { alias = "ECDH-ES", parameter = "ephemeral-static" },
@@ -204,6 +219,8 @@ sources = ["ir8547", "fips203", "rfc10024", "rfc7518"]
 [[algorithm]]
 name = "X25519"
 primitive = "key-establishment"
+registry = ["ECDH"]
+oid = "1.3.101.110"
 aliases = ["Curve25519", "x25519_dalek", "X25519PrivateKey", "X25519PublicKey", "EVP_PKEY_X25519"]
 quantum = "vulnerable"
 classical = "acceptable"
@@ -214,6 +231,8 @@ sources = ["rfc7748", "rfc8037", "ir8547", "rfc10024"]
 [[algorithm]]
 name = "X448"
 primitive = "key-establishment"
+registry = ["ECDH"]
+oid = "1.3.101.111"
 aliases = ["Curve448", "EVP_PKEY_X448"]
 quantum = "vulnerable"
 classical = "acceptable"
@@ -224,6 +243,8 @@ sources = ["rfc7748", "rfc8037", "ir8547"]
 [[algorithm]]
 name = "DH"
 primitive = "key-establishment"
+registry = ["FFDH"]
+oid = "1.2.840.10046.2.1"
 aliases = ["DHE", "FFDH", "DiffieHellman", "createDiffieHellman", "createDiffieHellmanGroup", "EVP_PKEY_DH", "DH_generate_key", "DH_generate_parameters", "DH_generate_parameters_ex", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha1", "diffie-hellman-group-exchange-sha256"]
 variants = [
   { alias = "ffdhe2048", parameter = "ffdhe2048" },
@@ -241,6 +262,7 @@ note = { en = "Classical strength depends on the group size; NIST requires at le
 [[algorithm]]
 name = "X25519MLKEM768"
 primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 quantum = "hybrid"
 classical = "acceptable"
 sources = ["rfc10024", "fips203", "rfc7748"]
@@ -248,6 +270,7 @@ sources = ["rfc10024", "fips203", "rfc7748"]
 [[algorithm]]
 name = "SecP256r1MLKEM768"
 primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 quantum = "hybrid"
 classical = "acceptable"
 sources = ["rfc10024", "fips203"]
@@ -255,6 +278,7 @@ sources = ["rfc10024", "fips203"]
 [[algorithm]]
 name = "SecP384r1MLKEM1024"
 primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 quantum = "hybrid"
 classical = "acceptable"
 sources = ["rfc10024", "fips203"]
@@ -262,6 +286,7 @@ sources = ["rfc10024", "fips203"]
 [[algorithm]]
 name = "mlkem768x25519-sha256"
 primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 quantum = "hybrid"
 classical = "acceptable"
 sources = ["fips203", "rfc7748"]
@@ -270,6 +295,7 @@ note = { en = "SSH key exchange that combines ML-KEM-768 with X25519.", pt = "Tr
 [[algorithm]]
 name = "sntrup761x25519-sha512"
 primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 aliases = ["sntrup761x25519-sha512@openssh.com"]
 quantum = "hybrid"
 classical = "acceptable"
@@ -279,6 +305,8 @@ note = { en = "SSH key exchange that combines Streamlined NTRU Prime with X25519
 [[algorithm]]
 name = "ML-KEM"
 primitive = "key-establishment"
+registry = ["ML-KEM"]
+parameter_oids = { "ML-KEM-512" = "2.16.840.1.101.3.4.4.1", "ML-KEM-768" = "2.16.840.1.101.3.4.4.2", "ML-KEM-1024" = "2.16.840.1.101.3.4.4.3" }
 variants = [
   { alias = "ML-KEM-512", parameter = "ML-KEM-512" },
   { alias = "ML-KEM-768", parameter = "ML-KEM-768" },
@@ -291,6 +319,7 @@ sources = ["fips203"]
 [[algorithm]]
 name = "HQC"
 primitive = "key-establishment"
+unregistered = { en = "Not listed in cryptography-defs.json (CycloneDX 1.7.2); NIST selected it in 2025 and the standard is in development.", pt = "Não consta em cryptography-defs.json (CycloneDX 1.7.2); o NIST o selecionou em 2025 e o padrão está em elaboração." }
 variants = [
   { alias = "HQC-128", parameter = "HQC-128" },
   { alias = "HQC-192", parameter = "HQC-192" },
@@ -305,6 +334,8 @@ note = { en = "Selected by NIST in 2025 as a second post-quantum KEM, as a backu
 [[algorithm]]
 name = "RSA"
 primitive = "signature"
+registry = ["RSASSA-PKCS1", "RSASSA-PSS"]
+oid = "1.2.840.113549.1.1.1"
 aliases = ["ssh-rsa", "RSASSA-PKCS1-v1_5", "RSASSA-PSS"]
 variants = [
   { alias = "RS256", parameter = "PKCS #1 v1.5 with SHA-256" },
@@ -333,6 +364,8 @@ note = { en = "Classical strength depends on the key size; NIST requires at leas
 [[algorithm]]
 name = "ECDSA"
 primitive = "signature"
+registry = ["ECDSA"]
+oid = "1.2.840.10045.2.1"
 aliases = ["EC"]
 variants = [
   { alias = "ES256", parameter = "P-256 with SHA-256" },
@@ -369,6 +402,8 @@ sources = ["ir8547", "fips204", "fips186-5", "rfc7518"]
 [[algorithm]]
 name = "EdDSA"
 primitive = "signature"
+registry = ["EdDSA"]
+parameter_oids = { "Ed25519" = "1.3.101.112", "Ed448" = "1.3.101.113" }
 variants = [
   { alias = "Ed25519", parameter = "Ed25519" },
   { alias = "ssh-ed25519", parameter = "Ed25519" },
@@ -383,6 +418,8 @@ sources = ["rfc8032", "rfc8037", "fips186-5", "ir8547"]
 [[algorithm]]
 name = "DSA"
 primitive = "signature"
+registry = ["DSA"]
+oid = "1.2.840.10040.4.1"
 aliases = ["ssh-dss"]
 variants = [
   { alias = "SHA1withDSA", parameter = "SHA-1" },
@@ -398,6 +435,8 @@ note = { en = "FIPS 186-5 no longer approves DSA for signature generation; it re
 [[algorithm]]
 name = "ML-DSA"
 primitive = "signature"
+registry = ["ML-DSA"]
+parameter_oids = { "ML-DSA-44" = "2.16.840.1.101.3.4.3.17", "ML-DSA-65" = "2.16.840.1.101.3.4.3.18", "ML-DSA-87" = "2.16.840.1.101.3.4.3.19" }
 variants = [
   { alias = "ML-DSA-44", parameter = "ML-DSA-44" },
   { alias = "ML-DSA-65", parameter = "ML-DSA-65" },
@@ -410,6 +449,8 @@ sources = ["fips204"]
 [[algorithm]]
 name = "SLH-DSA"
 primitive = "signature"
+registry = ["SLH-DSA"]
+parameter_oids = { "SLH-DSA-SHA2-128s" = "2.16.840.1.101.3.4.3.20", "SLH-DSA-SHA2-128f" = "2.16.840.1.101.3.4.3.21", "SLH-DSA-SHA2-192s" = "2.16.840.1.101.3.4.3.22", "SLH-DSA-SHA2-192f" = "2.16.840.1.101.3.4.3.23", "SLH-DSA-SHA2-256s" = "2.16.840.1.101.3.4.3.24", "SLH-DSA-SHA2-256f" = "2.16.840.1.101.3.4.3.25", "SLH-DSA-SHAKE-128s" = "2.16.840.1.101.3.4.3.26", "SLH-DSA-SHAKE-128f" = "2.16.840.1.101.3.4.3.27", "SLH-DSA-SHAKE-192s" = "2.16.840.1.101.3.4.3.28", "SLH-DSA-SHAKE-192f" = "2.16.840.1.101.3.4.3.29", "SLH-DSA-SHAKE-256s" = "2.16.840.1.101.3.4.3.30", "SLH-DSA-SHAKE-256f" = "2.16.840.1.101.3.4.3.31" }
 variants = [
   { alias = "SLH-DSA-SHA2-128s", parameter = "SLH-DSA-SHA2-128s" },
   { alias = "SLH-DSA-SHA2-128f", parameter = "SLH-DSA-SHA2-128f" },
@@ -431,6 +472,7 @@ sources = ["fips205"]
 [[algorithm]]
 name = "FN-DSA"
 primitive = "signature"
+unregistered = { en = "Not listed in cryptography-defs.json (CycloneDX 1.7.2); the standard (FIPS 206) is in development.", pt = "Não consta em cryptography-defs.json (CycloneDX 1.7.2); o padrão (FIPS 206) está em elaboração." }
 aliases = ["Falcon"]
 variants = [
   { alias = "FN-DSA-512", parameter = "FN-DSA-512" },
@@ -447,6 +489,7 @@ note = { en = "Falcon, to be published by NIST as FN-DSA in FIPS 206; the standa
 [[algorithm]]
 name = "AES-128"
 primitive = "cipher"
+registry = ["AES"]
 variants = [
   { alias = "AES-128-GCM", parameter = "GCM" },
   { alias = "A128GCM", parameter = "GCM" },
@@ -464,6 +507,7 @@ note = { en = "Grover's algorithm lowers the cost of key search in theory, so th
 [[algorithm]]
 name = "AES-192"
 primitive = "cipher"
+registry = ["AES"]
 variants = [
   { alias = "AES-192-GCM", parameter = "GCM" },
   { alias = "A192GCM", parameter = "GCM" },
@@ -478,6 +522,7 @@ sources = ["fips197"]
 [[algorithm]]
 name = "AES-256"
 primitive = "cipher"
+registry = ["AES"]
 variants = [
   { alias = "AES-256-GCM", parameter = "GCM" },
   { alias = "A256GCM", parameter = "GCM" },
@@ -493,6 +538,8 @@ sources = ["fips197"]
 [[algorithm]]
 name = "ChaCha20-Poly1305"
 primitive = "cipher"
+registry = ["ChaCha20"]
+oid = "1.2.840.113549.1.9.16.3.18"
 quantum = "safe"
 classical = "acceptable"
 sources = ["rfc8439"]
@@ -500,6 +547,7 @@ sources = ["rfc8439"]
 [[algorithm]]
 name = "3DES"
 primitive = "cipher"
+registry = ["3DES"]
 aliases = ["TDEA", "TripleDES", "DESede", "DES-EDE3", "DES-EDE-CBC", "DES-EDE3-CBC"]
 quantum = "weakened"
 classical = "broken"
@@ -510,6 +558,7 @@ note = { en = "Disallowed for encryption after 2023 (SP 800-131A Rev. 2); the 64
 [[algorithm]]
 name = "DES"
 primitive = "cipher"
+registry = ["DES"]
 aliases = ["DES-CBC", "DES-ECB", "DES-CFB", "DES-OFB"]
 quantum = "weakened"
 classical = "broken"
@@ -520,6 +569,8 @@ note = { en = "FIPS 46-3 was withdrawn in 2005; a 56-bit key falls to exhaustive
 [[algorithm]]
 name = "RC4"
 primitive = "cipher"
+registry = ["RC4"]
+oid = "1.2.840.113549.3.4"
 aliases = ["ARC4", "ARCFOUR"]
 quantum = "weakened"
 classical = "broken"
@@ -530,6 +581,7 @@ note = { en = "Prohibited in every version of TLS (RFC 7465).", pt = "Proibido e
 [[algorithm]]
 name = "RC2"
 primitive = "cipher"
+registry = ["RC2"]
 aliases = ["RC2-CBC"]
 quantum = "weakened"
 classical = "deprecated"
@@ -540,6 +592,7 @@ note = { en = "Not among the block ciphers NIST approves (SP 800-131A Rev. 2); i
 [[algorithm]]
 name = "Blowfish"
 primitive = "cipher"
+registry = ["Blowfish"]
 aliases = ["BF-CBC"]
 quantum = "weakened"
 classical = "deprecated"
@@ -552,6 +605,7 @@ note = { en = "Not among the block ciphers NIST approves (SP 800-131A Rev. 2); i
 [[algorithm]]
 name = "ECB"
 primitive = "cipher-mode"
+unregistered = { en = "A mode of operation, not an algorithm; the registry names modes inside the patterns of block ciphers.", pt = "Um modo de operação, não um algoritmo; o registro nomeia os modos dentro dos padrões das cifras de bloco." }
 aliases = ["EcbMode"]
 classical = "broken"
 replacement = { en = "An AEAD: AES-256-GCM or ChaCha20-Poly1305", pt = "Um AEAD: AES-256-GCM ou ChaCha20-Poly1305" }
@@ -563,6 +617,8 @@ note = { en = "Identical plaintext blocks give identical ciphertext blocks, so p
 [[algorithm]]
 name = "MD4"
 primitive = "hash"
+registry = ["MD4"]
+oid = "1.2.840.113549.2.4"
 quantum = "weakened"
 classical = "broken"
 replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
@@ -571,6 +627,8 @@ sources = ["rfc6150"]
 [[algorithm]]
 name = "MD5"
 primitive = "hash"
+registry = ["MD5"]
+oid = "1.2.840.113549.2.5"
 quantum = "weakened"
 classical = "broken"
 replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
@@ -580,6 +638,8 @@ note = { en = "Not acceptable where collision resistance is required, such as di
 [[algorithm]]
 name = "SHA-1"
 primitive = "hash"
+registry = ["SHA-1"]
+oid = "1.3.14.3.2.26"
 quantum = "weakened"
 classical = "broken"
 replacement = { en = "SHA-256 or stronger (SHA-2, SHA-3); a password KDF for passwords", pt = "SHA-256 ou mais forte (SHA-2, SHA-3); um KDF de senha para senhas" }
@@ -589,6 +649,8 @@ note = { en = "Disallowed for digital signature generation; allowed only to veri
 [[algorithm]]
 name = "SHA-256"
 primitive = "hash"
+registry = ["SHA-2"]
+oid = "2.16.840.1.101.3.4.2.1"
 aliases = ["SHA2-256"]
 quantum = "weakened"
 classical = "acceptable"
@@ -598,6 +660,8 @@ note = { en = "Quantum search lowers the cost of finding collisions in theory, s
 [[algorithm]]
 name = "SHA-384"
 primitive = "hash"
+registry = ["SHA-2"]
+oid = "2.16.840.1.101.3.4.2.2"
 aliases = ["SHA2-384"]
 quantum = "safe"
 classical = "acceptable"
@@ -606,6 +670,8 @@ sources = ["fips180-4"]
 [[algorithm]]
 name = "SHA-512"
 primitive = "hash"
+registry = ["SHA-2"]
+oid = "2.16.840.1.101.3.4.2.3"
 aliases = ["SHA2-512"]
 quantum = "safe"
 classical = "acceptable"
@@ -614,6 +680,8 @@ sources = ["fips180-4"]
 [[algorithm]]
 name = "SHA3-256"
 primitive = "hash"
+registry = ["SHA-3"]
+oid = "2.16.840.1.101.3.4.2.8"
 quantum = "weakened"
 classical = "acceptable"
 sources = ["fips202"]
@@ -622,6 +690,8 @@ note = { en = "Same output length as SHA-256, so the same status: weakened in th
 [[algorithm]]
 name = "SHA3-384"
 primitive = "hash"
+registry = ["SHA-3"]
+oid = "2.16.840.1.101.3.4.2.9"
 quantum = "safe"
 classical = "acceptable"
 sources = ["fips202"]
@@ -629,6 +699,8 @@ sources = ["fips202"]
 [[algorithm]]
 name = "SHA3-512"
 primitive = "hash"
+registry = ["SHA-3"]
+oid = "2.16.840.1.101.3.4.2.10"
 quantum = "safe"
 classical = "acceptable"
 sources = ["fips202"]
@@ -638,6 +710,7 @@ sources = ["fips202"]
 [[algorithm]]
 name = "SSL 2.0"
 primitive = "protocol"
+unregistered = { en = "A protocol version, not an algorithm; the registry has no protocols (they are described by protocolProperties).", pt = "Uma versão de protocolo, não um algoritmo; o registro não tem protocolos (eles são descritos por protocolProperties)." }
 aliases = ["SSLv2", "SSL2", "SSL2_VERSION"]
 classical = "broken"
 replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
@@ -646,6 +719,7 @@ sources = ["rfc8996"]
 [[algorithm]]
 name = "SSL 3.0"
 primitive = "protocol"
+unregistered = { en = "A protocol version, not an algorithm; the registry has no protocols (they are described by protocolProperties).", pt = "Uma versão de protocolo, não um algoritmo; o registro não tem protocolos (eles são descritos por protocolProperties)." }
 aliases = ["SSLv3", "SSL3", "SSL3_VERSION", "VersionSSL30"]
 classical = "broken"
 replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
@@ -655,6 +729,7 @@ note = { en = "Must not be used (RFC 7568).", pt = "Não deve ser usado (RFC 756
 [[algorithm]]
 name = "TLS 1.0"
 primitive = "protocol"
+unregistered = { en = "A protocol version, not an algorithm; the registry has no protocols (they are described by protocolProperties).", pt = "Uma versão de protocolo, não um algoritmo; o registro não tem protocolos (eles são descritos por protocolProperties)." }
 aliases = ["TLSv1", "TLSv1.0", "TLS1", "TLS1_VERSION", "VersionTLS10"]
 classical = "deprecated"
 replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }
@@ -664,6 +739,7 @@ note = { en = "Must not be used (RFC 8996).", pt = "Não deve ser usado (RFC 899
 [[algorithm]]
 name = "TLS 1.1"
 primitive = "protocol"
+unregistered = { en = "A protocol version, not an algorithm; the registry has no protocols (they are described by protocolProperties).", pt = "Uma versão de protocolo, não um algoritmo; o registro não tem protocolos (eles são descritos por protocolProperties)." }
 aliases = ["TLSv1.1", "TLS1_1_VERSION", "VersionTLS11"]
 classical = "deprecated"
 replacement = { en = "TLS 1.3 (TLS 1.2 at minimum)", pt = "TLS 1.3 (no mínimo TLS 1.2)" }

@@ -273,6 +273,23 @@ fn version_1_7_adds_families_and_drops_curve() {
 }
 
 #[test]
+fn algorithms_carry_their_object_identifier() {
+    let t = Tree::new("oid");
+    assert_eq!(t.scan(&[]).status.code(), Some(0));
+    let (_, bom) = t.read("cbom.cdx.json");
+    let oid = |name: &str| find(&bom, name)["cryptoProperties"]["oid"].clone();
+    // FIPS 203 and FIPS 204 give one identifier per parameter set.
+    assert_eq!(oid("ML-KEM-768"), "2.16.840.1.101.3.4.4.2");
+    assert_eq!(oid("ML-DSA-65"), "2.16.840.1.101.3.4.3.18");
+    assert_eq!(oid("MD5"), "1.2.840.113549.2.5");
+    assert_eq!(oid("X25519"), "1.3.101.110");
+    // A mode has no identifier of its own: the field is left out, not guessed.
+    assert!(oid("ECB").is_null());
+    // Protocol versions are not algorithms.
+    assert!(oid("TLS 1.0").is_null());
+}
+
+#[test]
 fn cbom_is_scan_only() {
     let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
         .args(["tls", "example.com", "--format", "cbom"])
