@@ -12,6 +12,19 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.6,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.6,
+                "technique": "source-code-analysis",
+                "value": "text pattern in source or configuration"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
@@ -41,6 +54,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "pattern"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -55,6 +80,19 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.9,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.9,
+                "technique": "source-code-analysis",
+                "value": "call to a known cryptographic API resolved from the syntax tree"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "return private_key.exchange(ec.ECDH(), peer_public_key)",
@@ -84,6 +122,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "high"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "ast"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -99,6 +149,19 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.9,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.9,
+                "technique": "source-code-analysis",
+                "value": "call to a known cryptographic API resolved from the syntax tree"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)",
@@ -132,6 +195,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "high"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "ast"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -147,6 +222,24 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.9,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.6,
+                "technique": "source-code-analysis",
+                "value": "text pattern in source or configuration"
+              },
+              {
+                "confidence": 0.9,
+                "technique": "source-code-analysis",
+                "value": "call to a known cryptographic API resolved from the syntax tree"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "ssl_ecdh_curve X25519:prime256v1;",
@@ -190,6 +283,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "3"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "high"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "pattern,ast"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -204,6 +309,19 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.9,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.9,
+                "technique": "source-code-analysis",
+                "value": "call to a known cryptographic API resolved from the syntax tree"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "return hashlib.md5(password.encode()).hexdigest()",
@@ -237,6 +355,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "high"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "ast"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -251,6 +381,19 @@
         "assetType": "algorithm"
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.9,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.9,
+                "technique": "source-code-analysis",
+                "value": "call to a known cryptographic API resolved from the syntax tree"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "return AES.new(key, AES.MODE_ECB).encrypt(data)",
@@ -280,6 +423,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "high"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "ast"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -294,6 +449,19 @@
         }
       },
       "evidence": {
+        "identity": [
+          {
+            "confidence": 0.6,
+            "field": "name",
+            "methods": [
+              {
+                "confidence": 0.6,
+                "technique": "source-code-analysis",
+                "value": "text pattern in source or configuration"
+              }
+            ]
+          }
+        ],
         "occurrences": [
           {
             "additionalContext": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
@@ -323,6 +491,18 @@
         {
           "name": "scoras-pqc:findings",
           "value": "1"
+        },
+        {
+          "name": "scoras-pqc:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "scoras-pqc:detection",
+          "value": "pattern"
+        },
+        {
+          "name": "scoras-pqc:context",
+          "value": "production"
         }
       ],
       "type": "cryptographic-asset"
@@ -335,7 +515,7 @@
         "value": "Pattern-based detection with false positives; not a certification or audit."
       }
     ],
-    "timestamp": "2026-12-07T04:26:49Z",
+    "timestamp": "2026-12-09T14:30:58Z",
     "tools": {
       "components": [
         {
@@ -353,7 +533,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:40edc8bb-afeb-8241-b5e2-69315476c488",
+  "serialNumber": "urn:uuid:3aa907c1-740c-839a-ab13-38c2267540e2",
   "specVersion": "1.6",
   "version": 1
 }

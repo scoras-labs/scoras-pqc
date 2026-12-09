@@ -54,6 +54,61 @@ Each component has one `evidence.occurrences` entry per finding:
 
 No secret value is written.
 
+## Evidence and confidence
+
+Every component also says how its findings were found, with the same labels as
+the Markdown, JSON and CSV reports (see [USAGE.md](USAGE.md#confidence)):
+
+| Property | Values |
+|---|---|
+| `scoras-pqc:confidence` | `high`, `medium` or `low` |
+| `scoras-pqc:detection` | `pattern`, `ast`, `parsed`, `network` |
+| `scoras-pqc:context` | `production`, `test`, `vendor`, `generated`, `docs`, `example` |
+
+`evidence.identity` carries the same information in CycloneDX terms, with
+`field` set to `name`:
+
+| Detection | `methods[].technique` | `methods[].value` |
+|---|---|---|
+| `pattern` | `source-code-analysis` | text pattern in source or configuration |
+| `ast` | `source-code-analysis` | call to a known cryptographic API resolved from the syntax tree |
+| `parsed` | `other` | key or certificate read by a parser for its format |
+| `network` | `other` | live TLS handshake |
+
+CycloneDX asks for a confidence between 0 and 1. Scoras PQC fills it with a
+**fixed ordinal mapping** of its three levels:
+
+| Confidence | `confidence` |
+|---|---|
+| `high` | 0.9 |
+| `medium` | 0.6 |
+| `low` | 0.3 |
+
+These numbers only keep the order of the levels. They are **not calibrated
+probabilities**: 0.9 does not mean that nine findings in ten are correct.
+Compare them with each other, not with confidences from other tools.
+
+### Several findings for one component
+
+An algorithm or protocol component groups every finding of that asset, which
+may have been found in different ways and in different places (production
+code and tests, for example). The labels are then aggregated with a fixed
+rule, independent of the order of the findings:
+
+- `scoras-pqc:confidence` and `identity[].confidence` are the **highest**
+  confidence of the findings;
+- `scoras-pqc:detection` lists each detection once, comma-separated, in the
+  order `pattern`, `ast`, `parsed`, `network`;
+- `scoras-pqc:context` lists each context once, comma-separated, in the order
+  `production`, `test`, `vendor`, `generated`, `docs`, `example`, so a
+  component used in production code always starts with `production`;
+- `identity[].methods` has one entry per detection, in the same order, whose
+  `confidence` is the highest confidence of the findings with that detection.
+
+`evidence.occurrences` keeps one entry per finding, so nothing is lost by the
+aggregation. `scoras-pqc:contexts` (alphabetical) is kept unchanged for
+existing consumers.
+
 ## Algorithms
 
 | CycloneDX field | Value |
@@ -67,7 +122,7 @@ No secret value is written.
 | `algorithmProperties.curve` (1.6), `ellipticCurve` (1.7) | Curve names as CycloneDX recommends: `nist/P-256`, `nist/P-384`, `nist/P-521`, `secg/secp256k1`, `other/Curve25519`, `other/Curve448`, `other/Ed25519`, `other/Ed448` |
 | `algorithmProperties.algorithmFamily` (1.7 only) | From the table below, when the family is in the CycloneDX list |
 | `algorithmProperties.nistQuantumSecurityLevel` | See [NIST security category](#nist-security-category) |
-| `properties` | `scoras-pqc:quantum-status`, `scoras-pqc:classical-status`, `scoras-pqc:replacement`, `scoras-pqc:parameter`, `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:findings` |
+| `properties` | `scoras-pqc:quantum-status`, `scoras-pqc:classical-status`, `scoras-pqc:replacement`, `scoras-pqc:parameter`, `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:findings`, `scoras-pqc:confidence`, `scoras-pqc:detection`, `scoras-pqc:context` |
 
 The parameter is always kept in the name and in `scoras-pqc:parameter`. It
 goes into a structured field only when the mapping is exact. For example,
@@ -138,7 +193,7 @@ either.
 | `bom-ref` | `crypto/certificate/<fingerprint>` |
 | `name` | The subject name, else `X.509 certificate` |
 | `certificateProperties` | `subjectName`, `issuerName`, `notValidBefore`, `notValidAfter` (when the certificate has them), `certificateFormat` `X.509`, and `certificateExtension` when the file is a `.pem`, `.crt`, `.cer` or `.der` file. With 1.7: `certificateFileExtension` in place of `certificateExtension`, `serialNumber`, and `relatedCryptographicAssets` with the bom-ref of the key's `algorithm` component |
-| `properties` | `scoras-pqc:quantum-status`, `scoras-pqc:classical-status` and `scoras-pqc:replacement` of the key, `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint` |
+| `properties` | `scoras-pqc:quantum-status`, `scoras-pqc:classical-status` and `scoras-pqc:replacement` of the key, `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint`, `scoras-pqc:confidence`, `scoras-pqc:detection`, `scoras-pqc:context` |
 
 A certificate request (CSR) is not a certificate: only its key's algorithm is
 listed.
@@ -150,7 +205,7 @@ listed.
 | `bom-ref` | `crypto/related-crypto-material/<type>-<fingerprint>` |
 | `name` | `private key`, `key`, `initialization vector`, `nonce`, `salt` or `seed` |
 | `relatedCryptoMaterialProperties.type` | `private-key` for `private-key-block`, with `format` `PEM`, or `DER`, `JWK` or `OpenSSH` for a parsed key file. For fixed material, the type comes from the words of the flagged identifier: `initialization-vector` (iv), `nonce`, `salt`, `seed`, otherwise `key`. |
-| `properties` | `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint` |
+| `properties` | `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint`, `scoras-pqc:confidence`, `scoras-pqc:detection`, `scoras-pqc:context` |
 
 ## 1.6 and 1.7
 
