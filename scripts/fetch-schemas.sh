@@ -62,3 +62,6 @@ fetch cyclonedx-1.7/jsf-0.82.schema.json "$cdx/1.7.2/schema/jsf-0.82.schema.json
   8bae002c25e723db7ee1f26afde680ae1a2b1a8f6b4b4b0fd65dc3becb090aae
 fetch cyclonedx-1.7/cryptography-defs.schema.json "$cdx/1.7.2/schema/cryptography-defs.schema.json" \
   027b059a729a06d591bac79a584ef04f83fc32d91a826fdba6ad3c98a10e5b44
+# The registry the catalog is checked against (tests/registry.rs). Data, not a schema.
+fetch cyclonedx-1.7/cryptography-defs.json "$cdx/1.7.2/schema/cryptography-defs.json" \
+  cc1708791ff88378893d75928a48568d92e25f010c8bdd5eda403470a1961146

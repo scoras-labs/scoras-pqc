@@ -233,6 +233,9 @@ struct AlgWords {
     algorithm: &'static str,
     also: &'static str,
     variants: &'static str,
+    oid: &'static str,
+    registry: &'static str,
+    not_in_registry: &'static str,
     sources: &'static str,
     document: &'static str,
     consulted: &'static str,
@@ -253,6 +256,9 @@ const ALG_EN: AlgWords = AlgWords {
     algorithm: "Algorithm",
     also: "Also matches",
     variants: "Variants",
+    oid: "OID",
+    registry: "CycloneDX registry family",
+    not_in_registry: "Not in the CycloneDX registry",
     sources: "Sources",
     document: "Document",
     consulted: "Consulted",
@@ -273,6 +279,9 @@ const ALG_PT: AlgWords = AlgWords {
     algorithm: "Algoritmo",
     also: "Também reconhece",
     variants: "Variantes",
+    oid: "OID",
+    registry: "Família no registro CycloneDX",
+    not_in_registry: "Fora do registro CycloneDX",
     sources: "Fontes",
     document: "Documento",
     consulted: "Consultado em",
@@ -341,6 +350,28 @@ fn render_algorithms(lang: Lang, w: &AlgWords) -> String {
                     })
                     .collect();
                 parts.push(format!("{}: {}", w.variants, list.join(", ")));
+            }
+            if !a.registry.is_empty() {
+                let list: Vec<String> = a.registry.iter().map(|x| format!("`{x}`")).collect();
+                parts.push(format!("{}: {}", w.registry, list.join(", ")));
+            }
+            if let Some(u) = &a.unregistered {
+                parts.push(format!(
+                    "{}: {}",
+                    w.not_in_registry,
+                    u.get(lang).trim_end_matches('.')
+                ));
+            }
+            if let Some(oid) = &a.oid {
+                parts.push(format!("{}: `{oid}`", w.oid));
+            }
+            if !a.parameter_oids.is_empty() {
+                let list: Vec<String> = a
+                    .parameter_oids
+                    .iter()
+                    .map(|(p, oid)| format!("`{oid}` ({p})"))
+                    .collect();
+                parts.push(format!("{}: {}", w.oid, list.join(", ")));
             }
             if let Some(n) = &a.note {
                 parts.push(n.get(lang).trim_end_matches('.').to_string());

@@ -112,9 +112,38 @@ pub struct Algorithm {
     /// Ids in [`Catalog::sources`].
     pub sources: Vec<String>,
     pub note: Option<Localized>,
+    /// Families of the CycloneDX cryptography registry that name this
+    /// algorithm. Empty when [`Algorithm::unregistered`] says why.
+    #[serde(default)]
+    pub registry: Vec<String>,
+    /// Why the registry has no family for this algorithm.
+    pub unregistered: Option<Localized>,
+    /// Object identifier that covers every parameter, in dotted decimal.
+    pub oid: Option<String>,
+    /// Object identifier per parameter (a `variants` parameter).
+    #[serde(default)]
+    pub parameter_oids: BTreeMap<String, String>,
 }
 
 impl Algorithm {
+    /// The object identifier for a parameter: the one that fixes it, else
+    /// the one that covers every parameter. `None` when no single identifier
+    /// is known, so the CBOM leaves the field out rather than guess.
+    pub fn oid_for(&self, parameter: Option<&str>) -> Option<&str> {
+        parameter
+            .and_then(|p| self.parameter_oids.get(p))
+            .or(self.oid.as_ref())
+            .map(String::as_str)
+    }
+
+    /// The registry family, when exactly one names this algorithm.
+    pub fn family(&self) -> Option<&str> {
+        match self.registry.as_slice() {
+            [one] => Some(one),
+            _ => None,
+        }
+    }
+
     /// The transition date, if one is published.
     pub fn deadline(&self) -> Option<Deadline> {
         let d = catalog().deadlines.get(self.deadline.as_deref()?)?;
@@ -135,6 +164,12 @@ pub struct Resolved {
 }
 
 impl Resolved {
+    /// The object identifier of the algorithm with the parameter the
+    /// spelling fixed.
+    pub fn oid(&self) -> Option<&'static str> {
+        self.algorithm.oid_for(self.parameter)
+    }
+
     /// Give `f` this algorithm's name, parameter, statuses and deadline, and
     /// its replacement when it has one.
     pub fn apply(&self, f: &mut Finding) {
@@ -172,6 +207,15 @@ pub fn catalog() -> &'static Catalog {
     &LOADED.catalog
 }
 
+/// The catalog entry for a name and primitive (the canonical name, not an
+/// alias).
+pub fn algorithm(name: &str, primitive: Primitive) -> Option<&'static Algorithm> {
+    catalog()
+        .algorithms
+        .iter()
+        .find(|a| a.primitive == primitive && a.name == name)
+}
+
 /// Lowercase ASCII letters and digits only: `SHA-1`, `sha1` and `SHA_1` are
 /// the same alias.
 pub fn normalize(s: &str) -> String {
@@ -189,6 +233,16 @@ fn is_date(s: &str) -> bool {
         && b.iter()
             .enumerate()
             .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
+/// Dotted decimal with at least three arcs, the first 0, 1 or 2.
+fn is_oid(s: &str) -> bool {
+    let arcs: Vec<&str> = s.split('.').collect();
+    arcs.len() >= 3
+        && matches!(arcs[0], "0" | "1" | "2")
+        && arcs
+            .iter()
+            .all(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Parse and validate a catalog.
@@ -242,6 +296,20 @@ pub fn load(text: &str) -> Result<Loaded, String> {
             );
             if a.deadline.is_none() && !retired {
                 return Err(format!("{who}: vulnerable without a deadline"));
+            }
+        }
+        if let Some(p) = a
+            .parameter_oids
+            .keys()
+            .find(|p| !a.variants.iter().any(|v| &v.parameter == *p))
+        {
+            return Err(format!(
+                "{who}: parameter_oids names {p:?}, which no variant fixes"
+            ));
+        }
+        for oid in a.oid.iter().chain(a.parameter_oids.values()) {
+            if !is_oid(oid) {
+                return Err(format!("{who}: {oid:?} is not a dotted-decimal OID"));
             }
         }
         let spellings = std::iter::once((a.name.as_str(), None))
@@ -374,6 +442,51 @@ mod tests {
                 "source {id} is never cited"
             );
         }
+    }
+
+    #[test]
+    fn every_algorithm_is_registered_or_justified() {
+        for a in &catalog().algorithms {
+            let who = format!("{} ({})", a.name, a.primitive.as_str());
+            assert!(
+                a.registry.is_empty() != a.unregistered.is_none(),
+                "{who}: name a `registry` family or give an `unregistered` reason, not both or neither"
+            );
+        }
+    }
+
+    #[test]
+    fn object_identifiers_are_dotted_decimal() {
+        let ok = |s: &str| {
+            let arcs: Vec<&str> = s.split('.').collect();
+            arcs.len() >= 3
+                && arcs
+                    .iter()
+                    .all(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()))
+                && matches!(arcs[0], "0" | "1" | "2")
+        };
+        for a in &catalog().algorithms {
+            for oid in a.oid.iter().chain(a.parameter_oids.values()) {
+                assert!(ok(oid), "{}: {oid:?} is not an OID", a.name);
+            }
+            for p in a.parameter_oids.keys() {
+                assert!(
+                    a.variants.iter().any(|v| &v.parameter == p),
+                    "{}: parameter_oids names {p:?}, which no variant fixes",
+                    a.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn object_identifier_follows_the_parameter() {
+        let r = lookup("MLKEM768", Primitive::KeyEstablishment).unwrap();
+        assert_eq!(r.oid(), Some("2.16.840.1.101.3.4.4.2"));
+        let r = lookup("ML-KEM", Primitive::KeyEstablishment).unwrap();
+        assert_eq!(r.oid(), None);
+        let r = lookup("sha1", Primitive::Hash).unwrap();
+        assert_eq!(r.oid(), Some("1.3.14.3.2.26"));
     }
 
     #[test]
