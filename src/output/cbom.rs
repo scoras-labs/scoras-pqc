@@ -8,12 +8,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use aws_lc_rs::digest::{Context, SHA256};
+use aws_lc_rs::digest::{Context as DigestContext, SHA256};
 use serde_json::{Map, Value, json};
 
 use super::{CbomSpec, DISCLAIMER, ScanReport, quantum_rank};
 use crate::model::{
-    Certificate, CertificateKind, ClassicalStatus, Finding, Primitive, QuantumStatus,
+    Certificate, CertificateKind, ClassicalStatus, Confidence, Context, Detection, Finding,
+    Primitive, QuantumStatus,
 };
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
@@ -196,6 +197,103 @@ fn occurrence(f: &Finding) -> Value {
     Value::Object(o)
 }
 
+/// The CycloneDX confidence of a level: a fixed ordinal mapping that keeps
+/// the order of the three levels. It is not a calibrated probability
+/// (docs/CBOM.md#evidence-and-confidence).
+fn ordinal_confidence(c: Confidence) -> f64 {
+    match c {
+        Confidence::High => 0.9,
+        Confidence::Medium => 0.6,
+        Confidence::Low => 0.3,
+    }
+}
+
+/// The CycloneDX identity technique of a detection method.
+fn technique(d: Detection) -> &'static str {
+    match d {
+        Detection::Pattern | Detection::Ast => "source-code-analysis",
+        Detection::Parsed | Detection::Network => "other",
+    }
+}
+
+/// What the method did, for `methods[].value`.
+fn method_description(d: Detection) -> &'static str {
+    match d {
+        Detection::Pattern => "text pattern in source or configuration",
+        Detection::Ast => "call to a known cryptographic API resolved from the syntax tree",
+        Detection::Parsed => "key or certificate read by a parser for its format",
+        Detection::Network => "live TLS handshake",
+    }
+}
+
+/// The highest confidence of some findings (`Confidence::ALL` is ordered
+/// from high to low).
+fn highest(findings: &[&Finding]) -> Option<Confidence> {
+    Confidence::ALL
+        .into_iter()
+        .find(|c| findings.iter().any(|f| f.confidence == *c))
+}
+
+/// The labels of a component, aggregated over its findings: the highest
+/// confidence; each detection and each context once, in the order of the
+/// model (`production` first).
+fn evidence_properties(findings: &[&Finding]) -> Vec<Value> {
+    let mut props = Vec::new();
+    if let Some(c) = highest(findings) {
+        props.push(property("confidence", c.as_str()));
+    }
+    let detections: Vec<&str> = Detection::ALL
+        .into_iter()
+        .filter(|d| findings.iter().any(|f| f.detection == *d))
+        .map(Detection::as_str)
+        .collect();
+    props.push(property("detection", detections.join(",")));
+    let contexts: Vec<&str> = Context::ALL
+        .into_iter()
+        .filter(|c| findings.iter().any(|f| f.context == Some(*c)))
+        .map(Context::as_str)
+        .collect();
+    if !contexts.is_empty() {
+        props.push(property("context", contexts.join(",")));
+    }
+    props
+}
+
+/// `evidence` of a component: the CycloneDX identity, one method per
+/// detection with the highest confidence of its findings, and one
+/// occurrence per finding.
+fn evidence(findings: &[&Finding]) -> Value {
+    let methods: Vec<Value> = Detection::ALL
+        .into_iter()
+        .filter_map(|d| {
+            let of: Vec<&Finding> = findings
+                .iter()
+                .copied()
+                .filter(|f| f.detection == d)
+                .collect();
+            highest(&of).map(|c| {
+                json!({
+                    "technique": technique(d),
+                    "confidence": ordinal_confidence(c),
+                    "value": method_description(d),
+                })
+            })
+        })
+        .collect();
+    let occurrences: Vec<Value> = findings.iter().map(|f| occurrence(f)).collect();
+    match highest(findings) {
+        Some(c) => json!({
+            "identity": [{
+                "field": "name",
+                "confidence": ordinal_confidence(c),
+                "methods": methods,
+            }],
+            "occurrences": occurrences,
+        }),
+        None => json!({ "occurrences": occurrences }),
+    }
+}
+
 fn joined<'a>(items: impl Iterator<Item = &'a str>) -> String {
     items
         .collect::<BTreeSet<_>>()
@@ -271,7 +369,8 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         props.push(property("parameter", p));
     }
     props.extend(usage_properties(&a.findings));
-    let occurrences: Vec<Value> = a.findings.iter().map(|f| occurrence(f)).collect();
+    props.extend(evidence_properties(&a.findings));
+    let evidence = evidence(&a.findings);
 
     if a.primitive == Primitive::Protocol {
         let (kind, version) = match a.name.split_once(' ') {
@@ -289,7 +388,7 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
             "bom-ref": format!("crypto/protocol/{}", slug(a.name)),
             "name": a.name,
             "cryptoProperties": { "assetType": "protocol", "protocolProperties": pp },
-            "evidence": { "occurrences": occurrences },
+            "evidence": evidence,
             "properties": props,
         });
     }
@@ -370,7 +469,7 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         "bom-ref": format!("crypto/algorithm/{base}"),
         "name": display,
         "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": ap },
-        "evidence": { "occurrences": occurrences },
+        "evidence": evidence,
         "properties": props,
     })
 }
@@ -410,6 +509,7 @@ fn material_component(f: &Finding) -> Value {
     let mut props = usage_properties(&[f]);
     props.retain(|p| p["name"] != format!("{NS}:findings"));
     props.push(property("fingerprint", f.fingerprint.as_str()));
+    props.extend(evidence_properties(&[f]));
     json!({
         "type": "cryptographic-asset",
         "bom-ref": format!("crypto/related-crypto-material/{kind}-{short}"),
@@ -418,7 +518,7 @@ fn material_component(f: &Finding) -> Value {
             "assetType": "related-crypto-material",
             "relatedCryptoMaterialProperties": rp,
         },
-        "evidence": { "occurrences": [occurrence(f)] },
+        "evidence": evidence(&[f]),
         "properties": props,
     })
 }
@@ -476,19 +576,20 @@ fn certificate_component(f: &Finding, c: &Certificate, key: Option<&str>, spec: 
     props.extend(usage_properties(&[f]));
     props.retain(|p| p["name"] != format!("{NS}:findings"));
     props.push(property("fingerprint", f.fingerprint.as_str()));
+    props.extend(evidence_properties(&[f]));
     json!({
         "type": "cryptographic-asset",
         "bom-ref": format!("crypto/certificate/{short}"),
         "name": c.subject.as_deref().unwrap_or("X.509 certificate"),
         "cryptoProperties": { "assetType": "certificate", "certificateProperties": cp },
-        "evidence": { "occurrences": [occurrence(f)] },
+        "evidence": evidence(&[f]),
         "properties": props,
     })
 }
 
 /// `urn:uuid:` from a SHA-256 of the run, formatted as a version 8 UUID.
 fn serial_number(r: &ScanReport<'_>) -> String {
-    let mut ctx = Context::new(&SHA256);
+    let mut ctx = DigestContext::new(&SHA256);
     ctx.update(r.generated_at.as_bytes());
     ctx.update(&[0]);
     ctx.update(r.root.as_bytes());
@@ -621,6 +722,175 @@ pub fn scan(r: &ScanReport<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Category, CryptoAsset, Severity};
+
+    fn rsa_finding(
+        file: &str,
+        confidence: Confidence,
+        detection: Detection,
+        context: Context,
+    ) -> Finding {
+        let mut f = Finding::new(
+            "rsa-key-exchange",
+            Category::QuantumVulnerable,
+            Severity::High,
+            "rsa.generate_private_key(key_size=2048)".into(),
+        );
+        f.file = Some(file.into());
+        f.line = Some(1);
+        f.fingerprint = "0123456789abcdef0123456789abcdef".into();
+        f.confidence = confidence;
+        f.detection = detection;
+        f.context = Some(context);
+        f.asset = Some(CryptoAsset {
+            primitive: Primitive::KeyEstablishment,
+            algorithm: Some("RSA".into()),
+            parameter: Some("2048".into()),
+        });
+        f
+    }
+
+    fn prop<'a>(c: &'a Value, name: &str) -> Option<&'a str> {
+        c["properties"]
+            .as_array()?
+            .iter()
+            .find(|p| p["name"] == format!("{NS}:{name}"))?["value"]
+            .as_str()
+    }
+
+    #[test]
+    fn ordinal_confidence_mapping_is_fixed() {
+        assert_eq!(ordinal_confidence(Confidence::High), 0.9);
+        assert_eq!(ordinal_confidence(Confidence::Medium), 0.6);
+        assert_eq!(ordinal_confidence(Confidence::Low), 0.3);
+    }
+
+    #[test]
+    fn detection_maps_to_identity_techniques() {
+        assert_eq!(technique(Detection::Pattern), "source-code-analysis");
+        assert_eq!(technique(Detection::Ast), "source-code-analysis");
+        assert_eq!(technique(Detection::Parsed), "other");
+        assert_eq!(technique(Detection::Network), "other");
+        for d in Detection::ALL {
+            assert!(!method_description(d).is_empty());
+        }
+    }
+
+    #[test]
+    fn single_finding_carries_its_labels_and_identity() {
+        let f = rsa_finding(
+            "src/a.py",
+            Confidence::High,
+            Detection::Ast,
+            Context::Production,
+        );
+        for spec in [CbomSpec::V1_6, CbomSpec::V1_7] {
+            let out = components(std::slice::from_ref(&f), spec);
+            assert_eq!(out.len(), 1);
+            let c = &out[0];
+            assert_eq!(prop(c, "confidence"), Some("high"));
+            assert_eq!(prop(c, "detection"), Some("ast"));
+            assert_eq!(prop(c, "context"), Some("production"));
+            assert_eq!(
+                c["evidence"]["identity"],
+                json!([{
+                    "field": "name",
+                    "confidence": 0.9,
+                    "methods": [{
+                        "technique": "source-code-analysis",
+                        "confidence": 0.9,
+                        "value": method_description(Detection::Ast),
+                    }],
+                }])
+            );
+            assert_eq!(c["evidence"]["occurrences"][0]["location"], "src/a.py");
+        }
+    }
+
+    /// The aggregation rule of docs/CBOM.md: an asset found several times
+    /// takes the highest confidence of its findings; detection and context
+    /// list each value once, in the order of the model (pattern, ast,
+    /// parsed, network; production, test, vendor, generated, docs, example);
+    /// identity has one method per detection, with the highest confidence of
+    /// the findings that detection produced.
+    #[test]
+    fn aggregation_takes_the_highest_confidence_and_orders_the_labels() {
+        let findings = [
+            rsa_finding(
+                "tests/t.py",
+                Confidence::Low,
+                Detection::Pattern,
+                Context::Test,
+            ),
+            rsa_finding(
+                "vendor/v.py",
+                Confidence::Low,
+                Detection::Ast,
+                Context::Vendor,
+            ),
+            rsa_finding(
+                "src/a.py",
+                Confidence::Medium,
+                Detection::Ast,
+                Context::Production,
+            ),
+            rsa_finding(
+                "tests/u.py",
+                Confidence::Medium,
+                Detection::Pattern,
+                Context::Test,
+            ),
+        ];
+        let expected = |c: &Value| {
+            assert_eq!(prop(c, "confidence"), Some("medium"));
+            assert_eq!(prop(c, "detection"), Some("pattern,ast"));
+            assert_eq!(prop(c, "context"), Some("production,test,vendor"));
+            assert_eq!(prop(c, "findings"), Some("4"));
+            let id = &c["evidence"]["identity"];
+            assert_eq!(id.as_array().unwrap().len(), 1);
+            assert_eq!(id[0]["confidence"], json!(0.6));
+            let methods = id[0]["methods"].as_array().unwrap();
+            assert_eq!(methods.len(), 2);
+            assert_eq!(methods[0]["value"], method_description(Detection::Pattern));
+            assert_eq!(methods[0]["confidence"], json!(0.6));
+            assert_eq!(methods[1]["value"], method_description(Detection::Ast));
+            assert_eq!(methods[1]["confidence"], json!(0.6));
+            assert_eq!(c["evidence"]["occurrences"].as_array().unwrap().len(), 4);
+        };
+        let out = components(&findings, CbomSpec::V1_7);
+        assert_eq!(out.len(), 1);
+        expected(&out[0]);
+        // The rule does not depend on the order of the findings.
+        let mut reversed = findings.to_vec();
+        reversed.reverse();
+        let out = components(&reversed, CbomSpec::V1_7);
+        expected(&out[0]);
+    }
+
+    #[test]
+    fn aggregation_with_high_anywhere_is_high() {
+        let findings = [
+            rsa_finding(
+                "src/a.py",
+                Confidence::Low,
+                Detection::Pattern,
+                Context::Production,
+            ),
+            rsa_finding(
+                "examples/e.py",
+                Confidence::High,
+                Detection::Ast,
+                Context::Example,
+            ),
+        ];
+        let c = &components(&findings, CbomSpec::V1_6)[0];
+        assert_eq!(prop(c, "confidence"), Some("high"));
+        assert_eq!(prop(c, "context"), Some("production,example"));
+        assert_eq!(c["evidence"]["identity"][0]["confidence"], json!(0.9));
+        let methods = &c["evidence"]["identity"][0]["methods"];
+        assert_eq!(methods[0]["confidence"], json!(0.3));
+        assert_eq!(methods[1]["confidence"], json!(0.9));
+    }
 
     #[test]
     fn private_key_formats() {

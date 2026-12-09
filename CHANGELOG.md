@@ -8,6 +8,17 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Added
+
+- CBOM: every component carries the confidence, detection and context of its
+  findings as `scoras-pqc:confidence`, `scoras-pqc:detection` and
+  `scoras-pqc:context` properties, and as CycloneDX `evidence.identity`
+  (technique per detection; confidence from a fixed ordinal mapping, high 0.9,
+  medium 0.6, low 0.3, which is not a calibrated probability). A component
+  with several findings takes the highest confidence and lists each detection
+  and context once, `production` first. `docs/CBOM.md` documents the mapping
+  and the aggregation rule.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
