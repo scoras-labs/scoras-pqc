@@ -231,6 +231,94 @@ pub fn scan(r: &ScanReport<'_>) -> String {
 }
 
 #[derive(Serialize)]
+struct ReportInputJson<'a> {
+    file: &'a str,
+    kind: &'static str,
+    generated_at: &'a str,
+    findings: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    endpoints: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+#[derive(Serialize)]
+struct ReportSkippedJson<'a> {
+    file: &'a str,
+    reason: &'a str,
+}
+
+#[derive(Serialize)]
+struct ReportSummary {
+    inputs: usize,
+    endpoints: usize,
+    reachable: usize,
+    hybrid: usize,
+    findings: usize,
+    by_severity: BySeverity,
+    by_quantum_status: BTreeMap<&'static str, usize>,
+    inventory: Vec<InventoryRow>,
+}
+
+#[derive(Serialize)]
+struct ReportJson<'a> {
+    schema_version: u32,
+    kind: &'static str,
+    tool: Tool,
+    generated_at: &'a str,
+    inputs: Vec<ReportInputJson<'a>>,
+    skipped: Vec<ReportSkippedJson<'a>>,
+    summary: ReportSummary,
+    endpoints: &'a [HostSummary],
+    findings: Vec<JsonFinding<'a>>,
+    disclaimer: &'static str,
+}
+
+/// `consolidated.json`: the merged inputs of `report`.
+pub fn report(m: &crate::report::Merged) -> String {
+    render(&ReportJson {
+        schema_version: SCHEMA_VERSION,
+        kind: "report",
+        tool: TOOL,
+        generated_at: &m.generated_at,
+        inputs: m
+            .inputs
+            .iter()
+            .map(|i| ReportInputJson {
+                file: &i.file,
+                kind: i.kind.as_str(),
+                generated_at: &i.generated_at,
+                findings: i.findings,
+                endpoints: i.endpoints,
+            })
+            .collect(),
+        skipped: m
+            .skipped
+            .iter()
+            .map(|s| ReportSkippedJson {
+                file: &s.file,
+                reason: &s.reason,
+            })
+            .collect(),
+        summary: ReportSummary {
+            inputs: m.inputs.len(),
+            endpoints: m.endpoints.len(),
+            reachable: m.endpoints.iter().filter(|e| e.reachable()).count(),
+            hybrid: m.endpoints.iter().filter(|e| e.hybrid).count(),
+            findings: m.findings.len(),
+            by_severity: by_severity(&m.findings),
+            by_quantum_status: quantum_counts(&m.findings),
+            inventory: inventory(&m.findings),
+        },
+        endpoints: &m.endpoints,
+        findings: m.findings.iter().map(enrich).collect(),
+        disclaimer: DISCLAIMER,
+    })
+}
+
+#[derive(Serialize)]
 struct TlsSummary {
     endpoints: usize,
     reachable: usize,

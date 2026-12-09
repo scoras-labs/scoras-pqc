@@ -26,6 +26,10 @@ by Scoras Digital.
         and reports each one's algorithm, key size or curve, signature,
         subject, issuer and validity (read-only, offline; never the content
         of a private key).
+  report merges the JSON that scan, tls and cert wrote into one directory
+        into a single CBOM (plus Markdown and JSON), linking each protocol to
+        its certificate, key and signature algorithm (read-only, offline;
+        it never scans or probes anything).
 
 Detection is pattern-based and has false positives. Results are not a
 certification or an audit.";
@@ -57,6 +61,8 @@ pub enum Command {
     Tls(TlsArgs),
     /// Describe certificate and key files: algorithm, size, signature, issuer, validity (read-only, offline).
     Cert(CertArgs),
+    /// Merge the JSON outputs of scan, tls and cert in a directory into one CBOM (read-only, offline).
+    Report(ReportArgs),
     /// Print version and build information.
     Version,
 }
@@ -250,6 +256,39 @@ pub struct CertArgs {
     pub quiet: bool,
 }
 
+#[derive(Debug, Args)]
+pub struct ReportArgs {
+    /// Directory with the JSON that earlier runs of `scan`, `tls` and `cert`
+    /// wrote (`findings.json`, `tls.json`). Never modified.
+    #[arg(long = "in", value_name = "DIR")]
+    pub input: PathBuf,
+
+    /// Directory where the consolidated reports are written.
+    #[arg(long, value_name = "DIR", default_value = "report")]
+    pub out: PathBuf,
+
+    /// Comma-separated output formats: cbom, md, json.
+    #[arg(
+        long,
+        value_name = "LIST",
+        value_delimiter = ',',
+        default_value = "cbom,md,json"
+    )]
+    pub format: Vec<Format>,
+
+    /// CycloneDX version of the CBOM [default: 1.6].
+    #[arg(long, value_name = "VERSION")]
+    pub cbom_spec: Option<CbomSpec>,
+
+    /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
+    #[arg(long, value_name = "LANG")]
+    pub lang: Option<Lang>,
+
+    /// Print only errors to the terminal.
+    #[arg(long, short)]
+    pub quiet: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,6 +319,17 @@ mod tests {
             panic!("expected scan")
         };
         assert_eq!(a.format, Some(vec![Format::Md, Format::Json, Format::Csv]));
+    }
+
+    #[test]
+    fn report_defaults() {
+        let cli = Cli::try_parse_from(["scoras-pqc", "report", "--in", "d"]).unwrap();
+        let Command::Report(a) = cli.command else {
+            panic!("expected report")
+        };
+        assert_eq!(a.input, PathBuf::from("d"));
+        assert_eq!(a.format, vec![Format::Cbom, Format::Md, Format::Json]);
+        assert!(Cli::try_parse_from(["scoras-pqc", "report"]).is_err());
     }
 
     #[test]

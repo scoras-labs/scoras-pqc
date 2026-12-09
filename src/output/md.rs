@@ -535,6 +535,95 @@ pub fn tls(r: &TlsReport<'_>, lang: Lang) -> String {
     tidy(s)
 }
 
+/// `consolidated.md`: the merged inputs of `report`.
+pub fn report(r: &crate::report::Merged, lang: Lang) -> String {
+    let m = messages(lang);
+    let mut s = String::new();
+    let _ = writeln!(s, "# {}\n", m.report_title);
+    let _ = writeln!(s, "> {}\n", m.disclaimer);
+    let _ = writeln!(s, "{}\n", m.report_note);
+    let _ = writeln!(s, "| | |\n|---|---|");
+    let _ = writeln!(s, "| {} | {} |", m.generated, r.generated_at);
+    let _ = writeln!(s, "| {} | {TOOL_NAME} {VERSION} |", m.version);
+    let _ = writeln!(s, "| {} | {} |", m.findings, r.findings.len());
+    let _ = writeln!(s, "| {} | {} |", m.endpoints, r.endpoints.len());
+    let _ = writeln!(s, "\n## {}\n", m.report_inputs);
+    let _ = writeln!(
+        s,
+        "| {} | {} | {} | {} | {} |\n|---|---|---|---:|---:|",
+        m.report_file, m.report_kind, m.generated, m.findings, m.endpoints
+    );
+    for i in &r.inputs {
+        let _ = writeln!(
+            s,
+            "| {} | `{}` | {} | {} | {} |",
+            code(&i.file),
+            i.kind.as_str(),
+            cell(&i.generated_at),
+            i.findings,
+            i.endpoints
+        );
+    }
+    if !r.skipped.is_empty() {
+        let _ = writeln!(s, "\n## {}\n", m.report_skipped);
+        let _ = writeln!(s, "| {} | {} |\n|---|---|", m.report_file, m.report_reason);
+        for k in &r.skipped {
+            let _ = writeln!(s, "| {} | {} |", code(&k.file), cell(&k.reason));
+        }
+    }
+    let _ = writeln!(s, "\n## {}\n", m.summary);
+    severity_table(&mut s, &r.findings, m);
+    category_table(&mut s, &r.findings, m, lang);
+    let _ = writeln!(s, "\n{}", m.severity_note);
+    if !r.endpoints.is_empty() {
+        let _ = writeln!(s, "\n## {}\n", m.endpoints);
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} | {} |\n|---|---|---|---|---|---|",
+            m.endpoint, m.tls_version, m.key_exchange, m.hybrid, m.cert_key, m.cert_signature
+        );
+        for x in &r.endpoints {
+            let at = code(&format!("{}:{}", host_display(&x.host), x.port));
+            if !x.reachable() {
+                let _ = writeln!(
+                    s,
+                    "| {at} | | | | | {} |",
+                    cell(x.error.as_deref().unwrap_or(m.unreachable))
+                );
+                continue;
+            }
+            let _ = writeln!(
+                s,
+                "| {at} | {} | {} | {} | {} | {} |",
+                cell(&x.tls_version),
+                code(&x.key_exchange),
+                if x.hybrid { m.yes } else { m.no },
+                cell(&x.cert_key),
+                cell(&x.cert_signature)
+            );
+        }
+        let _ = writeln!(s, "\n{}", m.cert_note);
+    }
+    if r.findings.is_empty() {
+        let _ = writeln!(s, "\n{}", m.no_findings);
+    } else {
+        let more_in = format!("`{}`", files::REPORT_JSON);
+        inventory_section(&mut s, &r.findings, m);
+        let (inside, outside): (Vec<&Finding>, Vec<&Finding>) =
+            r.findings.iter().partition(|f| f.in_production());
+        if !inside.is_empty() {
+            findings_table(&mut s, m.findings_heading, &inside, m, &more_in, lang);
+        }
+        if !outside.is_empty() {
+            findings_table(&mut s, m.outside_heading, &outside, m, &more_in, lang);
+        }
+        rules_section(&mut s, &r.findings, m, lang);
+    }
+    nist(&mut s, m);
+    footer(&mut s, m);
+    tidy(s)
+}
+
 /// Collapse runs of blank lines left by optional sections.
 fn tidy(mut s: String) -> String {
     while s.contains("\n\n\n") {

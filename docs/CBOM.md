@@ -152,6 +152,48 @@ listed.
 | `relatedCryptoMaterialProperties.type` | `private-key` for `private-key-block`, with `format` `PEM`, or `DER`, `JWK` or `OpenSSH` for a parsed key file. For fixed material, the type comes from the words of the flagged identifier: `initialization-vector` (iv), `nonce`, `salt`, `seed`, otherwise `key`. |
 | `properties` | `scoras-pqc:rules`, `scoras-pqc:contexts`, `scoras-pqc:fingerprint` |
 
+## Consolidated CBOM (`report`)
+
+`scoras-pqc report --in DIR` merges the JSON of earlier `scan`, `tls` and
+`cert` runs into one CBOM, `consolidated.cdx.json`, in 1.6 or 1.7. It reads
+only those files; it never scans or probes anything. The components of every
+`scan` and `cert` finding are built as above, from the findings in the JSON, so
+a certificate or algorithm found by two runs is one component.
+
+What `report` adds:
+
+| CycloneDX field | Value |
+|---|---|
+| `serialNumber` | `urn:uuid:` derived from the input files and their findings |
+| `metadata.timestamp` | The latest `generated_at` among the inputs, so the same directory gives the same file |
+| `metadata.properties` | `scoras-pqc:disclaimer` and `scoras-pqc:inputs`, the file names read |
+| `components` (protocol) | One per reachable `tls` endpoint: `bom-ref` `crypto/protocol/<version>-<host>-<port>`, `name` `TLS 1.3 host:port`, `protocolProperties` `type`, `version` and `cipherSuites` (the negotiated suite), one occurrence with `location` `tls://host:port`, and properties `scoras-pqc:confidence` `high`, `scoras-pqc:detection` `network`, `scoras-pqc:category` and `scoras-pqc:hybrid` |
+| `components` (certificate, key and signature) | For each endpoint, the leaf certificate it presented (no subject or serial: the probe keeps neither), the algorithm component of its key and the algorithm component of its signature, in the same form as for a certificate read from a file. These carry the rule `tls-probe`, which stands for "read from the endpoint summary", not a catalog rule |
+| `certificateProperties.signatureAlgorithmRef` | The bom-ref of the certificate's signature algorithm component, for every certificate whose signature algorithm is in the algorithm catalog |
+| `dependencies` | The graph below |
+
+An unreachable endpoint has no protocol or certificate to describe and gets no
+component; it is in `consolidated.json`.
+
+### Dependencies
+
+`dependencies` is ordered by `ref`, and each `dependsOn` lists unique refs:
+
+```text
+protocol (TLS 1.3 host:port)
+  ├─ dependsOn  certificate         the leaf certificate it presented
+  └─ dependsOn  algorithm           the key exchange group it negotiated
+certificate
+  ├─ dependsOn  algorithm           the algorithm of its public key
+  └─ dependsOn  algorithm           the algorithm of its signature
+```
+
+The same links are made for a certificate found in a file by `scan` or
+`cert` (without the protocol). An entry is written only when it has at least
+one dependency, and every ref in it is a component of the file. The graph
+follows each endpoint: two endpoints that negotiated the same group share the
+algorithm component but have their own protocol and certificate.
+
 ## 1.6 and 1.7
 
 The two versions carry the same assets. Version 1.7 adds `algorithmFamily`

@@ -17,7 +17,7 @@ use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::tls::{self, Measurement, Status};
 use serde_json::Value;
 
-const SCHEMAS: &[&str] = &["findings", "tls", "baseline"];
+const SCHEMAS: &[&str] = &["findings", "tls", "baseline", "report"];
 
 fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -220,7 +220,7 @@ fn schema_enums_match_the_code() {
             SuppressionStatus::as_str
         )
     );
-    // The definitions both reports share are the same in both files.
+    // The definitions the reports share are the same in every file.
     let t = schema("tls");
     for def in keys(&t["$defs"]) {
         if let Some(own) = s["$defs"].get(&def) {
@@ -228,6 +228,17 @@ fn schema_enums_match_the_code() {
                 own, &t["$defs"][&def],
                 "$defs/{def} differs between schemas"
             );
+        }
+    }
+    let r = schema("report");
+    for (other, name) in [(&s, "findings"), (&t, "tls")] {
+        for def in keys(&r["$defs"]) {
+            if let Some(own) = other["$defs"].get(&def) {
+                assert_eq!(
+                    own, &r["$defs"][&def],
+                    "$defs/{def} differs between report and {name}"
+                );
+            }
         }
     }
     assert_eq!(
@@ -434,4 +445,52 @@ fn tls_report_with_a_failed_endpoint_matches() {
     let value: Value = serde_json::from_str(&json::tls(&report)).unwrap();
     assert!(value["endpoints"][1]["error"].is_string(), "{value}");
     check("tls", &value, "TLS report with a failed endpoint");
+}
+
+/// The consolidated report of `scan`, `tls` and `cert` output matches its
+/// schema, and the schema rejects what it should.
+#[test]
+fn consolidated_report_matches() {
+    let root: PathBuf =
+        std::env::temp_dir().join(format!("scoras-pqc-schema-report-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let input = root.join("in");
+    std::fs::create_dir_all(&input).unwrap();
+    let reports = manifest().join("examples/reports");
+    std::fs::copy(reports.join("findings.json"), input.join("scan.json")).unwrap();
+    std::fs::copy(reports.join("tls.json"), input.join("tls.json")).unwrap();
+    std::fs::write(input.join("other.json"), "{}").unwrap();
+    let out = root.join("out");
+    let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .args(["report", "--format", "json", "-q", "--in"])
+        .arg(&input)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    let report = load(&out.join("consolidated.json"));
+    let _ = std::fs::remove_dir_all(&root);
+    check("report", &report, "the consolidated report");
+    assert!(report["skipped"][0]["file"] == "other.json");
+    let published = schema("report");
+    for (what, bad) in [
+        ("other kind", {
+            let mut v = report.clone();
+            v["kind"] = "scan".into();
+            v
+        }),
+        ("other schema_version", {
+            let mut v = report.clone();
+            v["schema_version"] = 2.into();
+            v
+        }),
+        ("unknown input kind", {
+            let mut v = report.clone();
+            v["inputs"][0]["kind"] = "cert".into();
+            v
+        }),
+    ] {
+        assert!(!errors(&published, &bad).is_empty(), "{what} was accepted");
+    }
 }

@@ -12,7 +12,7 @@ pub mod targets;
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::model::{Finding, Primitive};
 use crate::{algorithms, catalog};
@@ -54,7 +54,7 @@ pub struct Measurement {
 }
 
 /// All rounds for one endpoint, reduced to what the report needs.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HostSummary {
     pub host: String,
     pub port: u16,

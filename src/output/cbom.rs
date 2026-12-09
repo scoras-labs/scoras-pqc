@@ -12,9 +12,13 @@ use aws_lc_rs::digest::{Context, SHA256};
 use serde_json::{Map, Value, json};
 
 use super::{CbomSpec, DISCLAIMER, ScanReport, quantum_rank};
+use crate::algorithms::{self, Resolved};
 use crate::model::{
-    Certificate, CertificateKind, ClassicalStatus, Finding, Primitive, QuantumStatus,
+    Category, Certificate, CertificateKind, ClassicalStatus, Confidence, Detection, Finding,
+    Primitive, QuantumStatus, Severity,
 };
+use crate::report::Merged;
+use crate::tls::HostSummary;
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
 /// Property namespace for fields CycloneDX does not define.
@@ -496,6 +500,10 @@ fn serial_number(r: &ScanReport<'_>) -> String {
         ctx.update(&[0]);
         ctx.update(f.fingerprint.as_bytes());
     }
+    urn_uuid(ctx)
+}
+
+fn urn_uuid(ctx: Context) -> String {
     let d = ctx.finish();
     let mut b = [0u8; 16];
     b.copy_from_slice(&d.as_ref()[..16]);
@@ -516,6 +524,28 @@ fn serial_number(r: &ScanReport<'_>) -> String {
 /// quantum status (as in the inventory), then certificates and related
 /// material by location.
 fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
+    build(findings, spec).components
+}
+
+/// A certificate component and what it links to.
+struct CertLink {
+    /// Fingerprint of the finding the certificate comes from.
+    fingerprint: String,
+    bom_ref: String,
+    /// bom-ref of the algorithm component of its key.
+    key_ref: Option<String>,
+}
+
+/// The components of a CBOM, and the references that tie them to findings.
+struct Built {
+    components: Vec<Value>,
+    /// bom-ref of the algorithm component each finding contributed to, by
+    /// the finding's fingerprint.
+    algorithms: BTreeMap<String, String>,
+    certificates: Vec<CertLink>,
+}
+
+fn build(findings: &[Finding], spec: CbomSpec) -> Built {
     type Key<'a> = (u8, &'static str, &'a str, Option<&'a str>);
     let mut assets: BTreeMap<Key<'_>, Asset<'_>> = BTreeMap::new();
     let mut certificates: Vec<(&Finding, &Certificate, Option<Key<'_>>)> = Vec::new();
@@ -567,13 +597,38 @@ fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
         .zip(&out)
         .map(|(k, c)| (*k, c["bom-ref"].as_str().unwrap_or_default().to_string()))
         .collect();
-    out.extend(certificates.into_iter().map(|(f, c, key)| {
+    let mut algorithms = BTreeMap::new();
+    for (k, a) in &assets {
+        for f in &a.findings {
+            algorithms.insert(f.fingerprint.clone(), refs[k].clone());
+        }
+    }
+    let first_certificate = out.len();
+    let mut links: Vec<(String, Option<String>)> = Vec::new();
+    for (f, c, key) in certificates {
         let r = key.and_then(|k| refs.get(&k)).map(String::as_str);
-        certificate_component(f, c, r, spec)
-    }));
+        out.push(certificate_component(f, c, r, spec));
+        links.push((f.fingerprint.clone(), r.map(str::to_string)));
+    }
     out.extend(material.into_iter().map(material_component));
     unique_refs(&mut out);
-    out
+    let certificates = links
+        .into_iter()
+        .enumerate()
+        .map(|(i, (fingerprint, key_ref))| CertLink {
+            fingerprint,
+            bom_ref: out[first_certificate + i]["bom-ref"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            key_ref,
+        })
+        .collect();
+    Built {
+        components: out,
+        algorithms,
+        certificates,
+    }
 }
 
 /// bom-ref must be unique; references that slug the same get a suffix.
@@ -616,6 +671,273 @@ pub fn scan(r: &ScanReport<'_>) -> String {
     let mut s = serde_json::to_string_pretty(&bom).expect("CBOM serializes");
     s.push('\n');
     s
+}
+
+/// Rule id of the assets taken from a `tls` endpoint summary (the negotiated
+/// group, the certificate key and its signature), not from a catalog rule.
+const ENDPOINT_RULE: &str = "tls-probe";
+
+/// The location of an endpoint in occurrences.
+fn endpoint_location(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("tls://[{host}]:{port}")
+    } else {
+        format!("tls://{host}:{port}")
+    }
+}
+
+/// The key of a certificate as `tls` names it (`RSA-2048`, `ECDSA P-256`,
+/// `Ed25519`, `ML-DSA-65`) as a catalog algorithm and parameter.
+fn endpoint_key(name: &str) -> Option<(Resolved, Option<String>)> {
+    if let Some(bits) = name.strip_prefix("RSA-")
+        && !bits.is_empty()
+        && bits.bytes().all(|b| b.is_ascii_digit())
+    {
+        return algorithms::lookup("RSA", Primitive::Signature).map(|r| (r, Some(bits.into())));
+    }
+    algorithms::lookup(name, Primitive::Signature)
+        .or_else(|| algorithms::lookup_any(name))
+        .map(|r| (r, None))
+}
+
+/// A finding that stands for an asset of an endpoint.
+fn endpoint_finding(host: &str, port: u16, evidence: String) -> Finding {
+    let mut f = Finding::new(
+        ENDPOINT_RULE,
+        Category::TlsEndpoint,
+        Severity::Info,
+        evidence,
+    );
+    f.file = Some(endpoint_location(host, port));
+    f.host = Some(host.to_string());
+    f.port = Some(port);
+    f.confidence = Confidence::High;
+    f.detection = Detection::Network;
+    f
+}
+
+/// The signature algorithm of a certificate as a finding of its own, so that
+/// it becomes an algorithm component like any other.
+fn signature_finding(cert: &Finding) -> Option<Finding> {
+    let name = cert.certificate.as_ref()?.signature_algorithm.as_deref()?;
+    let r = algorithms::lookup(name, Primitive::Signature)?;
+    let mut f = cert.clone();
+    f.certificate = None;
+    f.asset = None;
+    r.apply(&mut f);
+    f.fingerprint = format!("{}#signature", cert.fingerprint);
+    Some(f)
+}
+
+/// What an endpoint contributed, to link its protocol afterwards.
+struct EndpointAssets<'a> {
+    summary: &'a HostSummary,
+    key_exchange: Option<String>,
+    certificate: Option<String>,
+}
+
+/// The consolidated CBOM of `report`: the components of every `scan` and
+/// `cert` finding, the protocol, certificate, key and signature algorithm of
+/// every reachable `tls` endpoint, and the `dependencies` that tie them.
+pub fn report(m: &Merged, spec: CbomSpec) -> String {
+    let mut all: Vec<Finding> = m
+        .findings
+        .iter()
+        .filter(|f| f.file.is_some())
+        .cloned()
+        .collect();
+
+    // Endpoint assets as findings, so one code path builds every component.
+    let mut synthetic: Vec<Finding> = Vec::new();
+    // Per reachable endpoint: index of its key exchange and certificate.
+    let mut tags: Vec<(Option<usize>, Option<usize>)> = Vec::new();
+    let reachable: Vec<&HostSummary> = m.endpoints.iter().filter(|e| e.reachable()).collect();
+    for e in &reachable {
+        let mut kex = None;
+        if let Some(r) = algorithms::lookup(&e.key_exchange, Primitive::KeyEstablishment) {
+            let mut f = endpoint_finding(
+                &e.host,
+                e.port,
+                format!("negotiated {} ({})", e.key_exchange, e.tls_version),
+            );
+            r.apply(&mut f);
+            synthetic.push(f);
+            kex = Some(synthetic.len() - 1);
+        }
+        let mut cert = None;
+        if let Some((r, parameter)) = endpoint_key(&e.cert_key) {
+            let mut f =
+                endpoint_finding(&e.host, e.port, format!("certificate key {}", e.cert_key));
+            r.apply(&mut f);
+            if let (Some(a), Some(p)) = (f.asset.as_mut(), parameter) {
+                a.parameter = Some(p);
+            }
+            f.certificate = Some(Certificate {
+                kind: CertificateKind::Certificate,
+                format: "X.509".into(),
+                subject: None,
+                issuer: Some(e.cert_issuer.clone()).filter(|i| !i.is_empty()),
+                serial_number: None,
+                not_before: None,
+                not_after: None,
+                signature_algorithm: Some(e.cert_signature.clone()).filter(|s| !s.is_empty()),
+            });
+            synthetic.push(f);
+            cert = Some(synthetic.len() - 1);
+        }
+        tags.push((kex, cert));
+    }
+    crate::fingerprint::assign(&mut synthetic);
+    all.extend(synthetic.iter().cloned());
+    let signatures: Vec<Finding> = all.iter().filter_map(signature_finding).collect();
+    all.extend(signatures);
+
+    let mut built = build(&all, spec);
+
+    // Certificates name their signature algorithm; the graph ties each to
+    // its key and signature algorithm.
+    let mut deps: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for link in &built.certificates {
+        let sig = built
+            .algorithms
+            .get(&format!("{}#signature", link.fingerprint))
+            .cloned();
+        if let Some(sig) = &sig
+            && let Some(c) = built
+                .components
+                .iter_mut()
+                .find(|c| c["bom-ref"] == link.bom_ref.as_str())
+        {
+            c["cryptoProperties"]["certificateProperties"]["signatureAlgorithmRef"] = json!(sig);
+        }
+        let entry = deps.entry(link.bom_ref.clone()).or_default();
+        entry.extend(link.key_ref.iter().cloned());
+        entry.extend(sig);
+    }
+
+    // One protocol component per reachable endpoint.
+    let by_fp: BTreeMap<&str, &CertLink> = built
+        .certificates
+        .iter()
+        .map(|l| (l.fingerprint.as_str(), l))
+        .collect();
+    let endpoints: Vec<EndpointAssets<'_>> = reachable
+        .iter()
+        .zip(&tags)
+        .map(|(e, (kex, cert))| EndpointAssets {
+            summary: e,
+            key_exchange: kex
+                .and_then(|i| built.algorithms.get(&synthetic[i].fingerprint))
+                .cloned(),
+            certificate: cert
+                .and_then(|i| by_fp.get(synthetic[i].fingerprint.as_str()))
+                .map(|l| l.bom_ref.clone()),
+        })
+        .collect();
+    let first_protocol = built.components.len();
+    for a in &endpoints {
+        built.components.push(endpoint_protocol(a.summary));
+    }
+    unique_refs(&mut built.components);
+    for (i, a) in endpoints.iter().enumerate() {
+        let r = built.components[first_protocol + i]["bom-ref"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        let entry = deps.entry(r).or_default();
+        entry.extend(a.certificate.iter().cloned());
+        entry.extend(a.key_exchange.iter().cloned());
+    }
+
+    let dependencies: Vec<Value> = deps
+        .into_iter()
+        .filter(|(_, d)| !d.is_empty())
+        .map(|(r, d)| json!({ "ref": r, "dependsOn": d.into_iter().collect::<Vec<_>>() }))
+        .collect();
+
+    let mut ctx = Context::new(&SHA256);
+    ctx.update(m.generated_at.as_bytes());
+    for i in &m.inputs {
+        ctx.update(&[0]);
+        ctx.update(i.file.as_bytes());
+    }
+    for f in &all {
+        ctx.update(&[0]);
+        ctx.update(f.fingerprint.as_bytes());
+    }
+    let inputs = m
+        .inputs
+        .iter()
+        .map(|i| i.file.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let bom = json!({
+        "$schema": format!("http://cyclonedx.org/schema/bom-{}.schema.json", spec.as_str()),
+        "bomFormat": "CycloneDX",
+        "specVersion": spec.as_str(),
+        "serialNumber": urn_uuid(ctx),
+        "version": 1,
+        "metadata": {
+            "timestamp": m.generated_at,
+            "tools": {
+                "components": [{
+                    "type": "application",
+                    "name": TOOL_NAME,
+                    "version": VERSION,
+                    "publisher": VENDOR,
+                    "externalReferences": [{ "type": "website", "url": REPO_URL }],
+                }]
+            },
+            "properties": [
+                property("disclaimer", DISCLAIMER),
+                property("inputs", inputs),
+            ],
+        },
+        "components": built.components,
+        "dependencies": dependencies,
+    });
+    let mut s = serde_json::to_string_pretty(&bom).expect("CBOM serializes");
+    s.push('\n');
+    s
+}
+
+/// The protocol an endpoint negotiated.
+fn endpoint_protocol(e: &HostSummary) -> Value {
+    let (kind, version) = match e.tls_version.split_once(' ') {
+        Some(("TLS", v)) => ("tls", v),
+        Some((_, v)) => ("other", v),
+        None => ("other", ""),
+    };
+    let shown = if e.host.contains(':') {
+        format!("[{}]", e.host)
+    } else {
+        e.host.clone()
+    };
+    let name = format!("{} {shown}:{}", e.tls_version, e.port);
+    let mut pp = Map::new();
+    pp.insert("type".into(), json!(kind));
+    if !version.is_empty() {
+        pp.insert("version".into(), json!(version));
+    }
+    if !e.cipher_suite.is_empty() {
+        pp.insert("cipherSuites".into(), json!([{ "name": e.cipher_suite }]));
+    }
+    json!({
+        "type": "cryptographic-asset",
+        "bom-ref": format!("crypto/protocol/{}", slug(&format!("{} {} {}", e.tls_version, e.host, e.port))),
+        "name": name,
+        "cryptoProperties": { "assetType": "protocol", "protocolProperties": pp },
+        "evidence": { "occurrences": [{
+            "location": endpoint_location(&e.host, e.port),
+            "additionalContext": format!("{}, key exchange {}", e.tls_version, e.key_exchange),
+        }] },
+        "properties": [
+            property("confidence", "high"),
+            property("detection", "network"),
+            property("category", e.category.as_str()),
+            property("hybrid", e.hybrid.to_string()),
+        ],
+    })
 }
 
 #[cfg(test)]
