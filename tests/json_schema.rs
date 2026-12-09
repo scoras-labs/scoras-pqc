@@ -17,7 +17,7 @@ use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::tls::{self, Measurement, Status};
 use serde_json::Value;
 
-const SCHEMAS: &[&str] = &["findings", "tls", "baseline"];
+const SCHEMAS: &[&str] = &["findings", "tls", "ssh", "baseline"];
 
 fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -226,6 +226,15 @@ fn schema_enums_match_the_code() {
         if let Some(own) = s["$defs"].get(&def) {
             assert_eq!(
                 own, &t["$defs"][&def],
+                "$defs/{def} differs between schemas"
+            );
+        }
+    }
+    let ssh = schema("ssh");
+    for def in keys(&ssh["$defs"]) {
+        if let Some(own) = s["$defs"].get(&def) {
+            assert_eq!(
+                own, &ssh["$defs"][&def],
                 "$defs/{def} differs between schemas"
             );
         }

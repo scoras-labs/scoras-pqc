@@ -213,6 +213,10 @@ Details, dates and the rule-by-rule mapping: [docs/NIST.md](docs/NIST.md).
 | `tls` | `tls.json` | JSON, every round and endpoint ([schema](schemas/tls.schema.json)) | Automation |
 | `tls` | `tls-measurements.csv` | CSV, one row per handshake | Spreadsheets |
 | `tls` | `readiness.svg` | SVG chart per category | Slides, reports |
+| `ssh` | `ssh-report.md` | Markdown | People |
+| `ssh` | `ssh.json` | JSON, every endpoint and what it offers ([schema](schemas/ssh.schema.json)) | Automation |
+| `ssh` | `ssh-endpoints.csv` | CSV, one row per endpoint | Spreadsheets |
+| `ssh` | `ssh.cdx.json` | CycloneDX CBOM (`--format cbom`) | Cryptographic inventory |
 
 Choose formats with `--format md,json,csv[,svg]` and the language with
 `--lang en|pt` (default: from `LANG`, else English).

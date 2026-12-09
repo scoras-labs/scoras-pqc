@@ -1,0 +1,558 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/scoras-labs/scoras-pqc/main/schemas/ssh.schema.json",
+  "title": "Scoras PQC SSH report (ssh.json)",
+  "description": "Written by `scoras-pqc ssh`. `schema_version` changes only on a breaking change. A minor release may add fields; the schema allows unknown fields so that a consumer validating with an older schema keeps working.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "ssh"
+    },
+    "tool": {
+      "$ref": "#/$defs/tool"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "endpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reachable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hybrid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_severity": {
+          "$ref": "#/$defs/by_severity"
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "endpoints",
+        "reachable",
+        "hybrid",
+        "by_severity",
+        "duration_seconds"
+      ]
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "disclaimer": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "tool",
+    "generated_at",
+    "summary",
+    "endpoints",
+    "findings",
+    "disclaimer"
+  ],
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC time, RFC 3339."
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Stable identity of a finding across runs (see docs/USAGE.md#fingerprints)."
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "vendor",
+        "url"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "info"
+      ],
+      "description": "Migration priority, not exploitability."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "quantum-vulnerable",
+        "secret",
+        "hardcoded-key",
+        "secret-in-test",
+        "weak-algorithm",
+        "unauthenticated-cipher",
+        "fake-pqc",
+        "tls-config",
+        "weak-randomness",
+        "pqc-signal",
+        "tls-endpoint"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "description": "How the finding was detected; never changes the severity."
+    },
+    "detection": {
+      "type": "string",
+      "enum": [
+        "pattern",
+        "ast",
+        "parsed",
+        "network"
+      ]
+    },
+    "context": {
+      "type": "string",
+      "enum": [
+        "production",
+        "test",
+        "vendor",
+        "generated",
+        "docs",
+        "example"
+      ]
+    },
+    "primitive": {
+      "type": "string",
+      "enum": [
+        "key-establishment",
+        "signature",
+        "cipher",
+        "cipher-mode",
+        "hash",
+        "random",
+        "protocol",
+        "certificate",
+        "private-key",
+        "credential",
+        "key-material"
+      ]
+    },
+    "quantum_status": {
+      "type": "string",
+      "enum": [
+        "vulnerable",
+        "weakened",
+        "safe",
+        "hybrid",
+        "unknown"
+      ]
+    },
+    "classical_status": {
+      "type": "string",
+      "enum": [
+        "acceptable",
+        "deprecated",
+        "broken",
+        "unknown"
+      ]
+    },
+    "usage": {
+      "type": "string",
+      "enum": [
+        "security",
+        "non-security",
+        "unknown"
+      ],
+      "description": "Security or non-security use, for rules that classify it (weak hashes)."
+    },
+    "by_severity": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "medium": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "low": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "info": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "primitive": {
+          "$ref": "#/$defs/primitive"
+        },
+        "algorithm": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "primitive"
+      ]
+    },
+    "deadline": {
+      "type": "object",
+      "properties": {
+        "deprecated_after": {
+          "type": "integer"
+        },
+        "disallowed_after": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deprecated_after",
+        "disallowed_after",
+        "source"
+      ]
+    },
+    "certificate_kind": {
+      "type": "string",
+      "enum": [
+        "certificate",
+        "request"
+      ],
+      "description": "An X.509 certificate or a PKCS #10 certificate signing request."
+    },
+    "certificate": {
+      "type": "object",
+      "description": "A certificate or certificate request read from a file: whom it names, who issued it and how long it is valid. Never key material.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/certificate_kind"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "PEM",
+            "DER"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject distinguished name (C=BR, O=Example, CN=example.com)."
+        },
+        "issuer": {
+          "type": "string",
+          "description": "Issuer distinguished name; certificates only."
+        },
+        "serial_number": {
+          "type": "string",
+          "description": "Serial number in hexadecimal, bytes separated by colons; certificates only."
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Start of the validity period (UTC); certificates only."
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End of the validity period (UTC); certificates only."
+        },
+        "signature_algorithm": {
+          "type": "string",
+          "description": "Signature algorithm (RSA-SHA256, ML-DSA-65), or its OID when it is not known."
+        }
+      },
+      "required": [
+        "kind",
+        "format"
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "Rule id; see docs/RULES.md."
+        },
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "file": {
+          "type": "string",
+          "description": "Path relative to the scan root, with `/` separators."
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "evidence": {
+          "type": "string",
+          "description": "The flagged text; secret values are redacted."
+        },
+        "family": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "detection": {
+          "$ref": "#/$defs/detection"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "asset": {
+          "$ref": "#/$defs/asset"
+        },
+        "quantum_status": {
+          "$ref": "#/$defs/quantum_status"
+        },
+        "classical_status": {
+          "$ref": "#/$defs/classical_status"
+        },
+        "replacement": {
+          "type": "string"
+        },
+        "deadline": {
+          "$ref": "#/$defs/deadline"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "certificate": {
+          "$ref": "#/$defs/certificate"
+        },
+        "title": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "cwe": {
+          "type": "string",
+          "pattern": "^CWE-[0-9]+$"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "category",
+        "severity",
+        "evidence",
+        "family",
+        "confidence",
+        "detection",
+        "fingerprint",
+        "title",
+        "remediation",
+        "references"
+      ]
+    },
+    "offered": {
+      "type": "object",
+      "description": "One algorithm name from a name-list of the server, with what the algorithm catalog says about it. A name the catalog does not know has only `name`.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name as the server sent it, for example `curve25519-sha256`."
+        },
+        "algorithm": {
+          "type": "string",
+          "description": "Catalog name of the algorithm, for example `X25519`."
+        },
+        "parameter": {
+          "type": "string",
+          "description": "Parameter the spelling fixes, for example `P-256`."
+        },
+        "quantum_status": {
+          "$ref": "#/$defs/quantum_status"
+        },
+        "classical_status": {
+          "$ref": "#/$defs/classical_status"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "endpoint": {
+      "type": "object",
+      "description": "What one probe of one SSH endpoint saw.",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error"
+          ]
+        },
+        "error": {
+          "type": "string",
+          "description": "Why no key exchange list was read; present only when status is `error`."
+        },
+        "protocol_version": {
+          "type": "string",
+          "description": "Protocol version of the identification string, for example `2.0`. Empty when no identification string was read."
+        },
+        "software": {
+          "type": "string",
+          "description": "Software and comments of the identification string, as the server sent them (printable ASCII only)."
+        },
+        "kex": {
+          "type": "array",
+          "description": "Key exchange algorithms offered, in the server's order of preference. Signalling names (`ext-info-*`, `kex-strict-*`) are left out.",
+          "items": {
+            "$ref": "#/$defs/offered"
+          }
+        },
+        "host_key": {
+          "type": "array",
+          "description": "Host key (signature) algorithms offered.",
+          "items": {
+            "$ref": "#/$defs/offered"
+          }
+        },
+        "encryption": {
+          "type": "array",
+          "description": "Ciphers offered, both directions, each name once.",
+          "items": {
+            "$ref": "#/$defs/offered"
+          }
+        },
+        "preferred_kex": {
+          "type": "string",
+          "description": "The first key exchange algorithm offered."
+        },
+        "hybrid": {
+          "type": "boolean",
+          "description": "True when the server offers at least one hybrid post-quantum key exchange. This is what the server offers, not what a client negotiates."
+        },
+        "latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "measured_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "category",
+        "host",
+        "port",
+        "status",
+        "protocol_version",
+        "software",
+        "kex",
+        "host_key",
+        "encryption",
+        "preferred_kex",
+        "hybrid",
+        "latency_ms",
+        "measured_at"
+      ]
+    }
+  }
+}

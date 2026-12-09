@@ -104,8 +104,10 @@ fn scanner_does_not_depend_on_the_tls_module() {
     for file in &files {
         let text = std::fs::read_to_string(file).expect("read source file");
         assert!(
-            !text.contains("crate::tls") && !text.contains("super::tls"),
-            "{} uses the TLS module",
+            !text.contains("crate::tls")
+                && !text.contains("super::tls")
+                && !text.contains("crate::ssh"),
+            "{} uses the TLS or SSH module",
             file.display()
         );
     }

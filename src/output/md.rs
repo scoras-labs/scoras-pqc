@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use super::{MD_MAX_FINDINGS, ScanReport, TlsReport, files, severity_counts};
+use super::{MD_MAX_FINDINGS, ScanReport, SshReport, TlsReport, files, severity_counts};
 use crate::catalog::{self, category_text};
 use crate::i18n::{Lang, Messages, fill, messages};
 use crate::model::{Category, Context, Finding};
@@ -526,6 +526,126 @@ pub fn tls(r: &TlsReport<'_>, lang: Lang) -> String {
     let _ = writeln!(s, "\n{}", m.severity_note);
     if !r.findings.is_empty() {
         let more_in = format!("`{}`", files::TLS_JSON);
+        let all: Vec<&Finding> = r.findings.iter().collect();
+        findings_table(&mut s, m.findings_heading, &all, m, &more_in, lang);
+        rules_section(&mut s, r.findings, m, lang);
+    }
+    nist(&mut s, m);
+    footer(&mut s, m);
+    tidy(s)
+}
+
+/// One offered algorithm: the name sent, then what the catalog says.
+fn offered_line(o: &crate::ssh::Offered, m: &Messages) -> String {
+    let Some(algorithm) = &o.algorithm else {
+        return format!("- {}", code(&o.name));
+    };
+    let mut what = algorithm.clone();
+    if let Some(p) = &o.parameter {
+        what = format!("{what} {p}");
+    }
+    let status: Vec<&str> = [
+        o.quantum_status.map(|q| m.quantum_label(q)),
+        o.classical_status.map(|c| m.classical_label(c)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if status.is_empty() {
+        format!("- {} → {}", code(&o.name), cell(&what))
+    } else {
+        format!(
+            "- {} → {} · {}",
+            code(&o.name),
+            cell(&what),
+            status.join(" · ")
+        )
+    }
+}
+
+/// `ssh-report.md`.
+pub fn ssh(r: &SshReport<'_>, lang: Lang) -> String {
+    let m = messages(lang);
+    let mut s = String::new();
+    let reachable = r.observations.iter().filter(|x| x.reachable()).count();
+    let hybrid = r.observations.iter().filter(|x| x.hybrid).count();
+    let _ = writeln!(s, "# {}\n", m.ssh_title);
+    let _ = writeln!(s, "> {}\n", m.disclaimer);
+    let _ = writeln!(s, "| | |\n|---|---|");
+    let rows: [(&str, String); 6] = [
+        (m.generated, r.generated_at.clone()),
+        (m.version, format!("{TOOL_NAME} {VERSION}")),
+        (m.endpoints, r.observations.len().to_string()),
+        (m.reachable, reachable.to_string()),
+        (m.hybrid, hybrid.to_string()),
+        (m.duration, format!("{:.2} s", r.duration_secs)),
+    ];
+    for (k, v) in rows {
+        let _ = writeln!(s, "| {k} | {v} |");
+    }
+    let _ = writeln!(s, "\n{}", m.ssh_method);
+
+    let _ = writeln!(s, "\n## {}\n", m.endpoints);
+    let up: Vec<_> = r.observations.iter().filter(|x| x.reachable()).collect();
+    if !up.is_empty() {
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} |\n|---|---|---|---|---|",
+            m.endpoint, m.category, m.ssh_software, m.ssh_preferred, m.hybrid
+        );
+        for x in &up {
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} | {} | {} |",
+                code(&format!("{}:{}", host_display(&x.host), x.port)),
+                cell(&x.category),
+                cell(&x.software),
+                code(&x.preferred_kex),
+                if x.hybrid { m.yes } else { m.no }
+            );
+        }
+    }
+    let down: Vec<_> = r.observations.iter().filter(|x| !x.reachable()).collect();
+    if !down.is_empty() {
+        let _ = writeln!(
+            s,
+            "\n| {} | {} | {} |\n|---|---|---|",
+            m.endpoint, m.category, m.error
+        );
+        for x in down {
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} |",
+                code(&format!("{}:{}", host_display(&x.host), x.port)),
+                cell(&x.category),
+                cell(x.error.as_deref().unwrap_or(m.unreachable))
+            );
+        }
+    }
+    for x in &up {
+        let _ = writeln!(
+            s,
+            "\n### {}\n",
+            code(&format!("{}:{}", host_display(&x.host), x.port))
+        );
+        for (title, items) in [
+            (m.key_exchange, &x.kex),
+            (m.ssh_host_keys, &x.host_key),
+            (m.ssh_ciphers, &x.encryption),
+        ] {
+            let _ = writeln!(s, "**{title}**\n");
+            for item in items {
+                let _ = writeln!(s, "{}", offered_line(item, m));
+            }
+            let _ = writeln!(s);
+        }
+    }
+
+    let _ = writeln!(s, "\n## {}\n", m.summary);
+    severity_table(&mut s, r.findings, m);
+    let _ = writeln!(s, "\n{}", m.severity_note);
+    if !r.findings.is_empty() {
+        let more_in = format!("`{}`", files::SSH_JSON);
         let all: Vec<&Finding> = r.findings.iter().collect();
         findings_table(&mut s, m.findings_heading, &all, m, &more_in, lang);
         rules_section(&mut s, r.findings, m, lang);

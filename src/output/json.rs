@@ -9,12 +9,13 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::{
-    DISCLAIMER, InventoryRow, SCHEMA_VERSION, ScanReport, TlsReport, inventory, quantum_counts,
-    severity_counts,
+    DISCLAIMER, InventoryRow, SCHEMA_VERSION, ScanReport, SshReport, TlsReport, inventory,
+    quantum_counts, severity_counts,
 };
 use crate::catalog::{self, Reference};
 use crate::model::{Context, Finding};
 use crate::scan::suppress::{Suppression, SuppressionStatus};
+use crate::ssh::Observation;
 use crate::tls::{CategoryRow, HostSummary, Measurement};
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
 
@@ -274,6 +275,47 @@ pub fn tls(r: &TlsReport<'_>) -> String {
         categories: &r.categories,
         endpoints: r.summaries,
         measurements: r.measurements,
+        findings: r.findings.iter().map(enrich).collect(),
+        disclaimer: DISCLAIMER,
+    })
+}
+
+#[derive(Serialize)]
+struct SshSummary {
+    endpoints: usize,
+    reachable: usize,
+    hybrid: usize,
+    by_severity: BySeverity,
+    duration_seconds: f64,
+}
+
+#[derive(Serialize)]
+struct SshJson<'a> {
+    schema_version: u32,
+    kind: &'static str,
+    tool: Tool,
+    generated_at: &'a str,
+    summary: SshSummary,
+    endpoints: &'a [Observation],
+    findings: Vec<JsonFinding<'a>>,
+    disclaimer: &'static str,
+}
+
+/// `ssh.json`.
+pub fn ssh(r: &SshReport<'_>) -> String {
+    render(&SshJson {
+        schema_version: SCHEMA_VERSION,
+        kind: "ssh",
+        tool: TOOL,
+        generated_at: &r.generated_at,
+        summary: SshSummary {
+            endpoints: r.observations.len(),
+            reachable: r.observations.iter().filter(|o| o.reachable()).count(),
+            hybrid: r.observations.iter().filter(|o| o.hybrid).count(),
+            by_severity: by_severity(r.findings),
+            duration_seconds: seconds(r.duration_secs),
+        },
+        endpoints: r.observations,
         findings: r.findings.iter().map(enrich).collect(),
         disclaimer: DISCLAIMER,
     })

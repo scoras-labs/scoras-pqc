@@ -12,10 +12,13 @@ use aws_lc_rs::digest::{Context, SHA256};
 use serde_json::{Map, Value, json};
 
 use super::{CbomSpec, DISCLAIMER, ScanReport, quantum_rank};
+
+mod ssh_bom;
 use crate::model::{
     Certificate, CertificateKind, ClassicalStatus, Finding, Primitive, QuantumStatus,
 };
 use crate::{REPO_URL, TOOL_NAME, VENDOR, VERSION};
+pub use ssh_bom::ssh;
 
 /// Property namespace for fields CycloneDX does not define.
 const NS: &str = "scoras-pqc";
@@ -185,10 +188,12 @@ fn property(name: &str, value: impl Into<String>) -> Value {
 
 fn occurrence(f: &Finding) -> Value {
     let mut o = Map::new();
-    o.insert(
-        "location".into(),
-        json!(f.file.as_deref().unwrap_or_default()),
-    );
+    let location = match (&f.file, &f.host, f.port) {
+        (Some(file), _, _) => file.clone(),
+        (None, Some(host), Some(port)) => format!("{host}:{port}"),
+        _ => String::new(),
+    };
+    o.insert("location".into(), json!(location));
     if let Some(line) = f.line {
         o.insert("line".into(), json!(line));
     }
@@ -260,11 +265,6 @@ fn usage_properties(findings: &[&Finding]) -> Vec<Value> {
 }
 
 fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
-    let display = match a.parameter {
-        Some(p) if p.starts_with(a.name) => p.to_string(),
-        Some(p) => format!("{} {p}", a.name),
-        None => a.name.to_string(),
-    };
     let first = a.findings[0];
     let mut props = common_properties(&a.findings);
     if let Some(p) = a.parameter {
@@ -294,6 +294,38 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         });
     }
 
+    algorithm_component(
+        &AlgorithmSpec {
+            name: a.name,
+            primitive: a.primitive,
+            parameter: a.parameter,
+            quantum: first.quantum_status,
+            classical: first.classical_status,
+            props,
+            occurrences,
+        },
+        spec,
+    )
+}
+
+/// What an algorithm component is built from.
+struct AlgorithmSpec<'a> {
+    name: &'a str,
+    primitive: Primitive,
+    parameter: Option<&'a str>,
+    quantum: Option<QuantumStatus>,
+    classical: Option<ClassicalStatus>,
+    props: Vec<Value>,
+    occurrences: Vec<Value>,
+}
+
+/// The CycloneDX component of one algorithm.
+fn algorithm_component(a: &AlgorithmSpec<'_>, spec: CbomSpec) -> Value {
+    let display = match a.parameter {
+        Some(p) if p.starts_with(a.name) => p.to_string(),
+        Some(p) => format!("{} {p}", a.name),
+        None => a.name.to_string(),
+    };
     let mut ap = Map::new();
     let param = a.parameter.unwrap_or("");
     let mut prim = primitive(a.name, a.primitive).unwrap_or("unknown");
@@ -348,12 +380,7 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
             ap.insert("padding".into(), json!("pkcs1v15"));
         }
     }
-    if let Some(lv) = nist_level(
-        a.name,
-        set.as_deref(),
-        first.quantum_status,
-        first.classical_status,
-    ) {
+    if let Some(lv) = nist_level(a.name, set.as_deref(), a.quantum, a.classical) {
         ap.insert("nistQuantumSecurityLevel".into(), json!(lv));
     }
     let base = match a.parameter {
@@ -370,8 +397,8 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         "bom-ref": format!("crypto/algorithm/{base}"),
         "name": display,
         "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": ap },
-        "evidence": { "occurrences": occurrences },
-        "properties": props,
+        "evidence": { "occurrences": a.occurrences },
+        "properties": a.props,
     })
 }
 
@@ -488,11 +515,15 @@ fn certificate_component(f: &Finding, c: &Certificate, key: Option<&str>, spec: 
 
 /// `urn:uuid:` from a SHA-256 of the run, formatted as a version 8 UUID.
 fn serial_number(r: &ScanReport<'_>) -> String {
+    serial_from(&r.generated_at, r.root, r.findings)
+}
+
+fn serial_from(generated_at: &str, root: &str, findings: &[Finding]) -> String {
     let mut ctx = Context::new(&SHA256);
-    ctx.update(r.generated_at.as_bytes());
+    ctx.update(generated_at.as_bytes());
     ctx.update(&[0]);
-    ctx.update(r.root.as_bytes());
-    for f in r.findings {
+    ctx.update(root.as_bytes());
+    for f in findings {
         ctx.update(&[0]);
         ctx.update(f.fingerprint.as_bytes());
     }
@@ -592,14 +623,23 @@ fn unique_refs(components: &mut [Value]) {
 /// The CBOM of a scan.
 pub fn scan(r: &ScanReport<'_>) -> String {
     let spec = r.cbom_spec;
+    document(
+        spec,
+        &serial_number(r),
+        &r.generated_at,
+        components(r.findings, spec),
+    )
+}
+
+fn document(spec: CbomSpec, serial: &str, generated_at: &str, components: Vec<Value>) -> String {
     let bom = json!({
         "$schema": format!("http://cyclonedx.org/schema/bom-{}.schema.json", spec.as_str()),
         "bomFormat": "CycloneDX",
         "specVersion": spec.as_str(),
-        "serialNumber": serial_number(r),
+        "serialNumber": serial,
         "version": 1,
         "metadata": {
-            "timestamp": r.generated_at,
+            "timestamp": generated_at,
             "tools": {
                 "components": [{
                     "type": "application",
@@ -611,7 +651,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             },
             "properties": [property("disclaimer", DISCLAIMER)],
         },
-        "components": components(r.findings, spec),
+        "components": components,
     });
     let mut s = serde_json::to_string_pretty(&bom).expect("CBOM serializes");
     s.push('\n');
