@@ -78,6 +78,7 @@ flowchart TB
 | `main.rs` | Wires a command end to end: loads the ignore file, runs the scan, the probe or `cert`, writes reports, prints the console summary, maps the result to an exit code. |
 | `catalog.rs` | The single source of rule metadata: id, category, severity, CWE, English and Portuguese title and remediation, NIST references. Reports, JSON and `docs/RULES.md` are all derived from it. |
 | `algorithms.rs` | The algorithm catalog: loads and validates `catalog/algorithms.toml` (compiled in), resolves names, aliases and JOSE identifiers to a canonical algorithm, and applies its classification to a finding. `docs/ALGORITHMS.md` is derived from it. |
+| `policy.rs` | Policy profiles: loads and validates `catalog/policy.toml` (compiled in), evaluates a finding's algorithm against a profile's deprecation and disallowance dates on a given day, and summarises per profile. Plain date arithmetic, no dependency. `docs/POLICY.md` is derived from it. |
 | `model.rs` | Shared types: `Finding`, `Severity` (migration priority), `Category` (report order), `Confidence` (detection method), `CryptoAsset`, quantum and classical status, `Deadline`. |
 | `scan/walk.rs` | Tree walk: skip list, file classification (code / configuration / keys and certificates), test-path detection, size limit, stable ordering. |
 | `scan/rules.rs` | Line rules: one regular expression per rule, an optional `unless` pattern that suppresses known-benign contexts, a scope (any file or configuration only) and a redaction flag. |

@@ -9,6 +9,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use scoras_pqc::i18n::Lang;
 use scoras_pqc::model::Severity;
 use scoras_pqc::output::{CbomSpec, Format};
+use scoras_pqc::policy::{self, Profile};
 
 const ABOUT: &str = "Scoras PQC: cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by Scoras Digital.";
 
@@ -59,6 +60,15 @@ pub enum Command {
     Cert(CertArgs),
     /// Print version and build information.
     Version,
+}
+
+/// A `YYYY-MM-DD` date for `--policy-date`.
+fn parse_policy_date(s: &str) -> Result<String, String> {
+    if policy::valid_date(s) {
+        Ok(s.to_string())
+    } else {
+        Err(format!("{s:?} is not a YYYY-MM-DD date"))
+    }
 }
 
 /// Severity threshold for `--fail-on`.
@@ -137,6 +147,17 @@ pub struct ScanArgs {
     /// Write a baseline file that accepts every finding of this run.
     #[arg(long, value_name = "FILE")]
     pub write_baseline: Option<PathBuf>,
+
+    /// Evaluate findings against these policy profiles: nist-ir-8547,
+    /// cnsa-2.0, br-gov. Adds a `policy` result to each finding that names
+    /// an algorithm the profile has dates for, and a summary per profile.
+    /// Never a statement of conformance.
+    #[arg(long, value_name = "LIST", value_delimiter = ',')]
+    pub policy: Vec<Profile>,
+
+    /// Evaluate --policy as of this date, `YYYY-MM-DD` [default: today].
+    #[arg(long, value_name = "DATE", requires = "policy", value_parser = parse_policy_date)]
+    pub policy_date: Option<String>,
 
     /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
     #[arg(long, value_name = "LANG")]
@@ -240,6 +261,15 @@ pub struct CertArgs {
     /// Exit with code 1 when a finding at or above this severity is found.
     #[arg(long, value_name = "LEVEL")]
     pub fail_on: Option<FailOn>,
+
+    /// Evaluate findings against these policy profiles: nist-ir-8547,
+    /// cnsa-2.0, br-gov. Never a statement of conformance.
+    #[arg(long, value_name = "LIST", value_delimiter = ',')]
+    pub policy: Vec<Profile>,
+
+    /// Evaluate --policy as of this date, `YYYY-MM-DD` [default: today].
+    #[arg(long, value_name = "DATE", requires = "policy", value_parser = parse_policy_date)]
+    pub policy_date: Option<String>,
 
     /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
     #[arg(long, value_name = "LANG")]

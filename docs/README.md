@@ -6,6 +6,7 @@
 | Learn every command, flag and output file | [USAGE.md](USAGE.md) |
 | Understand a finding and how to fix it | [RULES.md](RULES.md) |
 | See how each algorithm is classified, and why | [ALGORITHMS.md](ALGORITHMS.md) |
+| Evaluate findings against a policy profile (`--policy`) | [POLICY.md](POLICY.md) |
 | See how the rules map to NIST standards and dates | [NIST.md](NIST.md) |
 | Map findings to a CycloneDX cryptography bill of materials | [CBOM.md](CBOM.md) |
 | Use it from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code or another agent | [AI-AGENTS.md](AI-AGENTS.md) |
@@ -16,7 +17,7 @@
 | Get quick answers | [FAQ.md](FAQ.md) |
 | Contribute | [CONTRIBUTING.md](../CONTRIBUTING.md), [BUILD_PLAN.md](BUILD_PLAN.md) |
 | Report a vulnerability | [SECURITY.md](../SECURITY.md) |
-| Ler em português | [pt-BR/README.pt-BR.md](pt-BR/README.pt-BR.md), [pt-BR/REGRAS.md](pt-BR/REGRAS.md), [pt-BR/ALGORITMOS.md](pt-BR/ALGORITMOS.md), [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md) |
+| Ler em português | [pt-BR/README.pt-BR.md](pt-BR/README.pt-BR.md), [pt-BR/REGRAS.md](pt-BR/REGRAS.md), [pt-BR/ALGORITMOS.md](pt-BR/ALGORITMOS.md), [pt-BR/POLITICAS.md](pt-BR/POLITICAS.md), [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md) |
 
 ## Map
 
@@ -38,6 +39,7 @@ flowchart LR
 ```
 
 `RULES.md` and `pt-BR/REGRAS.md` are generated from `src/catalog.rs`, and
-`ALGORITHMS.md` and `pt-BR/ALGORITMOS.md` from `catalog/algorithms.toml`; a
+`ALGORITHMS.md` and `pt-BR/ALGORITMOS.md` from `catalog/algorithms.toml`, and
+`POLICY.md` and `pt-BR/POLITICAS.md` from `catalog/policy.toml`; a
 test fails if they drift. Every relative link in these documents is checked by
 `tests/docs_links.rs`.

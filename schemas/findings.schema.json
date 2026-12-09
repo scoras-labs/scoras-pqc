@@ -156,6 +156,13 @@
             "$ref": "#/$defs/inventory_row"
           }
         },
+        "policy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy_summary"
+          },
+          "description": "Present only with `--policy`: one entry per profile asked for."
+        },
         "duration_seconds": {
           "type": "number",
           "minimum": 0
@@ -530,6 +537,13 @@
         "deadline": {
           "$ref": "#/$defs/deadline"
         },
+        "policy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy_result"
+          },
+          "description": "Present only with `--policy`: one entry per profile that has a rule for the algorithm."
+        },
         "fingerprint": {
           "$ref": "#/$defs/fingerprint"
         },
@@ -663,6 +677,128 @@
         "rules",
         "status",
         "findings"
+      ]
+    },
+    "policy_result": {
+      "type": "object",
+      "description": "What one policy profile (`--policy`) sets for the algorithm a finding names, on the day of the report. Never a statement of conformance.",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/policy_profile"
+        },
+        "status": {
+          "$ref": "#/$defs/policy_status"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The date that decides the status: when an allowed algorithm becomes deprecated, or when a deprecated or disallowed one became so."
+        },
+        "source": {
+          "type": "string",
+          "description": "Short name of the document that sets the date."
+        }
+      },
+      "required": [
+        "profile",
+        "status",
+        "date",
+        "source"
+      ]
+    },
+    "policy_summary": {
+      "type": "object",
+      "description": "What one policy profile made of the whole report.",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/policy_profile"
+        },
+        "title": {
+          "type": "string"
+        },
+        "as_of": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "evaluated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allowed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deprecated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disallowed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_evaluated": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Findings the profile has no rule for."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "consulted": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            },
+            "required": [
+              "name",
+              "title",
+              "url",
+              "consulted"
+            ]
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "profile",
+        "title",
+        "as_of",
+        "evaluated",
+        "allowed",
+        "deprecated",
+        "disallowed",
+        "not_evaluated",
+        "sources",
+        "note"
+      ]
+    },
+    "policy_status": {
+      "type": "string",
+      "enum": [
+        "allowed",
+        "deprecated",
+        "disallowed"
+      ]
+    },
+    "policy_profile": {
+      "type": "string",
+      "enum": [
+        "nist-ir-8547",
+        "cnsa-2.0",
+        "br-gov"
       ]
     }
   }

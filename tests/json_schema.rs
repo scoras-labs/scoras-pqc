@@ -13,6 +13,7 @@ use scoras_pqc::model::{
     QuantumStatus, Severity, Usage,
 };
 use scoras_pqc::output::{TlsReport, json};
+use scoras_pqc::policy::{PolicyStatus, Profile};
 use scoras_pqc::scan::suppress::SuppressionStatus;
 use scoras_pqc::tls::{self, Measurement, Status};
 use serde_json::Value;
@@ -187,6 +188,11 @@ fn schema_enums_match_the_code() {
         ),
         ("usage", ids(&Usage::ALL, Usage::as_str)),
         (
+            "policy_status",
+            ids(&PolicyStatus::ALL, PolicyStatus::as_str),
+        ),
+        ("policy_profile", ids(&Profile::ALL, Profile::as_str)),
+        (
             "certificate_kind",
             ids(&CertificateKind::ALL, CertificateKind::as_str),
         ),
@@ -295,7 +301,18 @@ fn scan_report_with_every_optional_field_matches() {
     .unwrap();
     write(&root, "conf/tls.yaml", &cert);
     let base = root.join("pqc-baseline.json");
-    let o = scan(&root, &out, &["--write-baseline", base.to_str().unwrap()]);
+    let o = scan(
+        &root,
+        &out,
+        &[
+            "--write-baseline",
+            base.to_str().unwrap(),
+            "--policy",
+            "nist-ir-8547,cnsa-2.0,br-gov",
+            "--policy-date",
+            "2032-01-01",
+        ],
+    );
     assert_eq!(
         o.status.code(),
         Some(0),
@@ -322,6 +339,12 @@ fn scan_report_with_every_optional_field_matches() {
         .collect();
     assert_eq!(statuses, BTreeSet::from(["active", "expired", "rejected"]));
     assert!(!first["summary"]["inventory"].as_array().unwrap().is_empty());
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["policy"][0]["status"] == "deprecated")
+    );
+    assert_eq!(first["summary"]["policy"].as_array().unwrap().len(), 3);
 
     // Second run: configuration file with the baseline, and one new finding.
     write(

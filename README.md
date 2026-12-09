@@ -318,6 +318,7 @@ repository, files that
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
 | [RULES](docs/RULES.md) | All 26 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
+| [POLICY](docs/POLICY.md) | Policy profiles (`--policy`): transition dates per framework, with the official source and the day it was read |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | Pipelines, module map, data model and design decisions |
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |

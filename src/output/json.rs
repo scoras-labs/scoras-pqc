@@ -123,6 +123,9 @@ struct ScanSummary<'a> {
     by_quantum_status: BTreeMap<&'static str, usize>,
     /// Every algorithm the findings name, post-quantum and hybrid first.
     inventory: Vec<InventoryRow>,
+    /// One entry per `--policy` profile; absent without it.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    policy: &'a [crate::policy::ProfileSummary],
     duration_seconds: f64,
 }
 
@@ -222,6 +225,7 @@ pub fn scan(r: &ScanReport<'_>) -> String {
             by_context: by_context(r.findings),
             by_quantum_status: quantum_counts(r.findings),
             inventory: inventory(r.findings),
+            policy: r.policy,
             duration_seconds: seconds(r.duration_secs),
         },
         findings: r.findings.iter().map(enrich).collect(),

@@ -471,6 +471,9 @@ pub struct Finding {
     pub replacement: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deadline: Option<Deadline>,
+    /// Results under the policy profiles asked for with `--policy`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub policy: Vec<crate::policy::PolicyResult>,
     /// Stable identity across runs (see `fingerprint`).
     #[serde(default)]
     pub fingerprint: String,
@@ -504,6 +507,7 @@ impl Finding {
             classical_status: None,
             replacement: None,
             deadline: None,
+            policy: Vec::new(),
             fingerprint: String::new(),
             usage: None,
             certificate: None,
