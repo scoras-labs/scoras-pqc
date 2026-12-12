@@ -280,7 +280,7 @@ same findings as a scan, with the same rules, fingerprints and formats:
 
 ```text
 $ scoras-pqc cert certs/server.crt keys/deploy.key
-Scoras PQC 0.2.0 · cert
+Scoras PQC 0.3.0 · cert
 certs/server.crt:1  X.509 certificate (PEM)
   subject      O=Example, CN=example.com
   issuer       CN=Example Root CA
@@ -314,7 +314,7 @@ base64 -d secret.b64 | scoras-pqc cert -           # standard input
 
 ```text
 $ scoras-pqc version
-Scoras PQC 0.2.0
+Scoras PQC 0.3.0
 Cryptographic inventory and post-quantum readiness for code, configuration and TLS endpoints, by Scoras Digital.
 TLS backend: rustls + aws-lc-rs (offers X25519MLKEM768, X25519, secp256r1, secp384r1 in this order)
 Target: x86_64-linux
@@ -1460,7 +1460,7 @@ The test suite validates the log against the official SARIF 2.1.0 schema.
 {
   "schema_version": 1,
   "kind": "scan",
-  "tool": { "name": "Scoras PQC", "version": "0.2.0", "vendor": "Scoras Digital", "url": "https://github.com/scoras-labs/scoras-pqc" },
+  "tool": { "name": "Scoras PQC", "version": "0.3.0", "vendor": "Scoras Digital", "url": "https://github.com/scoras-labs/scoras-pqc" },
   "generated_at": "2026-12-05T21:30:00Z",
   "root": ".",
   "summary": {
