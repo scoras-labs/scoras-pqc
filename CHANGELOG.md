@@ -100,6 +100,10 @@ is removed or its meaning changes.
 - The map of Brazilian rules (`docs/pt-BR/BRASIL-LGPD.md`) lists
   `ssh-host-key-verification-disabled` in its table by category of
   finding.
+- The crate can be published to crates.io (`publish = false` removed), and
+  only files at the crate root are packaged. `cargo binstall` metadata points
+  to the release archives, so `cargo binstall scoras-pqc` installs the prebuilt
+  binary once the crate is published.
 
 ### Fixed
 

@@ -11,8 +11,20 @@ documentation = "https://github.com/scoras-labs/scoras-pqc/tree/main/docs"
 readme = "README.md"
 keywords = ["post-quantum", "pqc", "ml-kem", "cryptography", "tls"]
 categories = ["command-line-utilities", "cryptography", "development-tools"]
-include = ["src/**", "catalog/**", "queries/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "NOTICE"]
-publish = false
+# Leading slashes anchor each entry at the crate root (without them, every
+# README.md in the tree would be packaged).
+include = ["/src/**", "/catalog/**", "/queries/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/NOTICE"]
+
+# `cargo binstall scoras-pqc` downloads the release archive instead of
+# compiling. The archives are built by .github/workflows/release.yml.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ version }-{ target }.tar.gz"
+bin-dir = "{ name }-{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ version }-{ target }.zip"
+pkg-fmt = "zip"
 
 [lib]
 name = "scoras_pqc"
