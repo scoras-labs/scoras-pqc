@@ -177,3 +177,51 @@ jobs:
       # Fails on vulnerabilities and, with --deny warnings, on unmaintained,
       # unsound or yanked crates too, like cargo-deny's advisories check.
       - run: cargo audit --deny warnings
+
+  action:
+    name: GitHub Action (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # `latest`: a release commit changes Cargo.toml before its archives exist.
+      - name: Scan without a gate
+        id: report
+        uses: ./
+        with:
+          version: latest
+          path: examples/demo-app
+          format: md,json,sarif,cbom
+          upload-sarif: "false"
+      - name: Scan with --fail-on high (must fail)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          version: latest
+          path: examples/demo-app
+          output-dir: gate-report
+          fail-on: high
+          upload-sarif: "false"
+          job-summary: "false"
+      - name: Check the outputs
+        shell: bash
+        env:
+          REPORT_VERSION: ${{ steps.report.outputs.version }}
+          REPORT_EXIT: ${{ steps.report.outputs.exit-code }}
+          REPORT_SARIF: ${{ steps.report.outputs.sarif-file }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          GATE_EXIT: ${{ steps.gate.outputs.exit-code }}
+        run: |
+          set -euxo pipefail
+          test -n "$REPORT_VERSION"
+          test "$REPORT_EXIT" = 0
+          test -s "$REPORT_SARIF"
+          test -s scoras-pqc-report/cbom.cdx.json
+          test "$GATE_OUTCOME" = failure
+          test "$GATE_EXIT" = 1

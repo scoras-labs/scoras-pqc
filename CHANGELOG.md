@@ -83,6 +83,11 @@ is removed or its meaning changes.
   `WarningPolicy`, `InsecureIgnoreHostKey()`, `PromiscuousVerifier`,
   `known_hosts=None`, `verify_host_key: :never`). `accept-new` and `ask`
   are not reported: they still refuse a key that changed.
+- GitHub Action (`action.yml` at the repository root): installs the prebuilt
+  release that matches the action's ref, checks the archive against the
+  release's `SHA256SUMS` (and, on request, its build provenance), runs `scan`,
+  uploads `findings.sarif` to code scanning and adds the report to the job
+  summary. Inputs and outputs are in `docs/USAGE.md`.
 
 ### Changed
 

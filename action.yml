@@ -1,0 +1,133 @@
+# Scoras PQC as a GitHub Action: installs a prebuilt release (checksum
+# verified), runs `scoras-pqc scan`, uploads the SARIF to code scanning and
+# adds the report to the job summary. Usage and inputs: docs/USAGE.md.
+#
+# The action downloads the release from GitHub. The scan itself runs offline
+# and never modifies the checked-out files.
+name: Scoras PQC
+description: Cryptographic inventory and post-quantum readiness scan, with SARIF for code scanning, a CBOM and a CI gate.
+author: Scoras Tecnologia Digital LTDA
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Directory to scan.
+    default: "."
+  version:
+    description: >-
+      Scoras PQC release to install, such as 0.2.0, or `latest`. Empty (the
+      default) installs the release that matches the ref of this action.
+    default: ""
+  fail-on:
+    description: >-
+      Fail the job when a finding at or above this severity remains in
+      production code: high, medium or low. Empty (the default) never fails
+      on findings.
+    default: ""
+  baseline:
+    description: Baseline file; only findings it does not accept are reported and count for fail-on.
+    default: ""
+  format:
+    description: Comma-separated report formats (md, json, csv, sarif, cbom).
+    default: md,json,sarif
+  output-dir:
+    description: Directory where the reports are written.
+    default: scoras-pqc-report
+  args:
+    description: Extra arguments for `scoras-pqc scan`, separated by spaces, such as `--cbom-spec 1.7 --lang pt`.
+    default: ""
+  upload-sarif:
+    description: >-
+      Upload findings.sarif to code scanning. Needs `security-events: write`.
+      A failed upload is reported as a warning and does not fail the job.
+    default: "true"
+  sarif-category:
+    description: Code scanning category of the uploaded SARIF.
+    default: scoras-pqc
+  job-summary:
+    description: Add the Markdown report to the job summary.
+    default: "true"
+  verify-provenance:
+    description: >-
+      Also verify the build provenance attestation of the downloaded archive
+      with `gh attestation verify`. Releases built while the repository was
+      private (0.2.0 and earlier) have none.
+    default: "false"
+  token:
+    description: Token for the provenance verification.
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The Scoras PQC version that ran.
+    value: ${{ steps.install.outputs.version }}
+  exit-code:
+    description: Exit code of the scan (0 clean, 1 fail-on reached, 2 execution failure, 3 invalid arguments).
+    value: ${{ steps.scan.outputs.exit-code }}
+  report-dir:
+    description: Directory with the reports.
+    value: ${{ steps.scan.outputs.report-dir }}
+  sarif-file:
+    description: Path of findings.sarif, when the sarif format was written.
+    value: ${{ steps.scan.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Scoras PQC
+      id: install
+      shell: bash
+      env:
+        SCORAS_PQC_ACTION_PATH: ${{ github.action_path }}
+        SCORAS_PQC_VERSION: ${{ inputs.version }}
+        SCORAS_PQC_VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$SCORAS_PQC_ACTION_PATH/scripts/action/install.sh"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCORAS_PQC_ACTION_PATH: ${{ github.action_path }}
+        SCORAS_PQC_PATH: ${{ inputs.path }}
+        SCORAS_PQC_FAIL_ON: ${{ inputs.fail-on }}
+        SCORAS_PQC_BASELINE: ${{ inputs.baseline }}
+        SCORAS_PQC_FORMAT: ${{ inputs.format }}
+        SCORAS_PQC_OUT: ${{ inputs.output-dir }}
+        SCORAS_PQC_ARGS: ${{ inputs.args }}
+        SCORAS_PQC_JOB_SUMMARY: ${{ inputs.job-summary }}
+      run: bash "$SCORAS_PQC_ACTION_PATH/scripts/action/scan.sh"
+
+    - name: Upload to code scanning
+      id: upload
+      if: inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-file != ''
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: ${{ inputs.sarif-category }}
+
+    - name: Report a failed upload
+      if: steps.upload.outcome == 'failure'
+      shell: bash
+      run: >-
+        echo "::warning title=Scoras PQC::The SARIF upload to code scanning failed.
+        The job needs the 'security-events: write' permission, and code scanning
+        must be available for the repository. Set 'upload-sarif: false' to skip it."
+
+    - name: Result
+      if: steps.scan.outputs.exit-code != '0'
+      shell: bash
+      env:
+        SCORAS_PQC_EXIT: ${{ steps.scan.outputs.exit-code }}
+        SCORAS_PQC_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        code="${SCORAS_PQC_EXIT:-2}"
+        if [ "$code" = 1 ]; then
+          echo "::error title=Scoras PQC::Findings at or above '${SCORAS_PQC_FAIL_ON}' remain in production code. See the report."
+        else
+          echo "::error title=Scoras PQC::The scan did not complete (exit code ${code})."
+        fi
+        exit "$code"

@@ -1344,33 +1344,66 @@ build; keep reviewed exceptions in `.pqcignore` or as
 
 **GitHub Actions**
 
+The repository is also a GitHub Action. It installs the prebuilt release that
+matches the action's ref, checks the archive against the release's
+`SHA256SUMS`, runs `scan`, uploads `findings.sarif` to code scanning and adds
+the Markdown report to the job summary:
+
 ```yaml
 name: post-quantum readiness
 on: [push, pull_request]
 permissions:
   contents: read
+  security-events: write   # findings in code scanning
 jobs:
   scoras-pqc:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Scoras PQC
-        run: cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.2.0
-      - name: Scan
-        run: scoras-pqc scan --root . --out pqc-report --format md,json,csv,sarif --fail-on high
+        with:
+          persist-credentials: false
+      - uses: scoras-labs/scoras-pqc@v0.3.0
+        with:
+          fail-on: high
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pqc-report
-          path: pqc-report/
+          path: scoras-pqc-report/
 ```
 
-To see the findings in code scanning, upload `findings.sarif` (see
-[SARIF for code scanning](#sarif-for-code-scanning)). Ready-to-copy files for
-GitHub Actions, GitLab CI, Azure Pipelines and pre-commit are in
-[`examples/ci/`](../examples/ci/). To save build time, download
-a prebuilt release binary instead of compiling (see [INSTALL.md](INSTALL.md)).
+| Input | Default | Meaning |
+|---|---|---|
+| `path` | `.` | Directory to scan. |
+| `version` | the action's own | Release to install, such as `0.2.0`, or `latest`. |
+| `fail-on` | none | `high`, `medium` or `low`: fail the job when a finding at or above it remains in production code. Without it, findings never fail the job. |
+| `baseline` | none | [Baseline](#baselines) file: only findings it does not accept are reported and count for `fail-on`. |
+| `format` | `md,json,sarif` | Report formats, as in `--format`. |
+| `output-dir` | `scoras-pqc-report` | Directory where the reports are written. |
+| `args` | none | Extra `scan` arguments separated by spaces, such as `--cbom-spec 1.7 --lang pt`. |
+| `upload-sarif` | `true` | Upload `findings.sarif` to code scanning. A failed upload is a warning, not a failed job. |
+| `sarif-category` | `scoras-pqc` | Code scanning category of the upload. |
+| `job-summary` | `true` | Add `report.md` to the job summary. |
+| `verify-provenance` | `false` | Also verify the archive's build provenance with `gh attestation verify`. Releases built while the repository was private (0.2.0 and earlier) have none. |
+
+Outputs: `version` (the version that ran), `exit-code` (see
+[Exit codes](#exit-codes)), `report-dir` and `sarif-file`.
+
+- The action needs a network connection to download the release from GitHub.
+  The scan itself runs offline and never modifies the checked-out files.
+- Linux, macOS (x64 and Arm64) and Windows runners are
+  supported; any shell the job uses is fine, the action runs its steps in bash.
+- Pinned by commit SHA (`uses: scoras-labs/scoras-pqc@<sha>`), the action
+  installs the release whose version is in `Cargo.toml` at that commit.
+- The SARIF upload needs `security-events: write` and code scanning available
+  for the repository. Pull requests from forks get a read-only token, so their
+  upload fails with a warning; set `upload-sarif: false` where it cannot work.
+
+Ready-to-copy files for GitHub Actions without the action, GitLab CI, Azure
+Pipelines and pre-commit are in [`examples/ci/`](../examples/ci/); to save
+build time there, download a prebuilt release binary instead of compiling (see
+[INSTALL.md](INSTALL.md)).
 
 **Scheduled TLS checks**: run `tls --hosts endpoints.csv --fail-on high` on a
 schedule (for example nightly) from a runner that can reach your endpoints, and

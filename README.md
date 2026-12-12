@@ -225,20 +225,20 @@ name: post-quantum readiness
 on: [push, pull_request]
 permissions:
   contents: read
+  security-events: write   # findings in code scanning
 jobs:
   scoras-pqc:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
-      - run: scoras-pqc scan --root . --out pqc-report --fail-on high
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: scoras-labs/scoras-pqc@v0.3.0
         with:
-          name: pqc-report
-          path: pqc-report/
+          fail-on: high
 ```
 
+The action installs the prebuilt release (checksum verified), runs `scan`,
+uploads the SARIF to code scanning and adds the report to the job summary; its
+inputs are in [docs/USAGE.md](docs/USAGE.md#continuous-integration).
 GitLab CI, Azure Pipelines and pre-commit examples are in
 [`examples/ci/`](examples/ci/) and [docs/USAGE.md](docs/USAGE.md#continuous-integration).
 

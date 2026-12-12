@@ -2,6 +2,9 @@
 
 Copy-and-adapt recipes that run `scoras-pqc scan` in continuous integration,
 keep the reports as artifacts and fail the build on high-priority findings.
+On GitHub, the action at the repository root does the same in one step
+(`uses: scoras-labs/scoras-pqc@v0.3.0`; see
+[USAGE.md](../../docs/USAGE.md#continuous-integration)).
 
 | File | Platform |
 |---|---|
