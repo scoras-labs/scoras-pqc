@@ -72,7 +72,7 @@ the Markdown, JSON and CSV reports (see [USAGE.md](USAGE.md#confidence)):
 |---|---|---|
 | `pattern` | `source-code-analysis` | text pattern in source or configuration |
 | `ast` | `source-code-analysis` | call to a known cryptographic API resolved from the syntax tree |
-| `parsed` | `other` | key or certificate read by a parser for its format |
+| `parsed` | `other` | key, certificate or server configuration read by a parser for its format |
 | `network` | `other` | live TLS handshake |
 
 CycloneDX asks for a confidence between 0 and 1. Scoras PQC fills it with a

@@ -221,7 +221,9 @@ fn method_description(d: Detection) -> &'static str {
     match d {
         Detection::Pattern => "text pattern in source or configuration",
         Detection::Ast => "call to a known cryptographic API resolved from the syntax tree",
-        Detection::Parsed => "key or certificate read by a parser for its format",
+        Detection::Parsed => {
+            "key, certificate or server configuration read by a parser for its format"
+        }
         Detection::Network => "live TLS handshake",
     }
 }
