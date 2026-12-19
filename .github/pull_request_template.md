@@ -12,4 +12,4 @@
 - [ ] User-facing strings are in English, with the Portuguese translation in `src/i18n.rs` or `src/catalog.rs`.
 - [ ] No secrets, real keys, internal host names or proprietary code in code, fixtures or docs.
 - [ ] `CHANGELOG.md` updated under "Unreleased" for user-visible changes.
-- [ ] Commits are signed off (`git commit -s`, DCO).
+- [ ] Commits are signed off (`git commit -s`, DCO), with the GitHub noreply address as author and in `Signed-off-by`.

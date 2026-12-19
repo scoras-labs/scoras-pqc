@@ -136,6 +136,12 @@ languages are welcome: open an issue first to agree on the approach.
 - Sign off every commit (`git commit -s`) to certify the
   [Developer Certificate of Origin](https://developercertificate.org): you have
   the right to submit the work under Apache-2.0.
+- Use your GitHub noreply address as the author of each commit and in its
+  `Signed-off-by` line. GitHub shows it under Settings > Emails once "Keep my
+  email addresses private" is on, in the form
+  `ID+username@users.noreply.github.com`; set it with `git config user.email`.
+  Both fields stay in the public history for good, so a commit that carries a
+  work or personal address is not merged.
 - If an AI coding agent helped, you are still the author: review the change,
   sign it off yourself and do not add `Co-Authored-By:` trailers for AI tools.
 - Keep public text about the project: no names of companies, other
