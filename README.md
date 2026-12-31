@@ -116,7 +116,7 @@ Try it on the bundled demo project:
 
 ```text
 $ scoras-pqc scan --root examples/demo-app --out report --summary
-Scoras PQC 0.3.1 · scan examples/demo-app
+Scoras PQC 0.4.0 · scan examples/demo-app
 Summary
   16 finding(s): high 8, medium 6, low 1, info 1
   15 in production code; 1 outside it (test, vendored, generated, documentation, example), not gated by default
@@ -248,7 +248,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: scoras-labs/scoras-pqc@v0.3.1
+      - uses: scoras-labs/scoras-pqc@v0.4.0
         with:
           fail-on: high
 ```

@@ -77,7 +77,8 @@
           "nistQuantumSecurityLevel": 0,
           "primitive": "key-agree"
         },
-        "assetType": "algorithm"
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1"
       },
       "evidence": {
         "identity": [
@@ -146,7 +147,8 @@
           "parameterSetIdentifier": "2048",
           "primitive": "pke"
         },
-        "assetType": "algorithm"
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1"
       },
       "evidence": {
         "identity": [
@@ -219,7 +221,8 @@
           "nistQuantumSecurityLevel": 0,
           "primitive": "key-agree"
         },
-        "assetType": "algorithm"
+        "assetType": "algorithm",
+        "oid": "1.3.101.110"
       },
       "evidence": {
         "identity": [
@@ -311,7 +314,8 @@
           "nistQuantumSecurityLevel": 0,
           "primitive": "hash"
         },
-        "assetType": "algorithm"
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.2.5"
       },
       "evidence": {
         "identity": [
@@ -520,7 +524,7 @@
         "value": "Pattern-based detection with false positives; not a certification or audit."
       }
     ],
-    "timestamp": "2026-12-31T05:24:18Z",
+    "timestamp": "2026-12-31T20:20:14Z",
     "tools": {
       "components": [
         {
@@ -533,12 +537,12 @@
           "name": "Scoras PQC",
           "publisher": "Scoras Digital",
           "type": "application",
-          "version": "0.3.1"
+          "version": "0.4.0"
         }
       ]
     }
   },
-  "serialNumber": "urn:uuid:881d38e6-e667-8c29-a91c-f3d097ec1773",
+  "serialNumber": "urn:uuid:052dc8e9-0239-8760-99b9-6f92226f4477",
   "specVersion": "1.6",
   "version": 1
 }

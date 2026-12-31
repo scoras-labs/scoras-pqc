@@ -3,11 +3,11 @@
   "kind": "scan",
   "tool": {
     "name": "Scoras PQC",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "vendor": "Scoras Digital",
     "url": "https://github.com/scoras-labs/scoras-pqc"
   },
-  "generated_at": "2026-12-31T05:20:49Z",
+  "generated_at": "2026-12-31T20:20:14Z",
   "root": "examples/demo-app",
   "summary": {
     "files_scanned": 5,
@@ -90,7 +90,7 @@
         "locations": 1
       }
     ],
-    "duration_seconds": 0.723
+    "duration_seconds": 0.836
   },
   "findings": [
     {
