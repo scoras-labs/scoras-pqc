@@ -35,6 +35,9 @@ Aligned with NIST FIPS 203, 204, 205 and IR 8547.
 
 ---
 
+> **Status:** this is a new project, at version 0.x. Command-line flags may change
+> between minor versions, and no cryptographer has reviewed it independently yet.
+
 A cryptographically relevant quantum computer will break RSA, elliptic-curve
 cryptography and Diffie-Hellman. Traffic recorded today can be decrypted then
 ("harvest now, decrypt later"), which is why NIST IR 8547 deprecates these

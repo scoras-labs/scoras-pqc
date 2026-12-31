@@ -32,6 +32,10 @@ Alinhado ao NIST FIPS 203, 204, 205 e IR 8547.
 > português; as regras estão traduzidas em [REGRAS.md](REGRAS.md), e os
 > relatórios saem em português com `--lang pt` (ou com o sistema em `pt_BR`).
 
+> **Situação:** este é um projeto novo, na versão 0.x. As flags da linha de
+> comando podem mudar entre versões menores, e o projeto ainda não passou por
+> revisão independente de um criptógrafo.
+
 Um computador quântico criptograficamente relevante vai quebrar RSA,
 criptografia de curvas elípticas e Diffie-Hellman. O tráfego gravado hoje pode
 ser decifrado depois ("coletar agora, decifrar depois"). Por isso o NIST IR 8547
