@@ -19,4 +19,5 @@ alwaysApply: false
 - Propose crypto changes as diffs for human review; explain compatibility impact.
 - Findings are pattern-based and may be false positives; verify context first.
   Suppress only with a precise `.pqcignore` entry and a comment with the reason.
-- Run `scoras-pqc tls HOST` only against hosts the user owns or names.
+- Run `scoras-pqc tls HOST` and `scoras-pqc ssh HOST` only against hosts the
+  user owns or names.

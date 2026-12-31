@@ -34,6 +34,8 @@ scanner for quantum-vulnerable and weak cryptography.
   in `.pqcignore` without stating why in the same change.
 - Findings are pattern-based and can be false positives. Check the context
   before changing code, and say so when a finding does not apply.
-- `scoras-pqc tls HOST` probes a live endpoint (handshake only). Run it only
-  against hosts the user owns or names explicitly.
+- `scoras-pqc tls HOST` probes a live endpoint (handshake only), and
+  `scoras-pqc ssh HOST` reads the algorithms an SSH server offers (no
+  authentication). Run them only against hosts the user owns or names
+  explicitly.
 ```
