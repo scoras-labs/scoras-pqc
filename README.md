@@ -347,6 +347,9 @@ fixtures), false-positive fixes, translations and documentation. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 To report a vulnerability in Scoras PQC itself, follow [SECURITY.md](SECURITY.md).
 
+Scoras PQC is developed with the help of AI coding agents. The person who signs
+off a change is its author and is responsible for it.
+
 ## License and trademark
 
 Licensed under the [Apache License, Version 2.0](LICENSE). Copyright © 2026

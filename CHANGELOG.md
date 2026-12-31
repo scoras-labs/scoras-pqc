@@ -23,6 +23,9 @@ is removed or its meaning changes.
 - Both READMEs say near the top that the project is new, that flags may change
   between minor versions before 1.0, and that no cryptographer has reviewed it
   independently yet.
+- Both READMEs and `CONTRIBUTING.md` state that the project is developed with
+  the help of AI coding agents, and that the person who signs off a change is
+  its author and is responsible for it.
 - The limitations in both READMEs give the precision and recall measured on the
   holdout set of the corpus, with the size of the sample and the rule with the
   most false positives. A test fails when these numbers differ from

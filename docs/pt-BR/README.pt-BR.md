@@ -260,6 +260,9 @@ correções de falso positivo, traduções e documentação. Veja
 [Código de Conduta](../../CODE_OF_CONDUCT.md). Vulnerabilidades no próprio
 Scoras PQC: [SECURITY.md](../../SECURITY.md).
 
+O Scoras PQC é desenvolvido com a ajuda de agentes de IA para programação. A
+pessoa que assina uma mudança (sign-off) é a autora dela e responde por ela.
+
 ## Licença e marca
 
 Licença [Apache 2.0](../../LICENSE). Copyright © 2026 Scoras Tecnologia Digital

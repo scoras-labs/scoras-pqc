@@ -5,6 +5,9 @@ Digital and released under the Apache License 2.0. Contributions of every size
 are welcome: a false-positive report, a new rule, a translation fix, a doc
 improvement.
 
+Scoras PQC is developed with the help of AI coding agents. The person who signs
+off a change is its author and is responsible for it.
+
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 Security issues go through [SECURITY.md](SECURITY.md), never a public issue.
 
