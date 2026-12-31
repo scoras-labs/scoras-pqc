@@ -57,10 +57,10 @@ CDNs e bibliotecas TLS.
 - a criptografia pós-quântica que você já usa, para que o avanço também
   apareça.
 
-Em endpoints TLS em produção, ele se conecta como um navegador atual e informa
-se o servidor aceita a troca de chaves híbrida `X25519MLKEM768`, junto com a
-chave, o algoritmo de assinatura e a validade do certificado. Cada achado vem
-com prioridade de migração, recomendação e a referência do NIST.
+Em endpoints TLS em produção, ele oferece o `X25519MLKEM768`, a troca de chaves
+híbrida que os navegadores atuais oferecem, e informa o que o servidor negocia,
+junto com a chave, o algoritmo de assinatura e a validade do certificado. Cada
+achado vem com prioridade de migração, recomendação e a referência do NIST.
 
 É um scanner, não uma biblioteca criptográfica: não implementa, não altera e não
 "conserta" criptografia.
@@ -87,7 +87,7 @@ cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 # Inventário de um repositório (só leitura, offline), relatório em português
 scoras-pqc scan --root . --out relatorio --lang pt
 
-# Testar endpoints TLS como um navegador (só handshake)
+# Testar a troca de chaves híbrida X25519MLKEM768 em endpoints TLS (só handshake)
 scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
 
 # Descrever arquivos de certificado e de chave: algoritmo, tamanho, assinatura, emissor, validade
@@ -116,7 +116,7 @@ flowchart LR
     end
     subgraph TLS["scoras-pqc tls (só handshake)"]
         direction TB
-        G[Hosts ou CSV] --> H[ClientHello de navegador<br/>X25519MLKEM768 primeiro]
+        G[Hosts ou CSV] --> H[ClientHello oferece<br/>X25519MLKEM768 primeiro]
         H --> I[Grupo negociado, versão TLS,<br/>chave e validade do certificado]
         I --> J[Híbrido só se todas<br/>as rodadas negociaram]
     end
@@ -226,8 +226,11 @@ um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
   tem falsos positivos.
 - O `scan` lê código-fonte, configuração, chaves e certificados; não analisa binários, imagens de
   container nem pacotes móveis.
-- O `tls` mostra o que o endpoint negocia com um cliente igual a um navegador;
-  o resultado pode variar entre os servidores atrás de um mesmo nome.
+- O `tls` mostra o que o endpoint negocia com esta sonda. Ela não reproduz o
+  ClientHello completo de um navegador (as extensões e as cifras são outras), e
+  por isso um servidor pode responder de outra forma a um navegador real. O
+  servidor também pode aceitar mais do que negocia, e o resultado pode variar
+  entre os servidores atrás de um mesmo nome.
 - Não é certificação, auditoria nem atestado de conformidade. Para dados de
   alto valor, tenha a revisão de um criptógrafo.
 

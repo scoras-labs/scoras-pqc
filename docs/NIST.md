@@ -112,8 +112,8 @@ Firefox, is offered by major CDNs, and is supported by OpenSSL 3.5+, BoringSSL,
 rustls and Go 1.24+. In SSH the equivalent is `mlkem768x25519-sha256`
 (OpenSSH 9.9+). Scoras PQC:
 
-- offers `X25519MLKEM768` first in its TLS probe, exactly like a browser, and
-  reports `tls-hybrid-kex` (info) or `tls-no-hybrid-kex` (high) per endpoint;
+- offers `X25519MLKEM768` first in its TLS probe and reports `tls-hybrid-kex`
+  (info) or `tls-no-hybrid-kex` (high) per endpoint;
 - treats configuration lines that already include a hybrid group as a positive
   signal (`pqc-adoption`) rather than as a classic finding;
 - flags configuration that pins TLS groups or SSH key exchange to classic

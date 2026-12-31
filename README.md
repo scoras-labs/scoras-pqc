@@ -57,10 +57,10 @@ CDNs and TLS libraries.
   them;
 - the post-quantum cryptography you already use, so progress is visible too.
 
-On live TLS endpoints, it connects the way a current browser does and reports
-whether the server agrees on the hybrid `X25519MLKEM768` key exchange, along
-with the certificate's key, signature algorithm and expiry. Every finding comes
-with a migration priority, a remediation and the NIST reference behind it.
+On live TLS endpoints, it offers `X25519MLKEM768`, the hybrid key exchange that
+current browsers offer, and reports what the server negotiates, along with the
+certificate's key, signature algorithm and expiry. Every finding comes with a
+migration priority, a remediation and the NIST reference behind it.
 
 It is a scanner, not a cryptographic library: it never implements, changes or
 "fixes" cryptography.
@@ -87,7 +87,7 @@ cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 # Inventory a repository (read-only, offline)
 scoras-pqc scan --root . --out report
 
-# Probe TLS endpoints like a browser (handshake only)
+# Probe TLS endpoints for the hybrid key exchange X25519MLKEM768 (handshake only)
 scoras-pqc tls example.com example.org:8443 --out report
 
 # Describe certificate and key files: algorithm, size, signature, issuer, validity
@@ -151,7 +151,7 @@ flowchart LR
     end
     subgraph TLS["scoras-pqc tls (handshake only)"]
         direction TB
-        G[Hosts or CSV] --> H[Browser-like ClientHello<br/>X25519MLKEM768 first]
+        G[Hosts or CSV] --> H[ClientHello offers<br/>X25519MLKEM768 first]
         H --> I[Negotiated group, TLS version,<br/>certificate key and expiry]
         I --> J[Hybrid only if every<br/>round negotiated it]
     end
@@ -306,9 +306,11 @@ repository, files that
   scanner gets wrong there.
 - `scan` reads source, configuration, key and certificate files; it does not analyse compiled
   binaries, container images or mobile packages.
-- `tls` reports what an endpoint negotiates with a browser-like client. A server
-  may support more than it negotiates, and results can vary across a fleet
-  behind one name.
+- `tls` reports what an endpoint negotiates with this probe. The probe does not
+  reproduce the full ClientHello of a browser (extensions and cipher suites
+  differ), so a server may answer a real browser differently. A server may also
+  support more than it negotiates, and results can vary across a fleet behind
+  one name.
 - It is not a certification, an audit or a compliance attestation. For
   high-value data, have a cryptographer review the results.
 

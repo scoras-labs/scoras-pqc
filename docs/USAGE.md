@@ -25,7 +25,7 @@ Complete reference for the `scoras-pqc` command line. For installation see
 | Command | What it does | Network | Writes |
 |---|---|---|---|
 | `scoras-pqc scan` | Inventories a directory for quantum-vulnerable and weak cryptography, secrets and risky TLS/SSH configuration | Never | Only the report directory |
-| `scoras-pqc tls` | Performs browser-like TLS handshakes and reports whether each endpoint negotiates hybrid post-quantum key exchange | Handshake only, to the hosts given | Only the report directory |
+| `scoras-pqc tls` | Offers `X25519MLKEM768`, the hybrid key exchange that current browsers offer, and reports what each endpoint negotiates | Handshake only, to the hosts given | Only the report directory |
 | `scoras-pqc cert` | Describes certificate and key files: algorithm, key size or curve, signature, subject, issuer and validity | Never | Only the report directory |
 | `scoras-pqc version` | Prints version, TLS backend and offered groups | Never | Nothing |
 
@@ -210,8 +210,9 @@ scoras-pqc tls [HOST...] [--hosts CSV] [--out DIR] [--format LIST] [--rounds N]
 
 1. Opens a TCP connection to the endpoint.
 2. Sends a TLS 1.3 / 1.2 ClientHello offering, in order, `X25519MLKEM768`,
-   `X25519`, `secp256r1`, `secp384r1`, the same preference a current browser
-   expresses, with ALPN `h2, http/1.1`.
+   `X25519`, `secp256r1`, `secp384r1`, with ALPN `h2, http/1.1`. Current
+   browsers offer `X25519MLKEM768` too, but the rest of this ClientHello
+   (extensions, cipher suites) is not that of a browser.
 3. Completes the handshake, verifying the certificate chain against the
    bundled Mozilla roots (plus `--ca`) and the host name.
 4. Records the negotiated group, TLS version, cipher suite and the leaf
@@ -247,8 +248,7 @@ scoras-pqc tls --hosts fleet.csv --rounds 3 --concurrency 32 --pause 0 --fail-on
 ```
 
 Only probe endpoints you own or are authorised to test. The probe is a normal
-TLS handshake, the same a browser performs, but many organisations still expect
-to be asked first.
+TLS handshake, but many organisations still expect to be asked first.
 
 ## `cert`: describe certificate and key files
 

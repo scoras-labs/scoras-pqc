@@ -41,7 +41,7 @@ with `cargo build`, `cargo test`, `cargo clippy` and `cargo fmt --check` green
 
 ## Step 2: `tls`
 
-- Browser-like offer (`X25519MLKEM768` first), multiple rounds, no session
+- Offer of `X25519MLKEM768` first, multiple rounds, no session
   resumption, configurable concurrency and timeout, `--ca` and `--port`,
   invalid CSV lines skipped with a warning.
 - Accept: against the local test servers, detects hybrid on one and classic on

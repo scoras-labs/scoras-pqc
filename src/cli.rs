@@ -19,9 +19,9 @@ by Scoras Digital.
   scan  inventories source code and configuration for quantum-vulnerable and
         weak cryptography, hard-coded keys and secrets, and insecure TLS settings
         (read-only, offline; secrets are redacted in every output).
-  tls   probes TLS endpoints like a browser and reports whether they negotiate
-        the hybrid post-quantum key exchange X25519MLKEM768, plus the
-        certificate key, signature and expiry (handshake only).
+  tls   offers X25519MLKEM768, the hybrid key exchange that current browsers
+        offer, and reports what the server negotiates, plus the certificate
+        key, signature and expiry (handshake only).
   cert  reads certificate and key files (PEM, DER, JSON Web Keys, OpenSSH)
         and reports each one's algorithm, key size or curve, signature,
         subject, issuer and validity (read-only, offline; never the content

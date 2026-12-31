@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
-//! The handshake itself. The client offers the same key-exchange groups as a
-//! current browser, hybrid first: X25519MLKEM768, X25519, P-256, P-384.
+//! The handshake itself. The client offers X25519MLKEM768, the hybrid group
+//! that current browsers offer, then X25519, P-256 and P-384. The rest of the
+//! ClientHello (extensions, cipher suites) is that of rustls, not a browser's.
 //! Session resumption is disabled so every round performs a full handshake.
 //! No application data is ever written to the connection.
 
@@ -38,7 +39,7 @@ pub struct ProbeOptions {
     pub pause: Duration,
 }
 
-/// Build the browser-like client configuration. `extra_ca` adds trusted
+/// Build the client configuration of the probe. `extra_ca` adds trusted
 /// roots from a PEM file (internal or test endpoints).
 pub fn client_config(extra_ca: Option<&Path>) -> Result<Arc<ClientConfig>, String> {
     let provider = CryptoProvider {

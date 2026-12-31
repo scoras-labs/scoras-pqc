@@ -9,7 +9,7 @@ what it is not. Dates are not promised; order is.
   keys, weak algorithms, unauthenticated encryption, TLS/SSH configuration,
   weak randomness and post-quantum signals. Test paths downgraded to
   `secret-in-test`. Secrets redacted at the source.
-- `tls`: browser-like probe offering `X25519MLKEM768` first; multiple rounds
+- `tls`: probe offering `X25519MLKEM768` first; multiple rounds
   without resumption; CSV host lists with categories; certificate key,
   signature and expiry.
 - Markdown (English, Portuguese), JSON, CSV and SVG output.

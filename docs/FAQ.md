@@ -90,16 +90,16 @@ ignore it with `.pqcignore`.
 
 ### Is probing an endpoint safe?
 
-The probe performs a normal TLS handshake, the same a browser does, and sends no
-application data. Still, only probe endpoints you own or are authorized to test.
+The probe performs a normal TLS handshake and sends no application data. Still,
+only probe endpoints you own or are authorized to test.
 
 ### Our CDN supports post-quantum, but the report says no. Why?
 
-The report shows what the endpoint negotiated with a browser-like client in each
-round. Common causes: a hybrid group is configured only on some edge nodes or
-origins (the report shows "hybrid in k of n rounds"), the name resolves to a
-different service than expected, or a load balancer in front terminates TLS
-with its own configuration.
+The report shows what the endpoint negotiated with the probe in each round.
+Common causes: a hybrid group is configured only on some edge nodes or origins
+(the report shows "hybrid in k of n rounds"), the name resolves to a different
+service than expected, or a load balancer in front terminates TLS with its own
+configuration.
 
 ### It says `UnknownIssuer`.
 

@@ -96,7 +96,7 @@ flowchart TB
 | `cert.rs` | The `cert` command: reads the files given (any name, or standard input), parses them through `scan/keyfile.rs` and returns each key or certificate with its finding, fingerprinted as `scan` does. |
 | `scan/mod.rs` | Parallel scan, per-line evaluation, test-path downgrade, de-duplication, sorting. |
 | `tls/targets.rs` | Target parsing (host, port, IPv6, URL) and the CSV loader. |
-| `tls/probe.rs` | Browser-like rustls client, concurrent rounds with timeouts. |
+| `tls/probe.rs` | rustls client that offers `X25519MLKEM768` first, concurrent rounds with timeouts. |
 | `tls/cert.rs` | Read-only description of the leaf certificate (x509-parser; OID names from `keys/oid.rs`). |
 | `tls/mod.rs` | Measurements, per-endpoint summaries, category table, TLS findings. |
 | `ignore.rs` | `.pqcignore` parsing and matching. |

@@ -8,6 +8,14 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Changed
+
+- The help text and the documentation no longer say that the `tls` probe
+  connects like a browser. It offers `X25519MLKEM768`, the hybrid key exchange
+  that current browsers offer, and reports what the server negotiates; it does
+  not reproduce the full ClientHello of a browser, so a server may answer a
+  real browser differently. The probe itself did not change.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added
