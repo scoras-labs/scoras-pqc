@@ -27,8 +27,9 @@ scanner by Scoras Digital. Primary language: **Rust**.
    installed on the user's machine. One binary, static on Linux: prefer a `musl`
    target so it runs on any Linux distribution.
 5. **Secrets are redacted in output.** Show file and line, never the value.
-6. **No automatic migration.** Until v0.4, the tool never changes code. When it
-   does, it only proposes a diff, with external validation and human review.
+6. **No automatic migration.** The tool never changes code. If a later version
+   helps with migration, it only proposes a diff, with external validation and
+   human review.
 7. **Never promise certainty.** Every report states that detection is
    pattern-based with false positives, and that this is not a certification or
    audit.

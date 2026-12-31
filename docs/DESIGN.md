@@ -20,21 +20,24 @@ does not do. For the implementation (pipelines, modules, data model) see
 4. **Honest method.** Every report states that detection is pattern-based, with
    false positives, and that it is not a certification or an audit.
 5. **Secrets redacted.** Reports show file and line, never the secret value.
-6. **No automatic migration.** Until v0.4 the tool never proposes code changes;
-   from then on it only proposes a diff, validated externally and reviewed by a
-   human.
+6. **No automatic migration.** The tool never changes code. If a later version
+   helps with migration, it only proposes a diff, validated externally and
+   reviewed by a human.
 7. **Scoras brand throughout** modules, output strings and docs.
 
 ## Commands
 
-| Command | Status |
+| Command | Since |
 |---|---|
 | `scoras-pqc scan` | v0.1 |
 | `scoras-pqc tls` | v0.1 |
 | `scoras-pqc version` | v0.1 |
 | `--format sarif` for `scan` | v0.2 |
 | `--format cbom` for `scan` | v0.2 |
-| `scoras-pqc report --in DIR` (merge scan and tls) | Planned, v0.2 |
+| `scoras-pqc cert` | v0.2 |
+| `scoras-pqc ssh` | v0.4 |
+| `scoras-pqc report --in DIR` (merge `scan`, `tls` and `cert`) | v0.4 |
+| `--policy` for `scan` and `cert` | v0.4 |
 
 ## Output formats
 

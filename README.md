@@ -350,7 +350,7 @@ repository, files that
 | [AI-AGENTS](docs/AI-AGENTS.md) | Using Scoras PQC from Claude Code, Codex, Gemini CLI, Cursor, Qwen Code and others |
 | [FAQ](docs/FAQ.md) | Common questions |
 | [CBOM](docs/CBOM.md) | How findings map to the CycloneDX cryptography bill of materials |
-| [ROADMAP](docs/ROADMAP.md) | What comes next: packages, per-language depth |
+| [ROADMAP](docs/ROADMAP.md) | What each release brought, and what comes next |
 | [Português](docs/pt-BR/README.pt-BR.md) | Documentação em português, incluindo as [regras](docs/pt-BR/REGRAS.md), o [catálogo de algoritmos](docs/pt-BR/ALGORITMOS.md) e a [nota sobre LGPD](docs/pt-BR/BRASIL-LGPD.md) |
 
 ## Contributing
