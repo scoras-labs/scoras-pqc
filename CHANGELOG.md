@@ -33,6 +33,8 @@ is removed or its meaning changes.
 
 ### Fixed
 
+- The "How it works" diagram in both READMEs shows the syntax-tree step (Python,
+  JavaScript, TypeScript and Go) and the right number of line rules, 19.
 - The remediation of `tls-unreachable` said that a browser would fail the same
   way. A browser may still connect: it can fetch missing intermediate
   certificates and accept cipher suites the probe does not offer.

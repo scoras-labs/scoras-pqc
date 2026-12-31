@@ -148,9 +148,11 @@ flowchart LR
     subgraph SCAN["scoras-pqc scan (read-only, offline)"]
         direction TB
         A[Source tree] --> B[Walk and classify<br/>skip vendored, binary, large files]
-        B --> C[Line rules<br/>18 detectors]
+        B --> C[Line rules<br/>19 detectors]
         B --> D[Whole-file rules<br/>fake PQC, CBC/CTR without MAC]
-        C --> E[Redact secrets<br/>downgrade test paths]
+        C --> S[Syntax tree<br/>Python, JavaScript, TypeScript, Go]
+        C -->|other files| E[Redact secrets<br/>downgrade test paths]
+        S --> E
         D --> E
         E --> F[.pqcignore]
     end
