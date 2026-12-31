@@ -330,7 +330,7 @@ fn scan_report_with_every_optional_field_matches() {
             "--write-baseline",
             base.to_str().unwrap(),
             "--policy",
-            "nist-ir-8547,cnsa-2.0,br-gov",
+            "nist-ir-8547,cnsa-2.0",
             "--policy-date",
             "2032-01-01",
         ],
@@ -370,7 +370,7 @@ fn scan_report_with_every_optional_field_matches() {
             .iter()
             .any(|f| f["policy"][0]["status"] == "deprecated")
     );
-    assert_eq!(first["summary"]["policy"].as_array().unwrap().len(), 3);
+    assert_eq!(first["summary"]["policy"].as_array().unwrap().len(), 2);
 
     // Second run: configuration file with the baseline, and one new finding.
     write(
@@ -498,6 +498,27 @@ fn consolidated_report_matches() {
     std::fs::copy(reports.join("findings.json"), input.join("scan.json")).unwrap();
     std::fs::copy(reports.join("tls.json"), input.join("tls.json")).unwrap();
     std::fs::write(input.join("other.json"), "{}").unwrap();
+    // A scan evaluated with `--policy`: its findings carry the results.
+    let project = root.join("project");
+    write(
+        &project,
+        "kem.py",
+        "kem = oqs.KeyEncapsulation(\"ML-KEM-768\")\n",
+    );
+    let scanned = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
+        .args(["scan", "--format", "json", "-q", "--policy", "cnsa-2.0"])
+        .args(["--policy-date", "2027-01-01", "--root"])
+        .arg(&project)
+        .arg("--out")
+        .arg(root.join("policy"))
+        .output()
+        .unwrap();
+    assert_eq!(scanned.status.code(), Some(0), "{scanned:?}");
+    std::fs::copy(
+        root.join("policy/findings.json"),
+        input.join("scan-policy.json"),
+    )
+    .unwrap();
     let out = root.join("out");
     let o = Command::new(env!("CARGO_BIN_EXE_scoras-pqc"))
         .args(["report", "--format", "json", "-q", "--in"])
@@ -511,6 +532,14 @@ fn consolidated_report_matches() {
     let _ = std::fs::remove_dir_all(&root);
     check("report", &report, "the consolidated report");
     assert!(report["skipped"][0]["file"] == "other.json");
+    let evaluated: Vec<&Value> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f.get("policy"))
+        .collect();
+    assert_eq!(evaluated.len(), 1);
+    assert_eq!(evaluated[0][0]["status"], "deprecated");
     let published = schema("report");
     for (what, bad) in [
         ("other kind", {

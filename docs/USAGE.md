@@ -1432,24 +1432,30 @@ FN-DSA and HQC are selected by NIST but their standards (FIPS 206 and FIPS
 
 ### Policy profiles
 
-`scan` and `cert` take `--policy PROFILE[,PROFILE]` with `nist-ir-8547`,
-`cnsa-2.0` and `br-gov`, and `--policy-date YYYY-MM-DD` to evaluate as of a
-day other than today. A finding that names an algorithm a profile has dates
-for gets `policy: [{ "profile", "status", "date", "source" }]` in the JSON;
+`scan` and `cert` take `--policy PROFILE[,PROFILE]` with `nist-ir-8547` and
+`cnsa-2.0`, and `--policy-date YYYY-MM-DD` to evaluate as of a day other than
+today. The profiles are built in; a policy file of your own is not supported.
+A finding that names an algorithm a profile has dates for gets
+`policy: [{ "profile", "status", "date", "source" }]` in the JSON;
 `summary.policy` has one entry per profile with the counts of allowed,
 deprecated, disallowed and not evaluated findings, the sources and the day
 each was read. The Markdown report adds a section that says, for example,
 "RSA does not meet profile cnsa-2.0 as of 2031-12-31 according to NSA CNSA 2.0
 FAQ". `status` is `allowed` until the profile's deprecation date, `deprecated`
 until its disallowance date, then `disallowed`; `date` is the date that
-decides it.
+decides it. `report` keeps the results that each file recorded and does not
+evaluate anything again.
 
 A result is what an official document sets for an algorithm on a date. It is
 not a certification, a conformance claim or an audit, and it does not change
 the severity, the exit code or `--fail-on`. The dates live in
 `catalog/policy.toml`, with the document and the day it was read; they are
-listed in [POLICY.md](POLICY.md). A profile with no dates, such as `br-gov`
-today, reports every finding as not evaluated.
+listed in [POLICY.md](POLICY.md).
+
+`cnsa-2.0` looks at the parameter set: ML-KEM-768 is outside the suite and
+ML-KEM-1024 is in it. A finding that says only "ML-KEM" is counted as not
+evaluated, never as allowed. So are the algorithms of the suite, which have no
+end date, and a hash with a non-security use, such as a checksum.
 
 ### Fingerprints
 

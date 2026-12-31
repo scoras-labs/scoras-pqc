@@ -482,7 +482,11 @@ fn render_policy(lang: Lang, w: &PolicyWords) -> String {
             let _ = writeln!(
                 s,
                 "| {} | {} | {} | {} |",
-                r.algorithms.join(", "),
+                if r.parameters.is_empty() {
+                    r.algorithms.join(", ")
+                } else {
+                    r.parameters.join(", ")
+                },
                 r.deprecated_from,
                 r.disallowed_from,
                 p.sources[&r.source].name

@@ -229,7 +229,11 @@ fn policy_section(s: &mut String, r: &ScanReport<'_>, m: &Messages, lang: Lang) 
         );
         let mut seen: Vec<(String, crate::policy::PolicyResult)> = Vec::new();
         for f in r.findings {
-            let Some(alg) = f.asset.as_ref().and_then(|a| a.algorithm.as_deref()) else {
+            let Some(alg) = f
+                .asset
+                .as_ref()
+                .and_then(|a| crate::policy::subject(a, &p.profile))
+            else {
                 continue;
             };
             for x in f.policy.iter().filter(|x| x.profile == p.profile) {

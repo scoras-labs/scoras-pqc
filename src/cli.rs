@@ -161,9 +161,10 @@ pub struct ScanArgs {
     pub write_baseline: Option<PathBuf>,
 
     /// Evaluate findings against these policy profiles: nist-ir-8547,
-    /// cnsa-2.0, br-gov. Adds a `policy` result to each finding that names
+    /// cnsa-2.0. Adds a `policy` result to each finding that names
     /// an algorithm the profile has dates for, and a summary per profile.
-    /// Never a statement of conformance.
+    /// Only informs: it never changes --fail-on or the exit code, and is not
+    /// a statement of conformance.
     #[arg(long, value_name = "LIST", value_delimiter = ',')]
     pub policy: Vec<Profile>,
 
@@ -327,7 +328,8 @@ pub struct CertArgs {
     pub fail_on: Option<FailOn>,
 
     /// Evaluate findings against these policy profiles: nist-ir-8547,
-    /// cnsa-2.0, br-gov. Never a statement of conformance.
+    /// cnsa-2.0. Only informs: it never changes --fail-on or the exit code,
+    /// and is not a statement of conformance.
     #[arg(long, value_name = "LIST", value_delimiter = ',')]
     pub policy: Vec<Profile>,
 

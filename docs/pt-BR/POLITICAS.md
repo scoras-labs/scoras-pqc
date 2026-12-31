@@ -4,38 +4,27 @@
 
 `scan` e `cert` aceitam `--policy PERFIL[,PERFIL]` (e `--policy-date AAAA-MM-DD`, para avaliar em outro dia). Cada achado que cita um algoritmo para o qual o perfil tem datas recebe `policy: [{ profile, status, date, source }]`, e o relatório recebe um resumo por perfil. `status` é `allowed`, `deprecated` ou `disallowed` no dia avaliado; `date` é a data que o decide. Os relatórios dizem "não atende ao perfil X em DATA, segundo FONTE". Um resultado indica o que um documento oficial fixa para um algoritmo; não é certificação, declaração de conformidade nem auditoria. Achados cujo algoritmo o perfil não tem regra para são contados como não avaliados. Toda data vem de um documento oficial, lido no dia indicado; onde nenhum publica data, o perfil não tem.
 
-## `br-gov`
-
-Brazilian government: ICP-Brasil (DOC-ICP-01.01) and the mapping in docs/pt-BR/BRASIL-LGPD.md
-
-Sem datas por enquanto: a IN ITI 35/2026 acrescenta ML-DSA e ML-KEM à ICP-Brasil e não fixa data de depreciação ou proibição para nenhum algoritmo, e nenhum outro documento oficial brasileiro consultado fixa. Todo achado é relatado como não avaliado até que uma fonte oficial traga datas.
-
-Fontes
-
-| Documento | Consultado em |
-|---|---|
-| [Instrução Normativa ITI nº 35, de 30 de janeiro de 2026 (DOC-ICP-01.01, versão 6.0)](https://repositorio.iti.gov.br/instrucoes-normativas/IN2026_35_DOC_ICP_01.01_PQC.htm) | 2026-12-09 |
-
-Nenhuma data está definida para este perfil; todo achado é relatado como não avaliado.
-
 ## `cnsa-2.0`
 
 NSA CNSA 2.0, Commercial National Security Algorithm Suite 2.0
 
-Cobre os algoritmos de chave pública vulneráveis ao quântico, nenhum dos quais está nas tabelas de algoritmos do CNSA 2.0. AES-128, SHA-256 e os demais algoritmos fora da suíte não são avaliados, porque os documentos consultados não dão datas para eles.
+Cobre os algoritmos e conjuntos de parâmetros que estão fora da suíte. Não são avaliados: os algoritmos da suíte (AES-256, ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512), que não têm data final; SHA3-384 e SHA3-512, permitidos só em funções internas de hardware, o que um achado não mostra; troca de chaves híbrida, que a FAQ decide por protocolo; FN-DSA e HQC, cujos padrões não são finais; um achado que não diz o conjunto de parâmetros; e um hash com uso que não é de segurança.
 
 Fontes
 
 | Documento | Consultado em |
 |---|---|
-| [NSA, Commercial National Security Algorithm Suite 2.0 and Quantum Computing Frequently Asked Questions (October 2026, Ver. 2.2), Timeframe](https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF) | 2026-12-09 |
-| [NSA, Announcing the Commercial National Security Algorithm Suite 2.0 (September 2022, Ver. 1.0), Tables I to III](https://media.defense.gov/2025/May/30/2003728741/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS.PDF) | 2026-12-09 |
+| [NSA, Commercial National Security Algorithm Suite 2.0 and Quantum Computing Frequently Asked Questions (October 2026, Ver. 2.2), CNSA 2.0 table and Timeframe](https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF) | 2026-12-31 |
+| [NSA, Announcing the Commercial National Security Algorithm Suite 2.0 (September 2022, Ver. 1.0), Tables I to III](https://media.defense.gov/2025/May/30/2003728741/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS.PDF) | 2026-12-31 |
 
 | Algoritmos | Depreciado a partir de | Proibido a partir de | Fonte |
 |---|---|---|---|
-| RSA, ECDH, X25519, X448, DH, ECDSA, EdDSA | 2027-01-01 | 2031-12-31 | NSA CNSA 2.0 FAQ |
+| RSA, ECDH, X25519, X448, DH, ECDSA, EdDSA, DSA, SLH-DSA, AES-128, AES-192, ChaCha20-Poly1305, 3DES, DES, RC4, RC2, Blowfish, MD4, MD5, SHA-1, SHA-256, SHA3-256 | 2027-01-01 | 2031-12-31 | NSA CNSA 2.0 FAQ |
+| ML-KEM-512, ML-KEM-768, ML-DSA-44, ML-DSA-65 | 2027-01-01 | 2031-12-31 | NSA CNSA 2.0 FAQ |
 
-Como a fonte foi lida: Deprecado a partir da data em que o CNSA 2.0 passa a ser exigido em novas aquisições; proibido a partir da data em que os algoritmos do CNSA 2.0 passam a ser obrigatórios, "unless otherwise noted". A correspondência com esses dois estados é do Scoras PQC, não do documento.
+Como a fonte foi lida: Depreciado a partir da data em que o CNSA 2.0 passa a ser exigido em novas aquisições; proibido a partir da data em que os algoritmos do CNSA 2.0 passam a ser obrigatórios, "unless otherwise noted". A correspondência com esses dois estados é do Scoras PQC, não do documento. Antes da primeira data, `allowed` significa só que o CNSA 2.0 não fixa data anterior: outras regras podem já proibir o algoritmo.
+
+Como a fonte foi lida: A suíte tem só ML-KEM-1024 e ML-DSA-87, então os conjuntos de parâmetros menores têm as datas dos algoritmos de fora dela. Um achado que não diz o conjunto de parâmetros não é avaliado.
 
 ## `nist-ir-8547`
 

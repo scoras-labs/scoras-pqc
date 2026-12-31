@@ -56,7 +56,7 @@ is removed or its meaning changes.
 - `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`, the other hybrid
   SSH key exchange methods of RFC 10042, are in the algorithm catalog, and
   `pqc-adoption` reports them in code as well as in OpenSSH configuration.
-- Policy profiles: `scan` and `cert` take `--policy nist-ir-8547|cnsa-2.0|br-gov`
+- Policy profiles: `scan` and `cert` take `--policy nist-ir-8547|cnsa-2.0`
   (several, comma-separated) and `--policy-date YYYY-MM-DD`. A finding that
   names an algorithm a profile has dates for gets `policy: [{ profile,
   status, date, source }]` (`allowed`, `deprecated` or `disallowed`), the JSON
@@ -64,12 +64,13 @@ is removed or its meaning changes.
   report a section that says "does not meet profile X as of DATE according to
   SOURCE". The dates are data in `catalog/policy.toml`, each with its official
   source and the day it was read, evaluated by a built-in date comparison (no
-  new dependency). Only the Brazilian profile `br-gov` has no dates yet,
-  because no official Brazilian document consulted publishes any; it reports
-  every finding as not evaluated. Results never claim certification or
-  conformance and do not change severity or `--fail-on`. JSON changes are
-  additive (`schema_version` stays 1); `docs/POLICY.md` and
-  `docs/pt-BR/POLITICAS.md` are generated from the policy file.
+  new dependency). `cnsa-2.0` covers every algorithm and parameter set outside
+  the suite, so ML-KEM-768 is evaluated and ML-KEM-1024 is not; a finding that
+  does not say the parameter set is counted as not evaluated. Results never
+  claim certification or conformance and do not change severity, the exit code
+  or `--fail-on`. JSON changes are additive (`schema_version` stays 1);
+  `docs/POLICY.md` and `docs/pt-BR/POLITICAS.md` are generated from the policy
+  file.
 
 ## [0.3.1] - 2026-12-31
 

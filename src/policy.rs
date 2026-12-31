@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::algorithms::{self, Localized};
 use crate::i18n::{Lang, fill, messages};
-use crate::model::{Finding, QuantumStatus};
+use crate::model::{CryptoAsset, Finding, Usage};
 
 /// The policy file as shipped.
 pub const SOURCE: &str = include_str!("../catalog/policy.toml");
@@ -36,20 +36,16 @@ pub enum Profile {
     /// NSA CNSA 2.0.
     #[value(name = "cnsa-2.0")]
     Cnsa20,
-    /// Brazilian government (ICP-Brasil); no dates published yet.
-    #[value(name = "br-gov")]
-    BrGov,
 }
 
 impl Profile {
-    pub const ALL: [Profile; 3] = [Profile::NistIr8547, Profile::Cnsa20, Profile::BrGov];
+    pub const ALL: [Profile; 2] = [Profile::NistIr8547, Profile::Cnsa20];
 
     /// The id used on the command line, in the policy file and in reports.
     pub fn as_str(self) -> &'static str {
         match self {
             Profile::NistIr8547 => "nist-ir-8547",
             Profile::Cnsa20 => "cnsa-2.0",
-            Profile::BrGov => "br-gov",
         }
     }
 }
@@ -154,6 +150,10 @@ pub struct Rule {
     pub profile: String,
     /// Canonical names in the algorithm catalog.
     pub algorithms: Vec<String>,
+    /// Parameters the rule holds for (`ML-KEM-768`); empty means every one,
+    /// and a finding that names none.
+    #[serde(default)]
+    pub parameters: Vec<String>,
     /// First day the algorithms are deprecated.
     pub deprecated_from: String,
     /// First day the algorithms are disallowed.
@@ -235,18 +235,29 @@ pub fn load(text: &str) -> Result<Policy, String> {
             return Err(format!("{who}: no algorithms"));
         }
         for a in &r.algorithms {
-            let known = catalog
-                .algorithms
-                .iter()
-                .any(|c| &c.name == a && c.quantum == Some(QuantumStatus::Vulnerable));
+            let mut entries = catalog.algorithms.iter().filter(|c| &c.name == a);
+            let Some(first) = entries.next() else {
+                return Err(format!("{who}: {a} is not in the algorithm catalog"));
+            };
+            let has = |c: &algorithms::Algorithm| {
+                c.variants
+                    .iter()
+                    .any(|v| r.parameters.contains(&v.parameter))
+            };
+            if !r.parameters.is_empty() && !has(first) && !entries.any(has) {
+                return Err(format!("{who}: no parameter of {a}"));
+            }
+        }
+        for x in &r.parameters {
+            let known = catalog.algorithms.iter().any(|c| {
+                r.algorithms.contains(&c.name) && c.variants.iter().any(|v| &v.parameter == x)
+            });
             if !known {
-                return Err(format!(
-                    "{who}: {a} is not a quantum-vulnerable algorithm in the catalog"
-                ));
+                return Err(format!("{who}: {x} is not a parameter of its algorithms"));
             }
         }
     }
-    // One algorithm, one rule per profile.
+    // One algorithm, one rule per profile, whatever the parameters.
     let mut seen = std::collections::HashSet::new();
     for r in &p.rules {
         for a in &r.algorithms {
@@ -259,14 +270,27 @@ pub fn load(text: &str) -> Result<Policy, String> {
 }
 
 /// The result of `finding` under `profile` on `today` (`YYYY-MM-DD`), or
-/// `None` when the profile has no rule for the algorithm the finding names.
+/// `None` when the profile has no rule for what the finding names: another
+/// algorithm, a parameter set the rule leaves out, or no parameter set where
+/// the rule needs one. A hash with a non-security use is not evaluated: the
+/// frameworks are about protecting information.
 pub fn evaluate(finding: &Finding, profile: Profile, today: &str) -> Option<PolicyResult> {
-    let name = finding.asset.as_ref()?.algorithm.as_deref()?;
+    if finding.usage == Some(Usage::NonSecurity) {
+        return None;
+    }
+    let asset = finding.asset.as_ref()?;
+    let name = asset.algorithm.as_deref()?;
+    let holds = |r: &Rule| {
+        r.profile == profile.as_str()
+            && r.algorithms.iter().any(|a| a == name)
+            && (r.parameters.is_empty()
+                || asset
+                    .parameter
+                    .as_ref()
+                    .is_some_and(|x| r.parameters.contains(x)))
+    };
     let p = policy();
-    let rule = p
-        .rules
-        .iter()
-        .find(|r| r.profile == profile.as_str() && r.algorithms.iter().any(|a| a == name))?;
+    let rule = p.rules.iter().find(|r| holds(r))?;
     let (status, date) = if today >= rule.disallowed_from.as_str() {
         (PolicyStatus::Disallowed, &rule.disallowed_from)
     } else if today >= rule.deprecated_from.as_str() {
@@ -334,6 +358,21 @@ pub fn apply(findings: &mut [Finding], profiles: &[Profile], today: &str) -> Vec
             }
         })
         .collect()
+}
+
+/// How a statement under `profile` names an asset: the parameter set when the
+/// rule is about it (`ML-KEM-768`), the algorithm when every size has the same
+/// dates (`RSA`, not `RSA-2048`).
+pub fn subject<'a>(asset: &'a CryptoAsset, profile: &str) -> Option<&'a str> {
+    let name = asset.algorithm.as_deref()?;
+    let parameter = asset.parameter.as_deref().filter(|x| {
+        policy().rules.iter().any(|r| {
+            r.profile == profile
+                && r.algorithms.iter().any(|a| a == name)
+                && r.parameters.iter().any(|p| p == x)
+        })
+    });
+    Some(parameter.unwrap_or(name))
 }
 
 /// One sentence about `algorithm` under the profile of `r`. It says what the

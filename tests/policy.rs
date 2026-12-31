@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 
 use scoras_pqc::algorithms;
 use scoras_pqc::i18n::Lang;
-use scoras_pqc::model::{Category, CryptoAsset, Finding, Primitive, QuantumStatus, Severity};
+use scoras_pqc::model::{Category, CryptoAsset, Finding, Primitive, Severity, Usage};
 use scoras_pqc::policy::{self, PolicyStatus, Profile};
 use serde_json::Value;
 
@@ -44,12 +44,13 @@ fn policy_file_is_valid_and_sourced() {
     for r in &p.rules {
         assert!(p.sources.contains_key(&r.source), "unknown source");
         for a in &r.algorithms {
-            let found = algorithms::catalog()
-                .algorithms
-                .iter()
-                .find(|c| &c.name == a)
-                .unwrap_or_else(|| panic!("{a} is not in the algorithm catalog"));
-            assert_eq!(found.quantum, Some(QuantumStatus::Vulnerable));
+            assert!(
+                algorithms::catalog()
+                    .algorithms
+                    .iter()
+                    .any(|c| &c.name == a),
+                "{a} is not in the algorithm catalog"
+            );
         }
     }
 }
@@ -84,6 +85,8 @@ fn a_rule_with_a_bad_date_order_or_name_is_refused() {
     assert!(policy::load(&bad_date).is_err());
     let unknown = policy::SOURCE.replace("\"EdDSA\"]", "\"NoSuchAlgorithm\"]");
     assert!(policy::load(&unknown).is_err());
+    let parameter = policy::SOURCE.replace("\"ML-KEM-512\", ", "\"ML-KEM-513\", ");
+    assert!(policy::load(&parameter).is_err());
     let no_source = policy::SOURCE.replace("source = \"ir8547\"", "source = \"nowhere\"");
     assert!(policy::load(&no_source).is_err());
 }
@@ -156,9 +159,90 @@ fn nothing_is_evaluated_without_a_rule() {
     }
     let unnamed = finding(None, Primitive::KeyEstablishment);
     assert!(policy::evaluate(&unnamed, Profile::NistIr8547, "2040-01-01").is_none());
-    // br-gov has no dates, so even RSA is not evaluated.
-    let rsa = finding(Some("RSA"), Primitive::Signature);
-    assert!(policy::evaluate(&rsa, Profile::BrGov, "2040-01-01").is_none());
+}
+
+fn with_parameter(algorithm: &str, primitive: Primitive, parameter: &str) -> Finding {
+    let mut f = finding(Some(algorithm), primitive);
+    f.asset.as_mut().unwrap().parameter = Some(parameter.to_string());
+    f
+}
+
+#[test]
+fn cnsa_evaluates_parameter_sets() {
+    use Primitive::{Cipher, Hash, KeyEstablishment, Signature};
+    let at = |f: &Finding| status(f, Profile::Cnsa20, "2027-01-01").map(|(s, _)| s);
+    let outside = Some(PolicyStatus::Deprecated);
+    for (alg, prim, parameter, want) in [
+        ("ML-KEM", KeyEstablishment, "ML-KEM-512", outside),
+        ("ML-KEM", KeyEstablishment, "ML-KEM-768", outside),
+        ("ML-KEM", KeyEstablishment, "ML-KEM-1024", None),
+        ("ML-DSA", Signature, "ML-DSA-44", outside),
+        ("ML-DSA", Signature, "ML-DSA-65", outside),
+        ("ML-DSA", Signature, "ML-DSA-87", None),
+        ("SLH-DSA", Signature, "SLH-DSA-SHA2-256s", outside),
+        ("AES-128", Cipher, "GCM", outside),
+        ("AES-256", Cipher, "GCM", None),
+    ] {
+        let f = with_parameter(alg, prim, parameter);
+        assert_eq!(at(&f), want, "{parameter} of {alg}");
+    }
+    assert_eq!(at(&finding(Some("SHA-256"), Hash)), outside);
+    assert_eq!(at(&finding(Some("SHA-384"), Hash)), None);
+    // A finding that does not say which parameter set is not evaluated, and
+    // never allowed.
+    for alg in ["ML-KEM", "ML-DSA"] {
+        let f = finding(Some(alg), KeyEstablishment);
+        assert_eq!(status(&f, Profile::Cnsa20, "2026-12-09"), None, "{alg}");
+    }
+    // A checksum is not a use the suite is about.
+    let mut md5 = finding(Some("MD5"), Hash);
+    assert_eq!(at(&md5), outside);
+    md5.usage = Some(Usage::NonSecurity);
+    assert_eq!(at(&md5), None);
+}
+
+/// Every catalog algorithm is outside the suite, or is here with the reason
+/// why the profile does not evaluate it.
+#[test]
+fn cnsa_leaves_out_no_algorithm_by_accident() {
+    let in_the_suite = ["AES-256", "SHA-384", "SHA-512", "ML-KEM", "ML-DSA"];
+    let hardware_only = ["SHA3-384", "SHA3-512"];
+    let not_final = ["FN-DSA", "HQC"];
+    let not_algorithms = [Primitive::CipherMode, Primitive::Protocol];
+    for a in &algorithms::catalog().algorithms {
+        let f = finding(Some(&a.name), a.primitive);
+        let evaluated = policy::evaluate(&f, Profile::Cnsa20, "2026-12-09").is_some();
+        let name = a.name.as_str();
+        let explained = in_the_suite.contains(&name)
+            || hardware_only.contains(&name)
+            || not_final.contains(&name)
+            || a.quantum == Some(scoras_pqc::model::QuantumStatus::Hybrid)
+            || not_algorithms.contains(&a.primitive);
+        assert_ne!(evaluated, explained, "{name}");
+    }
+}
+
+#[test]
+fn statements_name_the_parameter_set_only_where_it_decides() {
+    for (alg, prim, parameter, want) in [
+        (
+            "ML-KEM",
+            Primitive::KeyEstablishment,
+            "ML-KEM-768",
+            "ML-KEM-768",
+        ),
+        ("RSA", Primitive::Signature, "RSA-2048", "RSA"),
+        (
+            "SLH-DSA",
+            Primitive::Signature,
+            "SLH-DSA-SHA2-256s",
+            "SLH-DSA",
+        ),
+    ] {
+        let f = with_parameter(alg, prim, parameter);
+        let asset = f.asset.as_ref().unwrap();
+        assert_eq!(policy::subject(asset, "cnsa-2.0"), Some(want));
+    }
 }
 
 #[test]
@@ -168,8 +252,12 @@ fn apply_sets_results_and_counts_per_profile() {
         finding(Some("ML-KEM"), Primitive::KeyEstablishment),
         finding(None, Primitive::Signature),
     ];
-    let s = policy::apply(&mut v, &[Profile::NistIr8547, Profile::BrGov], "2032-06-01");
-    assert_eq!(v[0].policy.len(), 1);
+    let s = policy::apply(
+        &mut v,
+        &[Profile::NistIr8547, Profile::Cnsa20],
+        "2032-06-01",
+    );
+    assert_eq!(v[0].policy.len(), 2);
     assert_eq!(v[0].policy[0].profile, "nist-ir-8547");
     assert_eq!(v[0].policy[0].status, PolicyStatus::Deprecated);
     assert_eq!(v[0].policy[0].source, "NIST IR 8547");
@@ -182,7 +270,7 @@ fn apply_sets_results_and_counts_per_profile() {
     assert_eq!(s[0].as_of, "2032-06-01");
     assert_eq!(
         (s[1].profile.as_str(), s[1].evaluated, s[1].not_evaluated),
-        ("br-gov", 0, 3)
+        ("cnsa-2.0", 1, 2)
     );
 }
 
@@ -271,7 +359,7 @@ fn scan_with_policy_adds_results_and_a_summary() {
     let r = Run::new("scan");
     let o = r.scan(&[
         "--policy",
-        "nist-ir-8547,cnsa-2.0,br-gov",
+        "nist-ir-8547,cnsa-2.0",
         "--policy-date",
         "2032-01-01",
     ]);
@@ -293,24 +381,48 @@ fn scan_with_policy_adds_results_and_a_summary() {
     assert_eq!(by["nist-ir-8547"]["date"], "2031-01-01");
     assert_eq!(by["nist-ir-8547"]["source"], "NIST IR 8547");
     assert_eq!(by["cnsa-2.0"]["status"], "disallowed");
-    assert!(!by.contains_key("br-gov"));
     let md5 = findings
         .iter()
         .find(|f| f["rule"] == "weak-hash")
         .expect("a weak-hash finding");
-    assert!(md5.get("policy").is_none());
+    // NIST IR 8547 has no dates for a hash; MD5 is outside CNSA 2.0.
+    let results = md5["policy"].as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["profile"], "cnsa-2.0");
     let sum = j["summary"]["policy"].as_array().unwrap();
-    assert_eq!(sum.len(), 3);
+    assert_eq!(sum.len(), 2);
     assert_eq!(sum[0]["profile"], "nist-ir-8547");
     assert_eq!(sum[0]["as_of"], "2032-01-01");
     assert_eq!(sum[0]["deprecated"], 1);
-    assert_eq!(sum[2]["profile"], "br-gov");
-    assert_eq!(sum[2]["evaluated"], 0);
+    assert_eq!(sum[1]["profile"], "cnsa-2.0");
     let md = r.md();
     assert!(md.contains(
         "RSA does not meet profile cnsa-2.0 as of 2031-12-31 according to NSA CNSA 2.0 FAQ"
     ));
-    assert!(md.contains("br-gov"));
+}
+
+/// A profile informs. The exit code depends on the severity alone, whatever
+/// the profile says.
+#[test]
+fn a_profile_never_changes_the_exit_code_or_the_severity() {
+    let r = Run::new("exit");
+    std::fs::write(
+        r.dir.join("src/crypto.py"),
+        "digest = hashlib.sha1(password).hexdigest()\n",
+    )
+    .unwrap();
+    let policy = ["--policy", "cnsa-2.0", "--policy-date", "2040-01-01"];
+    for (fail_on, code) in [("high", 0), ("medium", 1)] {
+        let gate = ["--fail-on", fail_on];
+        let plain = r.scan(&gate);
+        assert_eq!(plain.status.code(), Some(code), "{fail_on}");
+        let severity = r.json()["findings"][0]["severity"].clone();
+        let with = r.scan(&[&gate[..], &policy[..]].concat());
+        assert_eq!(with.status.code(), Some(code), "{fail_on} with a profile");
+        let f = &r.json()["findings"][0];
+        assert_eq!(f["severity"], severity);
+        assert_eq!(f["policy"][0]["status"], "disallowed");
+    }
 }
 
 #[test]

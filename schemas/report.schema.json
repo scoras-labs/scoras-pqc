@@ -766,8 +766,7 @@
       "type": "string",
       "enum": [
         "nist-ir-8547",
-        "cnsa-2.0",
-        "br-gov"
+        "cnsa-2.0"
       ]
     }
   }
