@@ -303,9 +303,13 @@ repository, files that
   to the main cryptographic libraries are also resolved from the syntax tree,
   and names in comments and in text (sentences, regular expressions) are ignored; in the other languages and in configuration files, names in comments are ignored; keys and certificates are parsed. It finds what is written, not what runs: it does not follow data
   flow, and it reports false positives. Pair it with a semantic (data-flow)
-  analysis tool for depth. [docs/ACCURACY.md](docs/ACCURACY.md) has the
-  measured precision and recall on a labelled corpus, and every line the
-  scanner gets wrong there.
+  analysis tool for depth.
+- On the `holdout` set of the labelled corpus, `scan` has 94% precision and 83%
+  recall. The sample is small: 6 synthetic projects with 64 files, written and
+  labelled by the maintainers, so the result on other code may be different.
+  `weak-hash` is the rule with the most false positives there (55% precision).
+  [docs/ACCURACY.md](docs/ACCURACY.md) has the numbers by rule and language, and
+  every line the scanner gets wrong.
 - `scan` reads source, configuration, key and certificate files; it does not analyse compiled
   binaries, container images or mobile packages.
 - `tls` reports what an endpoint negotiates with this probe. The probe does not

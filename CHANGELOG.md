@@ -20,6 +20,10 @@ is removed or its meaning changes.
   links the libraries of the system.
 - The opening lines of both READMEs say which commands are offline: `scan` and
   `cert`. `tls` connects to the hosts it is given.
+- The limitations in both READMEs give the precision and recall measured on the
+  holdout set of the corpus, with the size of the sample and the rule with the
+  most false positives. A test fails when these numbers differ from
+  `docs/ACCURACY.md`.
 
 ### Fixed
 

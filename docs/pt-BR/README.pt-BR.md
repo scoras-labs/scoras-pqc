@@ -225,6 +225,12 @@ um repositório Git, os arquivos que o `.gitignore` exclui não são lidos; o
   chamadas às principais bibliotecas de criptografia também são resolvidas
   pela árvore sintática, e nomes em comentários e em texto (frases, expressões regulares) são ignorados; nas outras linguagens e em arquivos de configuração, nomes em comentários são ignorados; chaves e certificados são lidos pelo formato. Encontra o que está escrito, não o que executa, e
   tem falsos positivos.
+- No conjunto `holdout` do corpus rotulado, o `scan` tem 94% de precisão e 83%
+  de recall. A amostra é pequena: 6 projetos sintéticos com 64 arquivos,
+  escritos e rotulados pelos mantenedores, e por isso o resultado em outro
+  código pode ser diferente. A `weak-hash` é a regra com mais falsos positivos
+  ali (55% de precisão). O [ACCURACY.md](../ACCURACY.md) (em inglês) traz os
+  números por regra e por linguagem, e cada linha em que o scanner erra.
 - O `scan` lê código-fonte, configuração, chaves e certificados; não analisa binários, imagens de
   container nem pacotes móveis.
 - O `tls` mostra o que o endpoint negocia com esta sonda. Ela não reproduz o
