@@ -871,8 +871,8 @@ pub static RULES: &[RuleMeta] = &[
             pt: "Endpoint inacessível ou handshake falhou",
         },
         remediation: Text {
-            en: "Check the host name, port, firewall and certificate chain. The recorded error has the detail; a browser would fail the same way. For endpoints signed by an internal CA, pass its certificate with --ca.",
-            pt: "Confira o nome do host, a porta, o firewall e a cadeia de certificados. O erro registrado tem o detalhe; um navegador falharia da mesma forma. Para endpoints assinados por uma CA interna, passe o certificado dela com --ca.",
+            en: "Check the host name, port, firewall and certificate chain. The recorded error has the detail; a browser may still connect, because it can fetch missing intermediate certificates and accept cipher suites the probe does not offer. For endpoints signed by an internal CA, pass its certificate with --ca.",
+            pt: "Confira o nome do host, a porta, o firewall e a cadeia de certificados. O erro registrado tem o detalhe; um navegador ainda pode conectar, porque pode buscar certificados intermediários ausentes e aceitar cifras que a sonda não oferece. Para endpoints assinados por uma CA interna, passe o certificado dela com --ca.",
         },
         references: &[],
         family: "transport.reachability",

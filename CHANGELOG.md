@@ -16,6 +16,12 @@ is removed or its meaning changes.
   not reproduce the full ClientHello of a browser, so a server may answer a
   real browser differently. The probe itself did not change.
 
+### Fixed
+
+- The remediation of `tls-unreachable` said that a browser would fail the same
+  way. A browser may still connect: it can fetch missing intermediate
+  certificates and accept cipher suites the probe does not offer.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

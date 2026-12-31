@@ -328,7 +328,7 @@ Validade de certificados e acessibilidade dos endpoints testados.
 
 - Severidade: Info · CWE: nenhum · Comando: `tls`
 - Família: `transport.reachability` · Confiança: Alta
-- Correção: Confira o nome do host, a porta, o firewall e a cadeia de certificados. O erro registrado tem o detalhe; um navegador falharia da mesma forma. Para endpoints assinados por uma CA interna, passe o certificado dela com --ca.
+- Correção: Confira o nome do host, a porta, o firewall e a cadeia de certificados. O erro registrado tem o detalhe; um navegador ainda pode conectar, porque pode buscar certificados intermediários ausentes e aceitar cifras que a sonda não oferece. Para endpoints assinados por uma CA interna, passe o certificado dela com --ca.
 
 
 ### Sinais pós-quânticos

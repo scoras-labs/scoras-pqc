@@ -328,7 +328,7 @@ Certificate expiry and reachability of probed endpoints.
 
 - Severity: Info · CWE: none · Command: `tls`
 - Family: `transport.reachability` · Confidence: High
-- Remediation: Check the host name, port, firewall and certificate chain. The recorded error has the detail; a browser would fail the same way. For endpoints signed by an internal CA, pass its certificate with --ca.
+- Remediation: Check the host name, port, firewall and certificate chain. The recorded error has the detail; a browser may still connect, because it can fetch missing intermediate certificates and accept cipher suites the probe does not offer. For endpoints signed by an internal CA, pass its certificate with --ca.
 
 
 ### Post-quantum signals
