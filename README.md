@@ -78,7 +78,7 @@ It is a scanner, not a cryptographic library: it never implements, changes or
 | **Offline** | `scan` and `cert` never open a network connection. CI proves it on every change: a syscall trace shows no network socket, and a run in a network namespace with no interfaces gives the same findings. |
 | **Handshake only** | `tls` connects only to the hosts you give it, completes the TLS handshake and sends no application data. |
 | **No telemetry** | No command reports usage, checks for updates or contacts any server other than the `tls` targets you name. |
-| **Secrets redacted** | Reports show the file and line of a secret, never its value: not in Markdown, JSON, CSV or the terminal. |
+| **Secrets redacted** | Reports show the file and line of a secret, not its value. A value that a rule recognizes is always dropped, and so are other quoted values that look like a password or a generated key. A secret that looks like neither can still appear on the line of another finding, so treat reports as sensitive. |
 | **No cryptography written** | Built on audited libraries: rustls with the aws-lc-rs provider. No primitive is implemented here. |
 | **One binary** | No Python, no OpenSSL, no runtime to install. Static `musl` builds run on any Linux distribution. |
 | **Honest output** | Every report states that detection is pattern-based, has false positives, and is not a certification or an audit. |

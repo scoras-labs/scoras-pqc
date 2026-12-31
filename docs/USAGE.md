@@ -336,8 +336,12 @@ Pattern-based detection with false positives; not a certification or audit.
 | `tls-measurements.csv` | `tls` | One row per handshake. |
 | `readiness.svg` | `tls` | Bar chart: share of reachable endpoints with hybrid key exchange, per category. |
 
-Evidence is always redacted when a line holds a secret: the report keeps the
-variable name (`API_KEY = [REDACTED]`) and drops the value. Markdown cells are
+Evidence is redacted when a rule recognizes a secret on the line: the report
+keeps the variable name (`API_KEY = [REDACTED]`) and drops the value. Other
+quoted values that look like a password or a generated key are hidden as well
+(`login("svc", "[REDACTED]")`). A secret that looks like neither, such as a
+plain word or a value with no quotes, can still appear when its line has another
+finding, so treat reports as sensitive. Markdown cells are
 escaped so code cannot break the table or inject HTML, and CSV cells that a
 spreadsheet would read as a formula are prefixed with `'`.
 

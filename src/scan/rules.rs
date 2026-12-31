@@ -933,7 +933,7 @@ const ABSENT_WITHIN: &[&str] = &[
 
 /// True for a value that stands for a secret still to be set: a
 /// placeholder, the name of a constant, a note that there is none.
-fn stands_in(value: &str) -> bool {
+pub(crate) fn stands_in(value: &str) -> bool {
     static PLACEHOLDER_VALUE: LazyLock<Regex> = LazyLock::new(|| re(PLACEHOLDER));
     static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^[A-Z]+(?:_[A-Z]+)+$"));
     let lower = value.to_ascii_lowercase();
@@ -962,7 +962,7 @@ const FILE_ENDINGS: &[&str] = &[
 
 /// True for a value that says where a secret is, not what it is: a path
 /// or an address.
-fn is_location(value: &str) -> bool {
+pub(crate) fn is_location(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
     value.starts_with(['/', '~'])
         || value.starts_with("./")
@@ -1098,7 +1098,7 @@ fn url_password(user: &str, password: &str) -> bool {
 
 /// Places where a letter is next to a digit: many in a generated value
 /// (`pk-7Hd3Js5Kq7`), few in a name (`app-secret-v2`).
-fn letter_digit_changes(value: &str) -> usize {
+pub(crate) fn letter_digit_changes(value: &str) -> usize {
     value
         .as_bytes()
         .windows(2)

@@ -1,7 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Scoras Tecnologia Digital LTDA
 
-//! Secret redaction. Reports show where a secret is, never its value.
+//! Secret redaction. Reports show where a secret is, not its value.
+//!
+//! Two layers. A value that a rule recognizes as a secret is dropped with
+//! everything after it ([`redact`]). In the text that is kept, a quoted value
+//! that looks like a password or a generated key is hidden too, even when no
+//! rule says what it is ([`hide_unnamed`]): the line of an RSA call can hold a
+//! password that nothing on the line names. The second layer goes by the look
+//! of the value, so it can miss one (a password that is a plain word, a value
+//! with no quotes).
+
+use std::borrow::Cow;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+use super::rules::{is_location, letter_digit_changes, stands_in};
 
 /// Placeholder written instead of a secret.
 pub const REDACTED: &str = "[REDACTED]";
@@ -19,7 +34,7 @@ const MAX_PREFIX_CHARS: usize = 60;
 /// variable or key name), or the text before the match when it holds no
 /// delimiter, and replaces everything after it with [`REDACTED`]. Because
 /// the kept prefix always ends before the secret value begins, the value can
-/// never appear in the output.
+/// never appear in the output. The prefix goes through [`hide_unnamed`].
 pub fn redact(line: &str, start: usize, end: usize) -> String {
     let start = start.min(line.len());
     let end = end.clamp(start, line.len());
@@ -27,7 +42,8 @@ pub fn redact(line: &str, start: usize, end: usize) -> String {
         .find(['=', ':'])
         .map(|i| start + i + 1)
         .unwrap_or(start);
-    let prefix = line[..cut].trim();
+    let prefix = hide_unnamed(&line[..cut]);
+    let prefix = prefix.trim();
     let prefix = prefix.trim_end_matches(['"', '\'', '`', '(', '[', '{', ' ']);
     if prefix.is_empty() {
         return REDACTED.to_string();
@@ -48,8 +64,105 @@ pub fn redact(line: &str, start: usize, end: usize) -> String {
     format!("{prefix} {REDACTED}")
 }
 
-/// Evidence for a line with no secret: trimmed and truncated.
+/// Shortest quoted value that [`hide_unnamed`] looks at.
+const MIN_UNNAMED_CHARS: usize = 8;
+
+/// Names of algorithms, protocols and encodings that have digits, and the
+/// digits of an alphabet: none of them makes a value look generated.
+static TECHNICAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:x|ed|curve)(?:25519|448)|(?:prime|sec[pt]|nist[pbk]|brainpoolp|wtls)\d+(?:[a-z]+\d*)?|p-?(?:192|224|256|384|521)",
+        r"|ml[_-]?(?:kem|dsa)[_-]?\d*|slh[_-]?dsa|shake[_-]?\d+[sf]?|sntrup\d*|kyber\d*|dilithium\d*|falcon[_-]?\d*",
+        r"|sha[_-]?\d*(?:[_/-]\d+)?|md[2456]|rc[245]|(?:ripe)?md[_-]?160|blake\d[a-z]?|(?:3|triple)?des\d?|ede3",
+        r"|(?:aes|aria|camellia|chacha|salsa|poly|rsa|dsa|ecdsa|hmac|pbkdf|bcrypt|argon)(?:[_-]?\d+[a-z]?)?",
+        r"|(?:tls|ssl)[_-]?v?\d*(?:[._-]\d)?|(?:cbc|gcm|ccm|ctr|cfb|ofb|ecb|siv)[_-]?\d*",
+        r"|pkcs[_#-]?\d*(?:[_-]?v\d(?:[._]?\d)?)?|asn1|mgf[_-]?\d*|x\.?509|(?:group|modp|ffdhe)[_-]?\d+|(?:hs|rs|es|ps)(?:256|384|512)k?",
+        r"|utf[_-]?\d+|iso[_-]?\d+(?:-\d+)?|base\d+|latin\d|http[_/-]?\d|20\d\d-\d\d(?:-\d\d)?|0123456789",
+    ))
+    .expect("a valid pattern")
+});
+
+/// True for a value that has nothing of a path but its first character: a
+/// password can start with `~`, and a key in Base64 with `/`.
+fn starts_like_a_path_only(value: &str) -> bool {
+    value
+        .strip_prefix(['~', '/'])
+        .is_some_and(|rest| !rest.contains('/') && !is_location(rest))
+}
+
+/// True for a value that looks like a password or a generated key: no
+/// spaces, letters and digits, and either several changes between the two or
+/// three kinds of character. A placeholder, a path, an address and the name
+/// of an algorithm are not one.
+fn looks_secret(value: &str) -> bool {
+    if value.chars().count() < MIN_UNNAMED_CHARS
+        || value.contains(char::is_whitespace)
+        || value.contains(['$', '{', '}', '<', '>', '(', ')'])
+        || stands_in(value)
+        || (is_location(value) && !starts_like_a_path_only(value))
+    {
+        return false;
+    }
+    let rest = TECHNICAL.replace_all(value, "");
+    let has = |f: fn(char) -> bool| rest.contains(f);
+    let digit = has(|c| c.is_ascii_digit());
+    if !digit || !has(char::is_alphabetic) {
+        return false;
+    }
+    let kinds = [
+        digit,
+        has(char::is_lowercase),
+        has(char::is_uppercase),
+        has(|c| c.is_ascii_punctuation() && !"-_./:,+=@\\".contains(c)),
+    ];
+    letter_digit_changes(&rest) >= 3 || kinds.into_iter().filter(|k| *k).count() >= 3
+}
+
+/// The line with [`REDACTED`] in place of every quoted value that
+/// [`looks_secret`].
+pub fn hide_unnamed(line: &str) -> Cow<'_, str> {
+    let b = line.as_bytes();
+    let mut out = String::new();
+    let mut copied = 0;
+    let mut i = 0;
+    while i < b.len() {
+        if !matches!(b[i], b'"' | b'\'' | b'`') {
+            i += 1;
+            continue;
+        }
+        // The closing quote, past the escaped ones. Quotes are ASCII, so the
+        // offsets are on character boundaries.
+        let mut end = i + 1;
+        while end < b.len() && b[end] != b[i] {
+            end += if b[end] == b'\\' { 2 } else { 1 };
+        }
+        if end >= b.len() {
+            i += 1;
+            continue;
+        }
+        let value = &line[i + 1..end];
+        if looks_secret(value) {
+            out.push_str(&line[copied..=i]);
+            out.push_str(REDACTED);
+            copied = end;
+            i = end + 1;
+        } else {
+            // The next quote may open a value too, whatever this one was: an
+            // apostrophe, or the quote of a string that holds code.
+            i += 1;
+        }
+    }
+    if copied == 0 {
+        return Cow::Borrowed(line);
+    }
+    out.push_str(&line[copied..]);
+    Cow::Owned(out)
+}
+
+/// Evidence for a line in which no rule finds a secret: trimmed and
+/// truncated, after [`hide_unnamed`].
 pub fn snippet(line: &str) -> String {
+    let line = hide_unnamed(line);
     let t = line.trim();
     if t.chars().count() > MAX_EVIDENCE_CHARS {
         let mut s: String = t.chars().take(MAX_EVIDENCE_CHARS).collect();
@@ -155,6 +268,80 @@ mod tests {
     fn out_of_range_span_is_clamped() {
         assert_eq!(redact("abc", 10, 20), "abc [REDACTED]");
         assert_eq!(redact("", 0, 5), REDACTED);
+    }
+
+    #[test]
+    fn a_value_that_nothing_names_is_hidden() {
+        for (line, hidden) in [
+            (
+                r#"conn = login("svc", "Zq9-made-up-value-71"); k = rsa.generate_private_key(65537, 2048)"#,
+                "Zq9-made",
+            ),
+            ("connect('svc', 'h7Kd2Lm9Qx4T'); md5(x)", "h7Kd2"),
+            ("run(`x9!made-up`, createHash('md5'))", "x9!made"),
+            (
+                r#"sh('login --with "Tr0ub4dor-made-up" && md5sum f')"#,
+                "Tr0ub",
+            ),
+            (r#"f("a\"b", "k3Jx82LmQp"); md5(x)"#, "k3Jx"),
+            ("f('senhã-9Kd2', md5(x))", "9Kd2"),
+            ("it's login('Zq9-made-up-71') md5", "Zq9"),
+            ("x = 'a' + b['c'], 'h7Kd2Lm9Qx4T', md5", "h7Kd2"),
+            (r#"md5("don't", 'Zq9-made-up-71')"#, "Zq9"),
+            ("md5(x); login('~1V9rMR-dyC5ks')", "1V9r"),
+            ("md5(x); login('/9kQ2xLm7Rt4')", "9kQ2"),
+        ] {
+            let out = snippet(line);
+            assert!(!out.contains(hidden), "{out}");
+            assert!(out.contains(REDACTED), "{out}");
+        }
+        let out = snippet(r#"login("svc", "Zq9-made-up-value-71"); rsa.generate_private_key()"#);
+        assert_eq!(
+            out,
+            r#"login("svc", "[REDACTED]"); rsa.generate_private_key()"#
+        );
+    }
+
+    #[test]
+    fn a_value_before_a_named_secret_is_hidden() {
+        let out = red(r#"login("Zq9-made-up-value-71", password="abcd1234abcd1234")"#);
+        assert!(!out.contains("Zq9") && !out.contains("abcd1234"), "{out}");
+        assert!(out.contains("password="), "{out}");
+    }
+
+    #[test]
+    fn names_of_algorithms_and_plain_values_stay() {
+        for line in [
+            r#"ctx.set_ecdh_curve("prime256v1")"#,
+            r#"c.set_groups("X25519MLKEM768:X25519:secp384r1")"#,
+            r#"Signature.getInstance("SHA256withECDSA")"#,
+            r#"Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")"#,
+            r#"ciphers = "ECDHE-RSA-AES128-GCM-SHA256:DES-CBC3-SHA:!RC4""#,
+            r#"kex = ["curve25519-sha256", "diffie-hellman-group14-sha256"]"#,
+            r#"kex = ["mlkem768x25519-sha256", "ecdh-sha2-nistp256"]"#,
+            r#"m.setEnabledProtocols("TLSv1.1", "TLSv1_method")"#,
+            r#"jwt.encode(p, key, algorithm="RS256")"#,
+            r#"subtle.sign({ name: "RSASSA-PKCS1-v1_5" }, key, data)"#,
+            r#"slh.sign(msg, "SLH-DSA-SHAKE-128s")"#,
+            r#"ssl_policy = "ELBSecurityPolicy-TLS-1-0-2015-04""#,
+            r#"GODEBUG: "tlsmlkem=0,http2debug=0""#,
+            r#"createDecipheriv("des-ede3-cbc", key, iv)"#,
+            r#"boto3.client("kms", region_name="us-east-1")"#,
+            r#"random.choice("abcdef0123456789")"#,
+            r#"open("/etc/ssl/k3Jx82LmQp.pem")"#,
+            r#"open("~/.config/App2Data9x")"#,
+            r#"token = os.environ["APP_2_TOKEN"]"#,
+            "it's md5, isn't it",
+        ] {
+            assert_eq!(snippet(line), line);
+        }
+    }
+
+    #[test]
+    fn unbalanced_and_escaped_quotes_are_safe() {
+        for line in ["\"", "'\\", "\"a\\\"", "`çã'\"", "\"é\\"] {
+            let _ = snippet(line);
+        }
     }
 
     #[test]

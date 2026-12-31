@@ -122,10 +122,12 @@ Web PKI, so key exchange is the first migration step.
 
 ### Can a report leak our secrets?
 
-Secret values are redacted when the finding is created, before any report is
-written: reports keep the variable name and file:line, never the value. Reports
-still reveal where weaknesses are, so treat them as sensitive and keep them out
-of public places.
+Values that a rule recognizes as a secret, and quoted values that look like a
+password or a generated key, are redacted when the finding is created, before
+any report is written. A secret that looks like neither (a plain word, a value
+with no quotes) can still appear when its line has another finding. Reports also
+reveal where weaknesses are, so treat them as sensitive and keep them out of
+public places.
 
 ### Does Scoras PQC send any data anywhere?
 
@@ -136,8 +138,8 @@ it must produce the same findings.
 
 ### Is it safe to let an AI coding agent run it?
 
-`scan` is read-only and offline, and secrets are redacted before they reach the
-agent's context, which makes it safe to allowlist. Keep approval on for `tls`.
+`scan` is read-only and offline, and recognized secrets are redacted before they
+reach the agent's context, which makes it safe to allowlist. Keep approval on for `tls`.
 See [AI-AGENTS.md](AI-AGENTS.md).
 
 ## Project

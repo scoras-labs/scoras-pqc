@@ -31,6 +31,16 @@ is removed or its meaning changes.
   most false positives. A test fails when these numbers differ from
   `docs/ACCURACY.md`.
 
+### Security
+
+- A secret that no rule recognizes could appear in a report when its line had
+  another finding, for example a password passed as a plain argument next to an
+  RSA call: the evidence of that finding was the whole line. Quoted values that
+  look like a password or a generated key are now hidden in every evidence. A
+  secret that looks like neither can still appear, and the documentation says
+  so. The findings do not change; a finding whose evidence changes gets a new
+  fingerprint, so a baseline that accepted it has to be written again.
+
 ### Fixed
 
 - The "How it works" diagram in both READMEs shows the syntax-tree step (Python,

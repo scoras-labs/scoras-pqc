@@ -78,7 +78,7 @@ achado vem com prioridade de migração, recomendação e a referência do NIST.
 | **Offline** | O `scan` e o `cert` nunca abrem conexão de rede. O CI comprova isso a cada mudança: um trace de chamadas de sistema não mostra nenhum socket de rede, e uma execução num namespace de rede sem interfaces dá os mesmos achados. |
 | **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. |
 | **Sem telemetria** | Nenhum comando relata uso, procura atualizações ou contata qualquer servidor além dos alvos que você passar ao `tls`. |
-| **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, nunca o valor. |
+| **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, não o valor. O valor que uma regra reconhece é sempre removido, e também outros valores entre aspas com aparência de senha ou de chave gerada. Um segredo sem essa aparência ainda pode aparecer na linha de outro achado; por isso, trate os relatórios como sensíveis. |
 | **Nenhuma criptografia escrita** | Usa bibliotecas auditadas: rustls com o provedor aws-lc-rs. |
 | **Um binário** | Sem Python, sem OpenSSL, sem runtime para instalar. O build estático `musl` roda em qualquer distribuição Linux. |
 | **Saída honesta** | Todo relatório diz que a detecção é por padrões, tem falsos positivos e não é certificação nem auditoria. |

@@ -18,7 +18,7 @@ useful migrations.
 |---|---|
 | `scan` is read-only and offline | Safe to run without asking; it cannot change the repository or reach the network. |
 | JSON with `schema_version` and a [published schema](../schemas/findings.schema.json) | The agent parses fields (`rule`, `severity`, `file`, `line`, `remediation`, `references`) instead of scraping text. |
-| Secrets redacted at the source | The value never reaches the agent's context, its logs or the model provider. |
+| Secrets redacted at the source | A recognized secret, or a quoted value that looks like one, does not reach the agent's context, its logs or the model provider. |
 | Remediation and NIST references per finding | The agent proposes migrations grounded in the standards, not in guesses. |
 | Deterministic order and exit codes | Results are reproducible; `--fail-on` gives a clear pass/fail signal. |
 
