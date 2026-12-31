@@ -35,16 +35,17 @@ scoras-pqc scan --root <dir> --out <tmp-or-report-dir> --format json,md -q
 - `scan` never modifies files and never uses the network, so it is safe to run
   without asking.
 
-For TLS endpoints, only when the user names hosts they own or are authorized to
-test:
+For TLS endpoints and SSH servers, only when the user names hosts they own or
+are authorized to test:
 
 ```sh
 scoras-pqc tls <host[:port]>... --out <dir> --format json,md
+scoras-pqc ssh <host[:port]>... --out <dir> --format json,md
 ```
 
 ## 3. Read the results
 
-Read `findings.json` (or `tls.json`). Do not paste the whole file to the user.
+Read `findings.json` (or `tls.json`, `ssh.json`). Do not paste the whole file to the user.
 Each finding has `rule`, `category`, `severity`, `file`, `line` (or `host`,
 `port`), `evidence`, `title`, `remediation`, `cwe` and `references`.
 
@@ -52,8 +53,8 @@ Summarize like this:
 
 1. Counts by severity (`summary.by_severity`).
 2. The high findings, grouped by rule, with file:line. Key exchange first
-   (`ecdh-dh`, `rsa`, `pqc-blocked-by-config`, `tls-no-hybrid-kex`): traffic
-   recorded today can be decrypted later.
+   (`ecdh-dh`, `rsa`, `pqc-blocked-by-config`, `tls-no-hybrid-kex`,
+   `ssh-no-hybrid-kex`): traffic recorded today can be decrypted later.
 3. Secrets (`private-key-block`, `aws-access-key-id`, `secret-in-config`,
    `hardcoded-secret`): recommend rotation. Values are redacted as
    `[REDACTED]`; never open the file to read or repeat a secret value.
