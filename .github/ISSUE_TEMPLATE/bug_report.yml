@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: Output of `scoras-pqc version` (first line).
-      placeholder: Scoras PQC 0.3.1
+      placeholder: Scoras PQC 0.4.0
     validations:
       required: true
   - type: dropdown

@@ -8,6 +8,8 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Added
 
 - CBOM: every component carries the confidence, detection and context of its
@@ -1037,7 +1039,8 @@ built for internal testing; everything below ships in 0.2.0.
   snippet) and CI recipes for GitHub Actions, GitLab CI, Azure Pipelines and
   pre-commit.
 
-[Unreleased]: https://github.com/scoras-labs/scoras-pqc/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/scoras-labs/scoras-pqc/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/scoras-labs/scoras-pqc/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/scoras-labs/scoras-pqc/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/scoras-labs/scoras-pqc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/scoras-labs/scoras-pqc/releases/tag/v0.2.0
