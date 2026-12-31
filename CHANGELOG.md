@@ -18,6 +18,8 @@ is removed or its meaning changes.
 - The documentation and the crate description say that the binary is static on
   Linux (the musl builds) only. On macOS and Windows it is one binary that
   links the libraries of the system.
+- The opening lines of both READMEs say which commands are offline: `scan` and
+  `cert`. `tls` connects to the hosts it is given.
 
 ### Fixed
 

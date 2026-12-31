@@ -12,7 +12,8 @@
 **Cryptographic inventory and post-quantum readiness** for source code,
 configuration files and live TLS endpoints.<br>
 One Rust binary, with no Python or OpenSSL to install; static on Linux (musl).<br>
-Read-only, offline, and aligned with NIST FIPS 203, 204, 205 and IR 8547.
+Read-only: `scan` and `cert` work offline, and `tls` connects only to the hosts you give it.<br>
+Aligned with NIST FIPS 203, 204, 205 and IR 8547.
 
 [![CI](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml/badge.svg)](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-4400A5.svg)](LICENSE)
