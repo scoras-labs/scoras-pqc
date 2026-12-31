@@ -17,8 +17,11 @@ with `cargo build`, `cargo test`, `cargo clippy` and `cargo fmt --check` green
 | 3 | Unified output, `.pqcignore`, `--fail-on`, i18n | v0.1 | Done |
 | 4 | Fixtures and end-to-end tests | v0.1 | Done |
 | 5 | Packaging, CI, release workflow, documentation | v0.1 | Done |
-| 6 | SARIF, CBOM, `report` command | v0.2 | Next |
-| 7 | Distribution channels and Brazil layer | v0.2 | Planned |
+| 6 | SARIF, CBOM, `report` command | v0.2 (`report`: v0.4) | Done |
+| 7 | Distribution channels and Brazil layer | GitHub Action: v0.3 | In part; the rest is next |
+
+What was built outside these steps is in the [changelog](../CHANGELOG.md), and
+what comes next, in order, is in the [roadmap](ROADMAP.md).
 
 ## Step 0: skeleton
 
@@ -73,24 +76,24 @@ with `cargo build`, `cargo test`, `cargo clippy` and `cargo fmt --check` green
   dogfood scan, `cargo-deny`. Release workflow with checksums and provenance.
 - Accept: all gates green; tag `v0.1.0`.
 
-## Step 6: SARIF, CBOM, `report` (v0.2)
+## Step 6: SARIF, CBOM, `report`
 
 - `output/sarif.rs`: SARIF 2.1.0, validated against the schema in a test. Goal:
   findings in the GitHub Security tab.
 - `output/cbom.rs`: CycloneDX CBOM of cryptographic assets, validated against
   the schema. Write `docs/CBOM.md` (field mapping) before implementing.
-- `scoras-pqc report --in <dir>`: merge `scan` and `tls` results.
+- `scoras-pqc report --in <dir>`: merge `scan`, `tls` and `cert` results.
 - Accept: SARIF imports in GitHub; CBOM validates.
 
-## Step 7: distribution and Brazil layer (v0.2)
+## Step 7: distribution and Brazil layer
 
-- GitHub Action, Homebrew tap, Scoop and winget manifests, container image,
-  `cargo-binstall` metadata, crates.io.
-- Brazil section in reports and JSON, per [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md),
+- Done: GitHub Action, `cargo-binstall` metadata.
+- To do: crates.io, Homebrew tap, Scoop and winget manifests, container image.
+- To do: Brazil section in reports and JSON, per [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md),
   with the "guidance, not legal advice" caveat. Secondary to the core product.
 
 ## Do not do in this phase
 
-Automatic migration (v0.4, with external validation); any cryptographic
+Automatic migration (see the [roadmap](ROADMAP.md)); any cryptographic
 primitive; any dependency on an external runtime (Python, OpenSSL); network
 access in `scan`.

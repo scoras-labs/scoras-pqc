@@ -203,6 +203,9 @@ scoras-pqc tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 1 
 
 ## Planned distribution channels
 
-Not available yet; tracked in the [roadmap](ROADMAP.md): a Homebrew tap, Scoop
-and winget manifests, a minimal container image, `cargo-binstall` metadata, a
-ready-made GitHub Action and publication on crates.io.
+Not available yet; tracked in the [roadmap](ROADMAP.md): publication on
+crates.io (and with it `cargo install scoras-pqc` and `cargo binstall`), a
+Homebrew tap, Scoop and winget manifests, and a minimal container image.
+
+The GitHub Action is available: see
+[Continuous integration](USAGE.md#continuous-integration).
