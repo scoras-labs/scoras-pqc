@@ -19,8 +19,8 @@ scanner by Scoras Digital. Primary language: **Rust**.
    no command reports usage, checks for updates or contacts any other server.
    `tests/offline.rs` and the `offline` CI job enforce this; keep them green.
 4. **No external runtime dependency.** Nothing that requires Python or OpenSSL
-   installed on the user's machine. One static binary. Prefer a `musl` target so
-   it runs on any Linux distribution.
+   installed on the user's machine. One binary, static on Linux: prefer a `musl`
+   target so it runs on any Linux distribution.
 5. **Secrets are redacted in output.** Show file and line, never the value.
 6. **No automatic migration.** Until v0.4, the tool never changes code. When it
    does, it only proposes a diff, with external validation and human review.

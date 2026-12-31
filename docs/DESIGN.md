@@ -9,10 +9,9 @@ does not do. For the implementation (pipelines, modules, data model) see
 
 1. **Never implement cryptography.** Only audited libraries (rustls, aws-lc-rs,
    RustCrypto). Scoras PQC analyzes and advises; it does not write crypto.
-2. **Single static binary, no runtime dependency.** No Python, no system
-   OpenSSL. The hybrid TLS probe is embedded via rustls + aws-lc-rs, with AWS-LC
-   always built from vendored source. A `musl` build runs on every Linux
-   distribution.
+2. **One binary, static on Linux (musl).** No Python, no system OpenSSL. The
+   hybrid TLS probe is embedded via rustls + aws-lc-rs, with AWS-LC always built
+   from vendored source. A `musl` build runs on every Linux distribution.
 3. **`scan` is read-only and offline.** It never changes files and never touches
    the network. Only `tls` connects, handshake only, to the hosts given.
 4. **Honest method.** Every report states that detection is pattern-based, with

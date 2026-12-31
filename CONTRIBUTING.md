@@ -17,7 +17,8 @@ These are non-negotiable (see [AGENTS.md](AGENTS.md) and
   audited libraries (rustls, aws-lc-rs, RustCrypto).
 - **`scan` is read-only and offline.** **`tls` is handshake-only**, to the hosts
   given.
-- **No runtime dependency**: one static binary, no Python, no system OpenSSL.
+- **No runtime dependency**: one binary, static on Linux (musl), with no Python
+  and no system OpenSSL.
 - **Secrets are redacted** in every output.
 - **No automatic migration** of other people's code.
 - **Never promise certainty**: the tool states that detection is

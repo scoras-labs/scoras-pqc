@@ -15,6 +15,9 @@ is removed or its meaning changes.
   that current browsers offer, and reports what the server negotiates; it does
   not reproduce the full ClientHello of a browser, so a server may answer a
   real browser differently. The probe itself did not change.
+- The documentation and the crate description say that the binary is static on
+  Linux (the musl builds) only. On macOS and Windows it is one binary that
+  links the libraries of the system.
 
 ### Fixed
 

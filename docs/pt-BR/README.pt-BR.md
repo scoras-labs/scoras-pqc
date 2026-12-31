@@ -11,8 +11,8 @@
 
 **Inventário criptográfico e prontidão pós-quântica** para código-fonte,
 arquivos de configuração e endpoints TLS em produção.<br>
-Um único binário Rust estático: só leitura, offline, alinhado ao NIST FIPS 203,
-204, 205 e IR 8547.
+Um único binário Rust, sem Python nem OpenSSL para instalar; estático no Linux (musl).<br>
+Só leitura, offline, alinhado ao NIST FIPS 203, 204, 205 e IR 8547.
 
 [English](../../README.md) ·
 [Instalação](../INSTALL.md) ·
