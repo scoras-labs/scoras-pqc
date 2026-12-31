@@ -110,10 +110,10 @@ Try it on the bundled demo project:
 
 ```text
 $ scoras-pqc scan --root examples/demo-app --out report --summary
-Scoras PQC 0.3.0 · scan examples/demo-app
+Scoras PQC 0.3.1 · scan examples/demo-app
 Summary
-  15 finding(s): high 8, medium 5, low 1, info 1
-  14 in production code; 1 outside it (test, vendored, generated, documentation, example), not gated by default
+  16 finding(s): high 8, medium 6, low 1, info 1
+  15 in production code; 1 outside it (test, vendored, generated, documentation, example), not gated by default
   7 algorithm(s): 3 quantum-vulnerable, 1 weakened, 1 hybrid, 0 post-quantum, 2 other
 Top priorities (production code)
   1. high    ecdh-dh                     config/nginx.conf:5
@@ -121,7 +121,7 @@ Top priorities (production code)
   3. high    ecdh-dh                     src/pqc_ready.py:5
   4. high    rsa                         src/session.py:9
   5. high    ecdh-dh                     src/session.py:13
-5 files scanned, 0 skipped, 0 excluded by the ignore file; 15 findings (0 suppressed) in 0.03s
+5 files scanned, 0 skipped, 0 excluded by the ignore file; 16 findings (0 suppressed) in 0.03s
 ```
 
 Without `--summary`, the full list of findings follows the summary, highest
@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: scoras-labs/scoras-pqc@v0.3.0
+      - uses: scoras-labs/scoras-pqc@v0.3.1
         with:
           fail-on: high
 ```

@@ -3,7 +3,7 @@
 Copy-and-adapt recipes that run `scoras-pqc scan` in continuous integration,
 keep the reports as artifacts and fail the build on high-priority findings.
 On GitHub, the action at the repository root does the same in one step
-(`uses: scoras-labs/scoras-pqc@v0.3.0`; see
+(`uses: scoras-labs/scoras-pqc@v0.3.1`; see
 [USAGE.md](../../docs/USAGE.md#continuous-integration)).
 
 | File | Platform |
@@ -25,5 +25,5 @@ Adopting it in an existing codebase:
 The GitHub Actions recipe also uploads `findings.sarif` to code scanning
 (see [USAGE.md](../../docs/USAGE.md#sarif-for-code-scanning)).
 
-All recipes pin a release (`0.3.0`) and verify its SHA-256 checksum. Update the
+All recipes pin a release (`0.3.1`) and verify its SHA-256 checksum. Update the
 version deliberately after reading the [changelog](../../CHANGELOG.md).

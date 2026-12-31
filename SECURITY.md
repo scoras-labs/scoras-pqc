@@ -36,7 +36,7 @@ We will keep you informed throughout and agree on a disclosure date with you.
 
 | Version | Supported |
 |---|---|
-| Latest release (0.1.x) | Yes |
+| Latest release (0.3.x) | Yes |
 | Older releases | No; please upgrade |
 
 Before 1.0, fixes are released only for the latest minor version.

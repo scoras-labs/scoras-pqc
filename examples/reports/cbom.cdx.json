@@ -335,7 +335,7 @@
         "value": "Pattern-based detection with false positives; not a certification or audit."
       }
     ],
-    "timestamp": "2026-12-07T22:58:40Z",
+    "timestamp": "2026-12-31T05:20:49Z",
     "tools": {
       "components": [
         {
@@ -348,12 +348,12 @@
           "name": "Scoras PQC",
           "publisher": "Scoras Digital",
           "type": "application",
-          "version": "0.3.0"
+          "version": "0.3.1"
         }
       ]
     }
   },
-  "serialNumber": "urn:uuid:fe2e764b-4a9b-849a-b161-afad3a9b45ba",
+  "serialNumber": "urn:uuid:29c3f13f-b435-8e21-9f3e-dea654bb6b25",
   "specVersion": "1.6",
   "version": 1
 }
