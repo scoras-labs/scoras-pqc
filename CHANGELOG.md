@@ -8,6 +8,14 @@ is removed or its meaning changes.
 
 ## [Unreleased]
 
+### Added
+
+- The crate is on [crates.io](https://crates.io/crates/scoras-pqc), from 0.4.0
+  on: `cargo install --locked scoras-pqc` compiles it, and
+  `cargo binstall scoras-pqc` installs the prebuilt release. The next versions
+  are published by the `publish.yml` workflow when the GitHub release is
+  published, with crates.io trusted publishing, so no token is stored.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

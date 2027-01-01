@@ -87,7 +87,7 @@ It is a scanner, not a cryptographic library: it never implements, changes or
 
 ```sh
 # Install from source (Rust 1.88+ and a C compiler; see docs/INSTALL.md for prebuilt binaries)
-cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
+cargo install --locked scoras-pqc
 
 # Inventory a repository (read-only, offline)
 scoras-pqc scan --root . --out report
