@@ -18,7 +18,7 @@ with `cargo build`, `cargo test`, `cargo clippy` and `cargo fmt --check` green
 | 4 | Fixtures and end-to-end tests | v0.1 | Done |
 | 5 | Packaging, CI, release workflow, documentation | v0.1 | Done |
 | 6 | SARIF, CBOM, `report` command | v0.2 (`report`: v0.4) | Done |
-| 7 | Distribution channels and Brazil layer | GitHub Action: v0.3 | In part; the rest is next |
+| 7 | Distribution channels and Brazil layer | GitHub Action: v0.3; crates.io: v0.4 | In part; the rest is next |
 
 What was built outside these steps is in the [changelog](../CHANGELOG.md), and
 what comes next, in order, is in the [roadmap](ROADMAP.md).
@@ -87,8 +87,8 @@ what comes next, in order, is in the [roadmap](ROADMAP.md).
 
 ## Step 7: distribution and Brazil layer
 
-- Done: GitHub Action, `cargo-binstall` metadata.
-- To do: crates.io, Homebrew tap, Scoop and winget manifests, container image.
+- Done: GitHub Action, crates.io, `cargo-binstall` metadata.
+- To do: Homebrew tap, Scoop and winget manifests, container image.
 - To do: Brazil section in reports and JSON, per [pt-BR/BRASIL-LGPD.md](pt-BR/BRASIL-LGPD.md),
   with the "guidance, not legal advice" caveat. Secondary to the core product.
 

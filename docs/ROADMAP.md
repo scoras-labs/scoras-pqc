@@ -43,14 +43,14 @@ the details of every release.
   only; they never change the severity or the exit code.
 - In the CBOM: how each asset was found, with what confidence and in which
   context, and the object identifier of its algorithm.
+- The crate on crates.io, for `cargo install` and `cargo binstall`.
 
 ## Next
 
 In this order:
 
-1. **Distribution**: publication on crates.io (the metadata is ready, for
-   `cargo-binstall` too), a Homebrew tap, Scoop and winget manifests, and a
-   container image.
+1. **Distribution**: a Homebrew tap, Scoop and winget manifests, and a container
+   image.
 2. **A more complete `report`**: include the results of `ssh`, which are skipped
    today, and an optional `--bom FILE` to add findings to an existing BOM.
 3. **Brazil section** (LGPD, Resolução CMN 4.893/5.274) as a secondary report

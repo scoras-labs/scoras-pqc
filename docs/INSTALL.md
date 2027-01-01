@@ -8,6 +8,7 @@ system's C library (and none at all for the static Linux build).
   - [Linux](#linux)
   - [macOS](#macos)
   - [Windows](#windows)
+  - [With cargo-binstall](#with-cargo-binstall)
   - [Verifying downloads](#verifying-downloads)
 - [Building from source](#building-from-source)
   - [Build prerequisites per operating system](#build-prerequisites-per-operating-system)
@@ -79,6 +80,16 @@ $Dir = "$env:LOCALAPPDATA\Programs\scoras-pqc\$Name"
 Windows SmartScreen may warn about an unsigned executable the first time it
 runs; verify the checksum first.
 
+### With cargo-binstall
+
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) finds the crate
+on crates.io and installs the archive of the GitHub release for your platform,
+without compiling:
+
+```sh
+cargo binstall scoras-pqc
+```
+
 ### Verifying downloads
 
 Download `SHA256SUMS` from the same release and check the archive:
@@ -99,11 +110,14 @@ Requirements: [Rust](https://rustup.rs) **1.88 or newer** and a C compiler (the
 TLS backend, aws-lc-rs, compiles AWS-LC from source). Then:
 
 ```sh
-# Latest code from the default branch
-cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
+# The latest release, from crates.io
+cargo install --locked scoras-pqc
 
 # A specific release
-cargo install --locked --git https://github.com/scoras-labs/scoras-pqc --tag v0.4.0
+cargo install --locked scoras-pqc --version 0.4.0
+
+# Latest code from the default branch
+cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
 
 # Or from a clone
 git clone https://github.com/scoras-labs/scoras-pqc
@@ -118,10 +132,10 @@ AWS-LC is always built from the source vendored in the `aws-lc-sys` crate and
 linked statically. The repository's `.cargo/config.toml` sets
 `AWS_LC_SYS_USE_SYSTEM=0` so that a copy of AWS-LC installed on the build
 machine is never picked up; set the same variable when you build with
-`cargo install --git`, which does not read that file:
+`cargo install`, which does not read that file:
 
 ```sh
-AWS_LC_SYS_USE_SYSTEM=0 cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
+AWS_LC_SYS_USE_SYSTEM=0 cargo install --locked scoras-pqc
 ```
 
 ### Build prerequisites per operating system
@@ -195,17 +209,16 @@ scoras-pqc tls localhost:8443 localhost:8444 --ca /tmp/pqc-ca/ca.pem --rounds 1 
 
 ## Updating and uninstalling
 
-- Installed with Cargo: run the same `cargo install` command with `--force` to
-  update; `cargo uninstall scoras-pqc` to remove.
+- Installed with Cargo: run the same `cargo install` or `cargo binstall` command
+  again to update; `cargo uninstall scoras-pqc` to remove.
 - Installed from an archive: replace or delete the `scoras-pqc` binary. Scoras
   PQC writes no configuration, cache or state outside the report directory you
   choose.
 
 ## Planned distribution channels
 
-Not available yet; tracked in the [roadmap](ROADMAP.md): publication on
-crates.io (and with it `cargo install scoras-pqc` and `cargo binstall`), a
-Homebrew tap, Scoop and winget manifests, and a minimal container image.
+Not available yet; tracked in the [roadmap](ROADMAP.md): a Homebrew tap, Scoop
+and winget manifests, and a minimal container image.
 
 The GitHub Action is available: see
 [Continuous integration](USAGE.md#continuous-integration).

@@ -88,7 +88,7 @@ achado vem com prioridade de migração, recomendação e a referência do NIST.
 
 ```sh
 # Instalar a partir do código-fonte (Rust 1.88+ e um compilador C; binários prontos em docs/INSTALL.md)
-cargo install --locked --git https://github.com/scoras-labs/scoras-pqc
+cargo install --locked scoras-pqc
 
 # Inventário de um repositório (só leitura, offline), relatório em português
 scoras-pqc scan --root . --out relatorio --lang pt

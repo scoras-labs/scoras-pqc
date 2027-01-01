@@ -14,7 +14,7 @@ checks whether endpoints negotiate the hybrid post-quantum key exchange
 
 Run `scoras-pqc version`. If it is missing, tell the user and offer one of:
 
-- `cargo install --locked --git https://github.com/scoras-labs/scoras-pqc`
+- `cargo install --locked scoras-pqc`
   (needs Rust 1.88+ and a C compiler)
 - a prebuilt binary from the GitHub releases page (see docs/INSTALL.md in the
   project)
